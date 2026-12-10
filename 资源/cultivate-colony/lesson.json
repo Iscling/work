@@ -1,0 +1,154 @@
+{
+  "schemaVersion": "1.0.0",
+  "resourceId": "cultivate-colony",
+  "ageBand": "junior",
+  "meta": {
+    "title": "培养并观察细菌的菌落",
+    "subject": "生物",
+    "grade": "八年级",
+    "durationMin": 15,
+    "objectives": [
+      {
+        "type": "operation",
+        "text": "能用平板划线法完成三区接种并规范灼烧灭菌",
+        "evidence": "独立完成灼烧、蘸取与三次划线"
+      },
+      {
+        "type": "knowledge",
+        "text": "能说明倒置培养与两次灭菌的作用",
+        "evidence": "答对三区稀释与倒置原因"
+      },
+      {
+        "type": "literacy",
+        "text": "能说出菌落形态特征并解释实验结果",
+        "evidence": "比较三区菌落疏密差异"
+      }
+    ],
+    "coreConclusion": "平板划线法通过逐区灼烧与引出，把菌体逐级稀释，最终在第三区得到彼此分开的单个菌落；培养时倒置平板可防止冷凝水滴落冲散菌落。",
+    "evidenceChain": [
+      {
+        "action": "一区连续划出 3 条平行线",
+        "phenomenon": "一区菌落密集连成片",
+        "conclusion": "起始区菌体浓度最高"
+      },
+      {
+        "action": "灼烧冷却后从一区末端引出二区、三区",
+        "phenomenon": "菌落间距逐区增大，三区出现单个菌落",
+        "conclusion": "划线实现了菌体逐级稀释"
+      },
+      {
+        "action": "把平板倒置放入 37℃ 培养箱",
+        "phenomenon": "菌落完整，未被水滴冲散",
+        "conclusion": "倒置可避免冷凝水滴落"
+      }
+    ],
+    "misconceptions": [
+      {
+        "misconception": "接种环灼烧后立即蘸取菌液",
+        "feedback": "高温会烫死菌种"
+      },
+      {
+        "misconception": "日期写在皿盖上",
+        "feedback": "皿盖会被调换"
+      }
+    ]
+  },
+  "layout": {
+    "resetMode": "experiment",
+    "taskHierarchyMode": "multiStep"
+  },
+  "scene": {
+    "equipment": [
+      { "id": "eq_dish", "name": "牛肉膏蛋白胨琼脂平板", "render": "canvas", "initial": "placed", "interactive": true },
+      { "id": "eq_lamp", "name": "酒精灯", "render": "dom", "initial": "placed", "interactive": true },
+      { "id": "eq_loop", "name": "接种环", "render": "dom", "initial": "placed", "interactive": true },
+      { "id": "eq_tube", "name": "菌悬液试管", "render": "dom", "initial": "placed", "interactive": true },
+      { "id": "eq_incubator", "name": "恒温培养箱", "render": "dom", "initial": "hidden", "interactive": false }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "t1",
+      "name": "实验准备与灭菌",
+      "desc": "标记皿底、灼烧接种环、无菌蘸取菌液。",
+      "steps": [
+        {
+          "id": "s1",
+          "name": "标记培养皿",
+          "instruction": "把培养皿上下翻转露出皿底，用记号笔写上日期，写完再翻回来。日期不能写在皿盖上，因为皿盖可能被调换。",
+          "interaction": { "type": "blocking_button", "guide": "click" },
+          "success": { "evidence": "皿底已标注日期并翻回", "toast": "标记完成" }
+        },
+        {
+          "id": "s2",
+          "name": "灼烧接种环",
+          "instruction": "点燃酒精灯，把接种环金属丝送入外焰灼烧至红热，再移到火焰旁约 2 厘米处冷却。灼烧后未冷却就蘸菌液会烫死菌种。",
+          "interaction": { "type": "blocking_button", "guide": "click" },
+          "success": { "evidence": "接种环已灼烧并冷却", "toast": "灭菌完成" }
+        },
+        {
+          "id": "s3",
+          "name": "无菌蘸取菌液",
+          "instruction": "拔开试管塞并让管口通过外焰，把试管向右上方倾斜，接种环以相同角度斜插深入菌液蘸取一环。动作轻稳，勿触碰管壁。",
+          "interaction": { "type": "blocking_button", "guide": "click" },
+          "success": { "evidence": "环尖已蘸取菌悬液", "toast": "蘸取成功" }
+        }
+      ]
+    },
+    {
+      "id": "t2",
+      "name": "平板划线接种",
+      "desc": "掀开皿盖小缝，逐区划线实现菌体逐级稀释。",
+      "steps": [
+        {
+          "id": "s1",
+          "name": "一区划线",
+          "instruction": "皿盖只在右侧掀开一条小缝，接种环从右侧伸入，在皿面上方自左端平稳划到右端，划出 3 条平行线。切勿划破琼脂。",
+          "interaction": { "type": "blocking_button", "guide": "click" },
+          "success": { "evidence": "一区 3 条平行线完成", "toast": "一区划线完成" }
+        },
+        {
+          "id": "s2",
+          "name": "二区三区划线",
+          "instruction": "不转动培养皿。每次划线前重新灼烧灭菌并冷却：二区与一区约成 120° 斜划 4 条，三区穿过二区末端斜划 3 条，实现菌体逐级稀释。",
+          "interaction": { "type": "blocking_button", "guide": "click" },
+          "success": { "evidence": "三区划线全部完成", "toast": "接种成功" }
+        }
+      ]
+    },
+    {
+      "id": "t3",
+      "name": "培养与观察",
+      "desc": "倒置平板放入培养箱，观察三区菌落特征。",
+      "steps": [
+        {
+          "id": "s1",
+          "name": "倒置培养",
+          "instruction": "把平板上下翻转（盖朝下），放入 37℃ 恒温培养箱培养 24 小时。倒置可防止皿盖冷凝水滴落冲散菌落。",
+          "interaction": { "type": "blocking_button", "guide": "click" },
+          "success": { "evidence": "平板已倒置放入培养箱", "toast": "培养完成" }
+        },
+        {
+          "id": "s2",
+          "name": "菌落观察与讨论",
+          "instruction": "观察三区菌落的疏密与形态差异，完成三道探究问题：倒置原因、菌落特征、两次灭菌目的。",
+          "interaction": { "type": "multi_button", "guide": "click" },
+          "success": { "evidence": "三道讨论题全部答对", "toast": "回答正确" }
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "title": "实验完成 · 菌落观察总结",
+    "cards": [
+      { "title": "实验准备", "text": "日期写在皿底；接种环灼烧至红热后必须冷却再蘸菌。" },
+      { "title": "过程观察", "text": "一区菌落连成片，二区间距增大，三区可见独立单菌落。" },
+      { "title": "安全意识", "text": "实验前灭菌防止杂菌干扰，实验后灭菌防止病原菌扩散。" }
+    ],
+    "actions": ["重新实验", "返回/继续"]
+  },
+  "visual": {
+    "hotspotHighlight": "unspecified",
+    "equipmentNameDisplay": "unspecified"
+  }
+}

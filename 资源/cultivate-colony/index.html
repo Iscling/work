@@ -1,0 +1,3066 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>培养并观察细菌的菌落</title>
+<style>
+/* ===== 1. 壳：外壳布局（内联自 壳/shell.css） ===== */
+/* 任务式实验 · 壳样式
+ * 基准：960×600 @1x；双栏 25:75；三档响应式；通用按钮 44px。
+ * 数值来源：规范/外部/初中生物/任务式实验_设计规范_v2.md 与 profiles/junior.json。
+ */
+
+:root {
+  --blue: #3C94FF;
+  --blue-fill: #009EFB;
+  --blue-light: rgba(60,148,255,0.10);
+  --green: #67C23A;
+  --orange: #FFA100;
+  --red: #FF6868;
+  --gray1: rgba(11,18,36,0.9);
+  --gray2: rgba(11,18,36,0.75);
+  --gray3: rgba(11,18,36,0.6);
+  --gray4: rgba(11,18,36,0.4);
+  --gray-disabled: rgba(11,18,36,0.2);
+  --gray5: rgba(11,18,36,0.1);
+  --gray6: #F4F7FA;
+  --surface: #FFFFFF;
+  --canvas: rgba(11,18,36,0.04);
+  --radius-outer: 24px;
+  --radius-inner: 16px;
+  --panel-min: 320px;
+  --panel-max: 480px;
+  --panel-width: clamp(320px, 25%, 480px);
+  --gap: 16px;
+  --page-pad: 24px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--gray1);
+  font-family: "HYzhengyuan", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button { font: inherit; color: inherit; }
+
+.app {
+  display: grid;
+  grid-template-rows: 76px 1fr;
+  height: 100%;
+  min-width: 760px;
+}
+
+/* ---------- 导航栏 ---------- */
+.nav {
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  align-items: center;
+  height: 76px;
+  padding: 0 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--gray5);
+}
+.app[data-reset-mode="experiment"] .nav { grid-template-columns: 132px 1fr 132px; }
+.nav__side { display: flex; align-items: center; }
+.nav__side--right { justify-content: flex-end; }
+.nav__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.icon-btn,
+.reset-experiment,
+.reset-step,
+.collapse-handle,
+.switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.icon-btn { width: 44px; height: 44px; border-radius: 12px; }
+.reset-experiment {
+  gap: 8px;
+  height: 44px;
+  min-width: 112px;
+  padding: 0 15px;
+  border: 1px solid var(--gray5);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--gray2);
+  font-size: 14px;
+  font-weight: 700;
+}
+.reset-experiment:hover,
+.reset-experiment:focus-visible {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.reset-experiment:disabled {
+  border-color: var(--gray5);
+  background: var(--gray6);
+  color: var(--gray-disabled);
+}
+.reset-experiment[hidden] { display: none; }
+
+/* ---------- 主内容区 ---------- */
+.stage {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--panel-width) 1fr;
+  gap: var(--gap);
+  min-height: 0;
+  padding: 16px var(--page-pad);
+}
+
+.task-panel {
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: var(--radius-outer);
+  box-shadow: 0 8px 24px rgba(11,18,36,.08);
+}
+.task-panel__inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 20px 22px;
+  overflow-y: auto;
+}
+.task-panel__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+}
+.task-progress {
+  font-size: 12px;
+  line-height: 1;
+  color: var(--gray3);
+}
+.task-state {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: var(--gray6);
+  color: var(--gray3);
+}
+.task-state[data-state="active"] { background: var(--blue-light); color: var(--blue); }
+.task-state[data-state="done"] { background: var(--gray6); color: var(--green); }
+.reset-step {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border-radius: 12px;
+  color: var(--gray2);
+}
+.reset-step:hover,
+.reset-step:focus-visible { background: var(--blue-light); color: var(--blue); }
+.reset-step[hidden] { display: none; }
+
+.task-panel__name {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--gray1);
+}
+.task-panel__desc {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--gray2);
+}
+.task-panel__steps {
+  margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--gray2);
+}
+
+/* 多步骤进度 */
+.step-list { margin: 0; padding: 0; list-style: none; }
+.step-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 10px;
+  padding-bottom: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--gray3);
+}
+.step-item:last-child { padding-bottom: 0; }
+.step-item::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 22px;
+  bottom: 0;
+  width: 1px;
+  border-left: 1px dashed var(--gray5);
+}
+.step-item:last-child::before { display: none; }
+.step-node {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--gray5);
+}
+.step-item[data-state="done"] .step-node {
+  background: var(--green);
+  box-shadow: inset 0 0 0 6px var(--green);
+}
+.step-item[data-state="done"] .step-node::after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 10px;
+  margin: 5px 0 0 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.step-item[data-state="current"] .step-node {
+  background: var(--blue);
+  box-shadow: 0 0 0 5px var(--blue-light);
+}
+.step-item[data-state="current"] .step-node::after {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 6px;
+  margin: 8px auto 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.step-item[data-state="current"] .step-label { color: var(--gray1); font-weight: 700; }
+
+/* 收起 */
+.app[data-collapsed="true"] .stage { grid-template-columns: 32px 1fr; }
+.app[data-collapsed="true"] .task-panel { visibility: hidden; opacity: 0; }
+.collapse-handle {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--page-pad) + var(--panel-width) + 8px);
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(11,18,36,.08);
+  color: var(--gray2);
+  z-index: 10;
+}
+.app[data-collapsed="true"] .collapse-handle {
+  left: calc(var(--page-pad) + 16px);
+  transform: rotate(180deg);
+}
+
+/* ---------- 操作区 ---------- */
+.lab {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border-radius: var(--radius-outer);
+  box-shadow: 0 8px 24px rgba(11,18,36,.08);
+}
+.lab__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 8px 24px 0;
+}
+.context-chip {
+  max-width: 70%;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--gray6);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--gray2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.context-chip[hidden] { display: none; }
+.switch {
+  min-width: 88px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--gray5);
+  background: var(--surface);
+  color: var(--gray2);
+  font-size: 14px;
+}
+.switch[aria-pressed="true"] { background: var(--blue-light); border-color: var(--blue); color: var(--blue); }
+.switch[hidden] { display: none; }
+
+.lab__safe {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 8px 24px;
+}
+.lab__content { width: 100%; height: 100%; }
+
+.lab__bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 0 24px 24px;
+  /* 先为 Toast 与操作组预留高度（外规 8.0.3），Toast 出现/消失不重排安全区 */
+  min-height: 114px;
+  /* 场景可以画到这条带下面，但壳的控件必须压在场景之上；空白处让点击穿透 */
+  position: relative;
+  z-index: 90;
+  pointer-events: none;
+}
+.lab__actions {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  pointer-events: none;
+}
+.flow-btn,
+.toast {
+  pointer-events: auto;
+}
+.flow-btn {
+  height: 44px;
+  min-width: 126px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--blue-fill);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.flow-btn[hidden] { display: none; }
+
+.toast {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  box-sizing: border-box;
+  max-width: 620px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: rgba(11,18,36,0.75);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toast[hidden] { display: none; }
+
+/* ---------- 引导手 ---------- */
+.guide {
+  position: fixed;
+  width: 96px;
+  pointer-events: none;
+  z-index: 50;
+  filter: drop-shadow(0 6px 12px rgba(11,18,36,.2));
+}
+.guide[hidden] { display: none; }
+.guide img { display: block; width: 100%; height: auto; }
+
+/* ---------- 演示内容（真实资源由 Lab.mount 替换） ---------- */
+.demo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 48px;
+  width: 100%;
+  height: 100%;
+}
+.drop-target {
+  display: grid;
+  place-items: center;
+  height: 140px;
+  border: 2px dashed var(--blue);
+  border-radius: var(--radius-inner);
+  background: var(--blue-light);
+  color: var(--blue);
+  font-size: 14px;
+}
+.draggable {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  justify-self: center;
+  border-radius: 50%;
+  background: var(--gray6);
+  border: 1px solid var(--gray5);
+  font-size: 14px;
+  cursor: grab;
+  touch-action: none;
+}
+.draggable.is-dragging { cursor: grabbing; z-index: 20; }
+
+/* ---------- 弹窗 ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(11,18,36,0.4);
+  z-index: 60;
+}
+.modal[hidden] { display: none; }
+.modal__panel {
+  width: min(520px, 100%);
+  max-height: 90vh;
+  padding: 24px;
+  overflow-y: auto;
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(11,18,36,.12);
+}
+.modal__title { margin: 0; font-size: 15px; font-weight: 700; }
+.modal__text { margin: 12px 0 0; font-size: 14px; line-height: 1.5; color: var(--gray2); }
+.modal__actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+.btn {
+  height: 44px;
+  min-width: 112px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn--ghost { background: var(--gray6); color: var(--gray2); }
+.btn--primary { background: var(--blue-fill); color: #fff; }
+.btn--danger { background: var(--red); color: #fff; }
+.summary__cards { display: grid; gap: 12px; margin-top: 16px; }
+.summary__card { padding: 14px 16px; border-radius: var(--radius-inner); background: var(--gray6); }
+.summary__card h4 { margin: 0 0 6px; font-size: 14px; }
+.summary__card p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--gray2); }
+
+/* ---------- 响应式三档 ---------- */
+@media (max-width: 959px) {
+  :root { --panel-width: clamp(300px, 32%, 320px); --page-pad: 16px; }
+  .task-panel__desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+@media (max-width: 899px) {
+  :root { --panel-width: clamp(280px, 36%, 300px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+}
+
+/* ===== 2. 场景：器材、台面与动画（切片自样例） ===== */
+/* 场景令牌与重置只作用于场景容器：不碰壳的 :root / *，避免与母版共有选择器产生差异 */
+.workbench-viewport{--primary-color:#2c7be5;--bench-top:linear-gradient(180deg,#d8dee8 0%,#b8c4d4 25%,#8fa0b5 85%,#6e7f96 100%)}
+.workbench-viewport,.workbench-viewport *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+  .workbench-viewport {
+    position: relative;
+    background: radial-gradient(circle at 50% 30%, #3a4961 0%, #1e2738 80%);
+    perspective: 1200px;
+    overflow: hidden;
+    cursor: default;
+    border-radius: 24px;
+    box-shadow: 0 8px 24px rgba(16, 25, 40, 0.08);
+    min-height: 0;
+  }
+
+  /* 工作台台面 */
+  .bench-surface {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 58%;
+    background: var(--bench-top);
+    box-shadow: inset 0 2px 15px rgba(255,255,255,0.7), 0 -15px 35px rgba(0,0,0,0.6);
+    transform-origin: bottom center;
+  }
+
+  .bench-metal-line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent);
+  }
+
+  /* 台面光晕 */
+  .lamp-glow {
+    position: absolute;
+    left: 28%;
+    bottom: 30%;
+    width: 260px;
+    height: 130px;
+    transform: translate(-50%, 50%);
+    background: radial-gradient(ellipse at center, rgba(255, 170, 50, 0.28) 0%, rgba(255, 120, 20, 0.08) 50%, transparent 75%);
+    pointer-events: none;
+    transition: opacity 0.5s;
+    opacity: 0;
+  }
+
+  .lamp-glow.lit {
+    opacity: 1;
+    animation: glowBob 0.45s infinite alternate ease-in-out;
+  }
+
+  /* 随火焰上下跳动的台面光晕（只做纵向伸缩，不左右晃） */
+  @keyframes glowBob {
+    0% { transform: translate(-50%, 50%) scaleY(0.90); opacity: 0.30; }
+    100% { transform: translate(-50%, 50%) scaleY(1.12); opacity: 0.23; }
+  }
+
+  /* 3D 实验器材容器层 */
+  .stage-scene {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .interactive-elem {
+    pointer-events: auto;
+    position: absolute;
+    transition: transform 0.2s cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+
+  /* 酒精灯 */
+  .alcohol-lamp {
+    left: 28%;
+    bottom: 22%;
+    width: 110px;
+    height: 130px;
+    transform: translate(-50%, 0);
+  }
+
+  .lamp-cap {
+    width: 44px;
+    height: 34px;
+    background: linear-gradient(135deg, rgba(255,255,255,0.6), rgba(200,220,240,0.2));
+    border: 1px solid rgba(255,255,255,0.8);
+    border-radius: 8px 8px 3px 3px;
+    position: absolute;
+    top: 8px;
+    left: 33px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+    cursor: pointer;
+    transition: transform 0.4s ease, opacity 0.4s;
+    z-index: 10;
+  }
+
+  /* 揭开后：灯帽倒扣在台面上（罩口朝下、顶部朝上），位于酒精灯右侧 */
+  .lamp-cap.removed {
+    /* 平放在台面上，不歪斜；scaleY 压扁表现俯视角下"躺平"的透视 */
+    transform: translate(84px, 94px) rotate(0deg) scaleY(0.62);
+    border-radius: 7px 7px 5px 5px;
+    opacity: 0.94;
+    box-shadow: 0 4px 9px rgba(0,0,0,0.42);
+  }
+
+  .lamp-wick-base {
+    position: absolute;
+    top: 36px;
+    left: 43px;
+    width: 24px;
+    height: 12px;
+    background: #e2e8f0;
+    border-radius: 3px;
+    border: 1px solid #718096;
+  }
+
+  .lamp-wick {
+    position: absolute;
+    top: 26px;
+    left: 52px;
+    width: 6px;
+    height: 14px;
+    background: #4a5568;
+    border-radius: 2px;
+  }
+
+  .lamp-body {
+    position: absolute;
+    bottom: 0;
+    width: 110px;
+    height: 84px;
+    background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.8) 0%, rgba(210,230,250,0.3) 40%, rgba(130,170,210,0.5) 85%);
+    border: 1.5px solid rgba(255,255,255,0.7);
+    border-radius: 30px 30px 42px 42px;
+    box-shadow: inset -6px -6px 14px rgba(0,0,0,0.2), 0 16px 20px rgba(0,0,0,0.35);
+    overflow: hidden;
+  }
+
+  .lamp-fluid {
+    position: absolute;
+    bottom: 4px;
+    left: 6px;
+    right: 6px;
+    height: 52px;
+    background: linear-gradient(180deg, rgba(220,240,255,0.3) 0%, rgba(180,215,255,0.55) 100%);
+    border-radius: 0 0 36px 36px;
+  }
+
+  .canvas-flame {
+    position: absolute;
+    top: -65px;
+    left: 5px;
+    width: 100px;
+    height: 100px;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* 试管架与菌悬液试管
+     层级高于接种环，蘸取时接种环位于管壁之内，视觉上确实是"伸进试管"。 */
+  .tube-rack {
+    left: 12%;
+    bottom: 23%;
+    width: 90px;
+    height: 125px;
+    transform: translate(-50%, 0);
+    z-index: 60;
+  }
+
+  .test-tube {
+    position: absolute;
+    left: 28px;
+    bottom: 12px;
+    width: 32px;
+    height: 115px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.15) 30%, rgba(255,255,255,0.4) 80%);
+    border: 1.5px solid rgba(255,255,255,0.8);
+    border-radius: 0 0 16px 16px;
+    box-shadow: 0 8px 15px rgba(0,0,0,0.25);
+    cursor: pointer;
+    /* 蘸取菌液时以管底为支点向右上方倾斜 */
+    transform-origin: bottom center;
+    transition: transform 0.6s cubic-bezier(0.25, 0.85, 0.3, 1);
+  }
+
+  /* 橡胶塞：比试管直径略大一圈，盖在管口上 */
+  .tube-stopper {
+    position: absolute;
+    top: -14px;
+    left: -0.5px;
+    width: 33px;
+    height: 18px;
+    background: #3b82f6;
+    border-radius: 4px 4px 2px 2px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+    transition: transform 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  }
+
+  .tube-stopper.opened {
+    transform: translate(25px, -30px) rotate(45deg);
+  }
+
+  .tube-liquid {
+    position: absolute;
+    bottom: 4px;
+    left: 2px;
+    right: 2px;
+    height: 65px;
+    background: linear-gradient(180deg, rgba(254, 240, 138, 0.4) 0%, rgba(245, 158, 11, 0.65) 100%);
+    border-radius: 0 0 14px 14px;
+    overflow: hidden;
+  }
+
+  .tube-liquid::after {
+    /* CSS content 中换行必须用 \A，写成 \n 会被当成字母 n 渲染出来 */
+    content: "细菌\A菌悬液";
+    position: absolute;
+    bottom: 8px;
+    left: 0;
+    right: 0;
+    font-size: 8px;
+    line-height: 10px;
+    text-align: center;
+    color: #451a03;
+    font-weight: bold;
+    white-space: pre-wrap;
+    opacity: 0.8;
+  }
+
+  /* 培养皿系统 (3D变换) */
+  /* 培养皿移到工作台右侧（与接种环左右互换），并整体下移 1.5 厘米（57px）。
+     改这两个值时必须同步改 JS 里的 DISH_LEFT_PCT 与 DISH_DROP。 */
+  .dish-stage {
+    left: 66%;
+    bottom: calc(20% - 57px);
+    width: 270px;
+    height: 270px;
+    transform: translate(-50%, 0) rotateX(32deg);
+    transform-style: preserve-3d;
+    cursor: pointer;
+    transition: transform 0.8s cubic-bezier(0.2, 0.85, 0.32, 1.2);
+  }
+
+  .dish-bottom {
+    position: absolute;
+    inset: 10px;
+    transform: translateZ(0px);
+    border-radius: 50%;
+    background: radial-gradient(circle at 45% 45%, #fff9db 0%, #fde68a 65%, #f59e0b 100%);
+    border: 4px solid rgba(255,255,255,0.7);
+    box-shadow: inset 0 3px 12px rgba(217, 119, 6, 0.4), 0 12px 30px rgba(0,0,0,0.45);
+    overflow: hidden;
+  }
+
+  /* 记号笔字迹：写在皿底（培养皿底部），不写在皿盖上 */
+  .dish-label-writing {
+    position: absolute;
+    bottom: 26px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: "Bradley Hand", "Comic Sans MS", "Caveat", cursive, sans-serif;
+    font-size: 13px;
+    font-weight: 900;
+    color: #111;
+    /* 字迹写在皿底的【外表面】，即这个平面的背面，所以恒定做一次上下镜像：
+         皿底朝上时 → 与培养皿自身的 180° 翻转相抵，字是正向的（书写时所见）
+         盖子朝上时 → 隔着培养皿从背面看，字是翻转的（用户所见）
+       这个镜像不随状态切换，由父级培养皿的翻转角自然决定最终效果。 */
+    transform: scaleY(-1) rotate(-3deg);
+    text-shadow: 0 0 1px rgba(0,0,0,0.7);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 3;
+    transition: opacity 0.5s ease;
+  }
+
+  .dish-label-writing.visible {
+    opacity: 0.85;
+  }
+
+  /* 划线与菌落 Canvas */
+  #dishCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    pointer-events: auto;
+  }
+
+  /* 培养皿盖 */
+  .dish-lid {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.15) 50%, rgba(200,230,255,0.25) 100%);
+    border: 3.5px solid rgba(255,255,255,0.85);
+    box-shadow: inset 0 2px 8px rgba(255,255,255,0.6), 0 8px 22px rgba(0,0,0,0.3);
+    transform-origin: top left;
+    /* 抬高到培养基上方，倒置翻转后才会真正落到下方 */
+    transform: translateZ(16px);
+    transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s;
+    pointer-events: none;
+  }
+
+  /* 皿盖水汽凝结微弱纹理 */
+  .dish-lid::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.18) 10%, transparent 60%);
+  }
+
+  /* 只掀开一条小缝，且缝隙开在【右侧】：绕左边缘的竖轴外翻，
+     皿盖右缘抬离皿底，接种环从右侧伸进去。
+     transform-origin 定在左侧中点，rotateY 为负即右缘朝观察者方向翘起。 */
+  .dish-lid.ajar {
+    transform-origin: left center;
+    transform: translateZ(20px) rotateY(-34deg) translateX(12px);
+  }
+
+  .dish-lid.open-fully {
+    transform: translate(-140px, -20px) translateZ(16px) rotateY(-40deg);
+  }
+
+  /* 倒置平板：放慢过渡，看清绕水平轴上下翻转 180° 的全过程
+     （具体角度由 JS 的 applyDishTransform 计算，保留已有旋转角） */
+  .dish-stage.flipping {
+    transition: transform 1.5s cubic-bezier(0.45, 0.05, 0.3, 1);
+  }
+
+  /* 接种环工具 (带金属热发光)
+     left/top 归零，全部位置由 JS 用 translate 精确计算，
+     便于把环尖准确送进外焰、菌液和培养基。 */
+  .inoculation-loop-tool {
+    position: absolute;
+    width: 320px;
+    height: 24px;
+    top: 0;
+    left: 0;
+    transform-origin: 20px center;
+    pointer-events: none;
+    z-index: 50;
+    transition: transform 0.55s cubic-bezier(0.25, 0.85, 0.3, 1);
+    /* 先隐形，等 JS 算好待机位再淡入，避免首帧闪现在左上角 */
+    opacity: 0;
+  }
+
+  .inoculation-loop-tool.ready {
+    opacity: 1;
+    transition: transform 0.55s cubic-bezier(0.25, 0.85, 0.3, 1), opacity 0.3s ease;
+  }
+
+  .loop-handle {
+    position: absolute;
+    left: 80px;
+    right: 0;
+    height: 14px;
+    top: 5px;
+    background: linear-gradient(180deg, #475569 0%, #1e293b 70%, #0f172a 100%);
+    border-radius: 4px;
+    box-shadow: inset 0 1px 2px rgba(255,255,255,0.4), 0 4px 6px rgba(0,0,0,0.4);
+  }
+
+  .loop-shaft {
+    position: absolute;
+    left: 18px;
+    width: 65px;
+    height: 3px;
+    top: 10.5px;
+    background: #cbd5e1;
+    border-radius: 1px;
+    transition: background 0.4s, box-shadow 0.4s;
+  }
+
+  .loop-wire-circle {
+    position: absolute;
+    left: 2px;
+    top: 4px;
+    width: 16px;
+    height: 16px;
+    border: 2.5px solid #cbd5e1;
+    border-radius: 50%;
+    transition: border-color 0.4s, box-shadow 0.4s, background-color 0.3s;
+  }
+
+  /* 液膜附着 */
+  .loop-film {
+    position: absolute;
+    inset: 1px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(253, 224, 71, 0.85) 0%, rgba(245, 158, 11, 0.6) 80%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .loop-film.active {
+    opacity: 1;
+  }
+
+  /* 灼热金属效果 */
+  .inoculation-loop-tool.glowing .loop-shaft {
+    background: #ff4500;
+    box-shadow: 0 0 12px #ff2200, 0 0 24px #ff5500;
+  }
+
+  .inoculation-loop-tool.glowing .loop-wire-circle {
+    border-color: #fff2a3;
+    background-color: rgba(255, 69, 0, 0.35);
+    box-shadow: 0 0 15px #ff2200, 0 0 28px #ff7700;
+  }
+
+  /* 恒温培养箱 3D 视窗模态 */
+  .incubator-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 12, 20, 0.85);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 80;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+
+  .incubator-modal.show {
+    opacity: 1;
+  }
+
+  .incubator-box {
+    width: 440px;
+    height: 520px;
+    background: #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 25px 60px rgba(0,0,0,0.6), inset 0 2px 5px #fff;
+    border: 4px solid #94a3b8;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .incubator-header {
+    background: #1e293b;
+    color: #fff;
+    padding: 14px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .temp-display-led {
+    background: #000;
+    color: #ef4444;
+    font-family: "Courier New", monospace;
+    font-size: 17px;
+    font-weight: bold;
+    padding: 4px 12px;
+    border-radius: 4px;
+    letter-spacing: 2px;
+    border: 1px solid #475569;
+    box-shadow: inset 0 0 6px rgba(239, 68, 68, 0.6);
+  }
+
+  .incubator-chamber {
+    flex: 1;
+    background: linear-gradient(180deg, #64748b 0%, #334155 100%);
+    position: relative;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    perspective: 800px;
+  }
+
+  .incubator-shelf {
+    width: 85%;
+    height: 8px;
+    background: #94a3b8;
+    border-radius: 4px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    position: relative;
+  }
+
+  /* 培养箱搁板上的平板：培养皿侧视图上下翻转后贴在搁板上 */
+  .incubator-dish-mini {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%) scaleY(-1);
+    width: 172px;
+    height: auto;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45));
+  }
+
+  .incubator-glass-door {
+    position: absolute;
+    inset: 50px 0 0 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.05) 50%, rgba(200,230,255,0.2) 100%);
+    border: 6px solid #cbd5e1;
+    transform-origin: left center;
+    transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+    box-shadow: 0 0 20px rgba(0,0,0,0.3);
+  }
+
+  .incubator-glass-door.opened {
+    transform: rotateY(-85deg);
+  }
+
+  /* 培养进度条：随文字流排布，避免绝对定位压住上方的进度文字 */
+  .incubation-progress-bar {
+    position: relative;
+    width: 100%;
+    height: 12px;
+    background: #1e293b;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid #475569;
+  }
+
+  .incubation-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #3b82f6, #10b981);
+    transition: width 0.1s linear;
+  }
+
+  /* ===== 左侧任务板块（新规范）===== */
+  .tp-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .tp-actions .btn-action {
+    height: 52px;
+    justify-content: center;
+    background: #FFFFFF;
+    border: 1.5px solid #CBD5E1;
+    color: #101928;
+    font-size: 14px;
+    font-weight: 600;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .tp-actions .btn-action:hover:not(:disabled) {
+    background: #F1F5F9;
+    border-color: #94A3B8;
+  }
+
+  .tp-actions .btn-action.primary {
+    background: #5EABF8;
+    border-color: #5EABF8;
+    color: #101928;
+  }
+
+  .tp-actions .btn-action.primary:hover:not(:disabled) {
+    background: #4A9BE6;
+  }
+
+  .tp-actions .btn-action:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    border-style: dashed;
+  }
+
+  /* 悬浮提示与操作指南 */
+  .action-toolbox {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .btn-action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 11px 16px;
+    background: #fff;
+    color: #1e293b;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+  }
+
+  .btn-action:hover:not(:disabled) {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.08);
+  }
+
+  .btn-action:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn-action.primary {
+    background: var(--primary-color);
+    color: #fff;
+    border-color: var(--primary-color);
+  }
+
+  .btn-action.primary:hover:not(:disabled) {
+    background: #1a68d1;
+  }
+
+  .btn-action:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    border-style: dashed;
+  }
+
+  .qa-block {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 14px;
+  }
+
+  .qa-q {
+    font-weight: 600;
+    color: #0f172a;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+  }
+
+  .qa-option-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .qa-option {
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    cursor: pointer;
+    font-size: 13px;
+    background: #fff;
+    transition: all 0.2s;
+  }
+
+  .qa-option:hover {
+    background: #f1f5f9;
+  }
+
+  .qa-option.selected-correct {
+    background: #dcfce7;
+    border-color: #22c55e;
+    color: #15803d;
+    font-weight: 600;
+  }
+
+  .qa-option.selected-wrong {
+    background: #fee2e2;
+    border-color: #ef4444;
+    color: #b91c1c;
+  }
+
+  /* 提示角标 */
+
+/* ===== 3. 迁移层：把场景塞进壳的三区布局 ===== */
+/* 场景铺满安全区并向下延伸 114px 盖住壳的操作带：台面连续，
+   器材拿到接近原设计的可用高度，阻断式按钮与 flowBtn 同排不打架。 */
+#labContent{position:relative}
+.workbench-viewport{position:absolute;left:0;right:0;top:0;bottom:-114px;min-height:0;border-radius:0}
+.workbench-viewport[data-stage="1"] #alcoholLamp,.workbench-viewport[data-stage="1"] #tubeRack,.workbench-viewport[data-stage="1"] #inoculationLoop,.workbench-viewport[data-stage="2"] #tubeRack,.workbench-viewport[data-stage="4"] #tubeRack,.workbench-viewport[data-stage="5"] #tubeRack,.workbench-viewport[data-stage="6"] #alcoholLamp,.workbench-viewport[data-stage="6"] #tubeRack,.workbench-viewport[data-stage="6"] #inoculationLoop,.workbench-viewport[data-stage="7"] #alcoholLamp,.workbench-viewport[data-stage="7"] #tubeRack,.workbench-viewport[data-stage="7"] #inoculationLoop{display:none!important}
+/* 阻断式操作按钮：同一时刻只露出当前子步骤的那一个 */
+.action-dock{position:absolute;left:12px;bottom:12px;z-index:88;display:flex;flex-direction:row;gap:8px;margin:0;max-width:calc(100% - 174px)}
+.action-dock:empty{display:none}
+.action-dock .btn-action{min-height:44px;height:auto;padding:8px 14px;border:1px solid rgba(11,18,36,.1);border-radius:12px;background:#fff;color:rgba(11,18,36,.9);font-size:13px;line-height:1.35;font-weight:600;white-space:normal;text-align:left;max-width:330px;box-shadow:0 6px 18px rgba(11,18,36,.18)}
+.action-dock .btn-action[hidden]{display:none!important}
+.action-dock .btn-action:not(:disabled){background:#009EFB;border-color:#009EFB;color:#fff}
+/* 讨论题面板：覆盖场景上半区，内部滚动 */
+.qa-panel{position:absolute;left:12px;right:12px;top:12px;bottom:64px;z-index:87;width:auto;overflow:auto;background:rgba(255,255,255,.97);border:1px solid rgba(11,18,36,.1);border-radius:18px;padding:14px;box-shadow:0 10px 28px rgba(11,18,36,.12)}
+.qa-panel[hidden]{display:none!important}
+.qa-panel h3{color:rgba(11,18,36,.9)!important}
+.qa-block{background:#F4F7FA;border-color:rgba(11,18,36,.1);border-radius:14px;padding:12px;margin-bottom:12px}
+.qa-block[hidden]{display:none!important}
+.qa-q{color:rgba(11,18,36,.9);font-size:13px;line-height:1.5}
+.qa-option{width:100%;min-height:40px;text-align:left;color:rgba(11,18,36,.75);font:inherit;font-size:13px;line-height:1.4}
+button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
+@media(max-height:700px){.qa-panel{top:8px;bottom:60px}.incubator-box{max-height:90%;transform:scale(.9)}}
+@media(prefers-reduced-motion:reduce){.workbench-viewport .interactive-elem,.dish-stage{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-reset-mode="step" data-task-mode="single" data-collapsed="false">
+  <header class="nav">
+    <div class="nav__side nav__side--left">
+      <button class="icon-btn" type="button" aria-label="返回">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+    <h1 class="nav__title" id="navTitle"></h1>
+    <div class="nav__side nav__side--right">
+      <button class="reset-experiment" id="resetExperiment" type="button" aria-label="重置实验" hidden>
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>重置实验</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <aside class="task-panel" id="taskPanel" aria-label="任务板块">
+      <div class="task-panel__inner">
+        <div class="task-panel__status">
+          <span class="task-progress" id="taskProgress"></span>
+          <span class="task-state" id="taskState"></span>
+          <button class="reset-step" id="resetStep" type="button" aria-label="重置当前步骤" hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M20 11a8 8 0 10-2.3 5.7M20 5v6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+        <h2 class="task-panel__name" id="taskName"></h2>
+        <p class="task-panel__desc" id="taskDesc"></p>
+        <div class="task-panel__steps" id="taskSteps"></div>
+      </div>
+    </aside>
+
+    <button class="collapse-handle" id="collapseHandle" type="button" aria-label="收起任务板块" aria-expanded="true">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path d="M14 7l-5 5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+
+    <section class="lab" id="lab" aria-label="实验操作区">
+      <div class="lab__top">
+        <div class="context-chip" id="contextChip" hidden></div>
+        <button class="switch" id="switch" type="button" aria-pressed="false" hidden>开关</button>
+      </div>
+      <div class="lab__safe">
+        <div class="lab__content" id="labContent">
+    <div class="workbench-viewport" id="workbenchView" data-stage="1">
+      <div class="tp-actions action-dock" id="actionToolbox"></div><div class="qa-panel" id="qaContainer" hidden></div>
+
+    <div class="bench-surface">
+      <div class="bench-metal-line"></div>
+    </div>
+    <div class="lamp-glow" id="lampGlow"></div>
+    <div class="stage-scene">
+      <!-- 菌悬液试管架与试管 -->
+      <div class="tube-rack interactive-elem" id="tubeRack" title="细菌菌悬液">
+        <div class="test-tube" id="tubeElem">
+          <div class="tube-stopper" id="tubeStopper"></div>
+          <div class="tube-liquid"></div>
+        </div>
+      </div>
+
+      <!-- 酒精灯 -->
+      <div class="alcohol-lamp interactive-elem" id="alcoholLamp" title="酒精灯">
+        <canvas class="canvas-flame" id="flameCanvas"></canvas>
+        <div class="lamp-cap" id="lampCap" title="酒精灯帽（点击揭开/盖上）"></div>
+        <div class="lamp-wick-base"></div>
+        <div class="lamp-wick"></div>
+        <div class="lamp-body">
+          <div class="lamp-fluid"></div>
+        </div>
+      </div>
+      <div class="dish-stage interactive-elem" id="dishStage" title="牛肉膏蛋白胨琼脂平板">
+        <div class="dish-bottom">
+          <div class="dish-label-writing" id="dishLabelText">2026年9月20日</div>
+          <canvas id="dishCanvas" width="400" height="400"></canvas>
+        </div>
+        <div class="dish-lid" id="dishLid"></div>
+      </div>
+
+      <div class="inoculation-loop-tool" id="inoculationLoop">
+        <div class="loop-wire-circle" id="loopTip">
+          <div class="loop-film" id="loopFilm"></div>
+        </div>
+        <div class="loop-shaft" id="loopShaft"></div>
+        <div class="loop-handle"></div>
+      </div>
+    </div>
+
+    <div class="incubator-modal" id="incubatorModal">
+      <div class="incubator-box">
+        <div class="incubator-header">
+          <div style="font-weight:bold; font-size:15px;">智能恒温培养箱 (37℃)</div>
+          <div class="temp-display-led" id="ledTemp">37.0 ℃</div>
+        </div>
+        <div class="incubator-chamber">
+          <div class="incubator-shelf">
+          </div>
+          <div class="incubator-glass-door" id="incubatorDoor"></div>
+        </div>
+        <div style="padding:15px; background:#fff; text-align:center;">
+          <div style="font-size:13px; color:#475569; margin-bottom:8px;" id="incubationTimerLabel">培养进度：0 / 24 小时</div>
+          <div class="incubation-progress-bar">
+            <div class="incubation-fill" id="incubationFill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+    </div>
+      </div>
+      <div class="lab__bottom">
+        <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+        <div class="lab__actions">
+          <button class="flow-btn" id="flowBtn" type="button" hidden>下一步</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="guide" id="guide" hidden aria-hidden="true">
+  <svg viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="引导手">
+    <path d="M36 52V22a6 6 0 0112 0v22V16a5.5 5.5 0 0111 0v24V24a5.5 5.5 0 0111 0v26V32a5.5 5.5 0 0111 0v26c0 16-10 26-24 26-11 0-18-5-23-14L24 52c-2-4 0-8 4-9 3-1 6 1 8 4l4 5z" fill="#F7C948" stroke="#D9A21B" stroke-width="2" stroke-linejoin="round"/>
+  </svg>
+</div>
+
+<div class="modal" id="summaryModal" hidden>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+    <h3 class="modal__title" id="summaryTitle"></h3>
+    <div class="summary__cards" id="summaryCards"></div>
+    <div class="modal__actions">
+      <button class="btn btn--ghost" id="summaryBack" type="button">返回/继续</button>
+      <button class="btn btn--primary" id="summaryRestart" type="button">重新实验</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="resetModal" hidden>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <h3 class="modal__title" id="resetTitle">重新开始实验？</h3>
+    <p class="modal__text">当前实验进度和操作结果将被清除。</p>
+    <div class="modal__actions">
+      <button class="btn btn--ghost" id="resetCancel" type="button">取消</button>
+      <button class="btn btn--danger" id="resetConfirm" type="button">重置实验</button>
+    </div>
+  </div>
+</div>
+
+<script>window.__LESSON__ = {"schemaVersion":"1.0.0","resourceId":"cultivate-colony","ageBand":"junior","meta":{"title":"培养并观察细菌的菌落","subject":"生物","grade":"八年级","durationMin":15,"objectives":[{"type":"operation","text":"能用平板划线法完成三区接种并规范灼烧灭菌","evidence":"独立完成灼烧、蘸取与三次划线"},{"type":"knowledge","text":"能说明倒置培养与两次灭菌的作用","evidence":"答对三区稀释与倒置原因"},{"type":"literacy","text":"能说出菌落形态特征并解释实验结果","evidence":"比较三区菌落疏密差异"}],"coreConclusion":"平板划线法通过逐区灼烧与引出，把菌体逐级稀释，最终在第三区得到彼此分开的单个菌落；培养时倒置平板可防止冷凝水滴落冲散菌落。","evidenceChain":[{"action":"一区连续划出 3 条平行线","phenomenon":"一区菌落密集连成片","conclusion":"起始区菌体浓度最高"},{"action":"灼烧冷却后从一区末端引出二区、三区","phenomenon":"菌落间距逐区增大，三区出现单个菌落","conclusion":"划线实现了菌体逐级稀释"},{"action":"把平板倒置放入 37℃ 培养箱","phenomenon":"菌落完整，未被水滴冲散","conclusion":"倒置可避免冷凝水滴落"}],"misconceptions":[{"misconception":"接种环灼烧后立即蘸取菌液","feedback":"高温会烫死菌种"},{"misconception":"日期写在皿盖上","feedback":"皿盖会被调换"}]},"layout":{"resetMode":"experiment","taskHierarchyMode":"multiStep"},"scene":{"equipment":[{"id":"eq_dish","name":"牛肉膏蛋白胨琼脂平板","render":"canvas","initial":"placed","interactive":true},{"id":"eq_lamp","name":"酒精灯","render":"dom","initial":"placed","interactive":true},{"id":"eq_loop","name":"接种环","render":"dom","initial":"placed","interactive":true},{"id":"eq_tube","name":"菌悬液试管","render":"dom","initial":"placed","interactive":true},{"id":"eq_incubator","name":"恒温培养箱","render":"dom","initial":"hidden","interactive":false}]},"tasks":[{"id":"t1","name":"实验准备与灭菌","desc":"标记皿底、灼烧接种环、无菌蘸取菌液。","steps":[{"id":"s1","name":"标记培养皿","instruction":"把培养皿上下翻转露出皿底，用记号笔写上日期，写完再翻回来。日期不能写在皿盖上，因为皿盖可能被调换。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"皿底已标注日期并翻回","toast":"标记完成"}},{"id":"s2","name":"灼烧接种环","instruction":"点燃酒精灯，把接种环金属丝送入外焰灼烧至红热，再移到火焰旁约 2 厘米处冷却。灼烧后未冷却就蘸菌液会烫死菌种。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"接种环已灼烧并冷却","toast":"灭菌完成"}},{"id":"s3","name":"无菌蘸取菌液","instruction":"拔开试管塞并让管口通过外焰，把试管向右上方倾斜，接种环以相同角度斜插深入菌液蘸取一环。动作轻稳，勿触碰管壁。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"环尖已蘸取菌悬液","toast":"蘸取成功"}}]},{"id":"t2","name":"平板划线接种","desc":"掀开皿盖小缝，逐区划线实现菌体逐级稀释。","steps":[{"id":"s1","name":"一区划线","instruction":"皿盖只在右侧掀开一条小缝，接种环从右侧伸入，在皿面上方自左端平稳划到右端，划出 3 条平行线。切勿划破琼脂。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"一区 3 条平行线完成","toast":"一区划线完成"}},{"id":"s2","name":"二区三区划线","instruction":"不转动培养皿。每次划线前重新灼烧灭菌并冷却：二区与一区约成 120° 斜划 4 条，三区穿过二区末端斜划 3 条，实现菌体逐级稀释。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"三区划线全部完成","toast":"接种成功"}}]},{"id":"t3","name":"培养与观察","desc":"倒置平板放入培养箱，观察三区菌落特征。","steps":[{"id":"s1","name":"倒置培养","instruction":"把平板上下翻转（盖朝下），放入 37℃ 恒温培养箱培养 24 小时。倒置可防止皿盖冷凝水滴落冲散菌落。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"平板已倒置放入培养箱","toast":"培养完成"}},{"id":"s2","name":"菌落观察与讨论","instruction":"观察三区菌落的疏密与形态差异，完成三道探究问题：倒置原因、菌落特征、两次灭菌目的。","interaction":{"type":"multi_button","guide":"click"},"success":{"evidence":"三道讨论题全部答对","toast":"回答正确"}}]}],"summary":{"title":"实验完成 · 菌落观察总结","cards":[{"title":"实验准备","text":"日期写在皿底；接种环灼烧至红热后必须冷却再蘸菌。"},{"title":"过程观察","text":"一区菌落连成片，二区间距增大，三区可见独立单菌落。"},{"title":"安全意识","text":"实验前灭菌防止杂菌干扰，实验后灭菌防止病原菌扩散。"}],"actions":["重新实验","返回/继续"]},"visual":{"hotspotHighlight":"unspecified","equipmentNameDisplay":"unspecified"}};</script>
+<script>
+/* 任务式实验 · 壳逻辑
+ * ES2015 上限：不使用 ?. / ??，不使用 ES2016+ 语法。
+ * 职责：加载 lesson.json、渲染外壳、驱动状态机、Toast 优先级、引导手、重置、拖拽松手。
+ * 具体实验内容通过 Lab.mount(fn) 挂载，壳不写死学科逻辑。
+ */
+(function () {
+  'use strict';
+
+  var DEMO = {
+    schemaVersion: '1.0.0',
+    resourceId: 'demo-colony',
+    ageBand: 'junior',
+    meta: {
+      title: '培养并观察细菌菌落',
+      subject: '生物',
+      grade: '七年级',
+      durationMin: 15,
+      objectives: [{ type: 'operation', text: '能完成培养皿放置与染色', evidence: '独立完成两步操作' }],
+      coreConclusion: '细菌菌落有固定的形态特征。'
+    },
+    layout: { resetMode: 'step', taskHierarchyMode: 'single' },
+    tasks: [
+      {
+        id: 't1', name: '准备培养基', desc: '把培养皿放到观察台，再滴加染色液。',
+        steps: [
+          { id: 's1', name: '放置培养皿', instruction: '拖动培养皿到观察台中央。', interaction: { type: 'drag_drop', guide: 'drag' }, success: { evidence: '培养皿已就位', toast: '放置正确' } },
+          { id: 's2', name: '滴加染色液', instruction: '点击滴管，滴加一滴染色液。', interaction: { type: 'click_hotspot', guide: 'click' }, success: { evidence: '染色液已滴加', toast: '操作成功' } }
+        ]
+      },
+      {
+        id: 't2', name: '观察菌落', desc: '在显微镜下观察菌落形态并记录。',
+        steps: [
+          { id: 's1', name: '调节焦距', instruction: '转动粗准焦螺旋，直到看到清晰菌落。', interaction: { type: 'click_hotspot', guide: 'click' }, success: { evidence: '菌落清晰可见', toast: '已对准焦距' } }
+        ]
+      }
+    ],
+    summary: {
+      title: '实验完成',
+      cards: [
+        { title: '菌落形态', text: '菌落呈圆形、边缘整齐。' },
+        { title: '操作要点', text: '先放置培养皿，再滴加染色液。' }
+      ],
+      actions: ['重新实验', '返回/继续']
+    }
+  };
+
+  var app = document.getElementById('app');
+  var stage = document.getElementById('stage');
+  var taskPanel = document.getElementById('taskPanel');
+  var navTitle = document.getElementById('navTitle');
+  var taskProgress = document.getElementById('taskProgress');
+  var taskState = document.getElementById('taskState');
+  var taskName = document.getElementById('taskName');
+  var taskDesc = document.getElementById('taskDesc');
+  var taskSteps = document.getElementById('taskSteps');
+  var contextChip = document.getElementById('contextChip');
+  var lab = document.getElementById('lab');
+  var labContent = document.getElementById('labContent');
+  var toast = document.getElementById('toast');
+  var flowBtn = document.getElementById('flowBtn');
+  var collapseHandle = document.getElementById('collapseHandle');
+  var resetExperiment = document.getElementById('resetExperiment');
+  var resetStep = document.getElementById('resetStep');
+  var guide = document.getElementById('guide');
+  var summaryModal = document.getElementById('summaryModal');
+  var summaryTitle = document.getElementById('summaryTitle');
+  var summaryCards = document.getElementById('summaryCards');
+  var resetModal = document.getElementById('resetModal');
+
+  var state = {
+    lesson: DEMO,
+    taskIndex: 0,
+    stepIndex: 0,
+    done: {},
+    touched: {},
+    guideShown: {},
+    toastTimer: null,
+    toastLevel: 0,
+    guideTimer: null,
+    guideTimers: [],
+    mounted: null
+  };
+
+  function key() {
+    return state.taskIndex + '-' + state.stepIndex;
+  }
+
+  function currentTask() {
+    return state.lesson.tasks[state.taskIndex];
+  }
+
+  function currentStep() {
+    return currentTask().steps[state.stepIndex];
+  }
+
+  function isLastStep() {
+    var tasks = state.lesson.tasks;
+    var task = tasks[state.taskIndex];
+    return state.taskIndex === tasks.length - 1 && state.stepIndex === task.steps.length - 1;
+  }
+
+  function taskDone(taskIndex) {
+    var steps = state.lesson.tasks[taskIndex].steps;
+    for (var i = 0; i < steps.length; i++) {
+      if (!state.done[taskIndex + '-' + i]) return false;
+    }
+    return true;
+  }
+
+  /* ---------- 渲染 ---------- */
+  function render() {
+    var lesson = state.lesson;
+    var task = currentTask();
+    var step = currentStep();
+
+    app.setAttribute('data-reset-mode', lesson.layout.resetMode);
+    app.setAttribute('data-task-mode', lesson.layout.taskHierarchyMode);
+    navTitle.textContent = lesson.meta.title;
+
+    resetExperiment.hidden = lesson.layout.resetMode !== 'experiment';
+    resetExperiment.disabled = !anyProgress();
+
+    var multi = lesson.layout.taskHierarchyMode === 'multiStep';
+    /* 单任务资源不显示任务编号（G04）：多步骤模式下退化为步骤进度 */
+    var showTaskNo = multi && lesson.tasks.length > 1;
+    taskProgress.textContent = showTaskNo
+      ? '任务 ' + (state.taskIndex + 1) + ' / ' + lesson.tasks.length
+      : '步骤 ' + (state.stepIndex + 1) + ' / ' + task.steps.length;
+
+    var done = taskDone(state.taskIndex);
+    taskState.textContent = done ? '已完成' : '进行中';
+    taskState.setAttribute('data-state', done ? 'done' : 'active');
+
+    taskName.textContent = task.name;
+    taskDesc.textContent = task.desc;
+
+    resetStep.hidden = lesson.layout.resetMode !== 'step' || !state.touched[key()];
+
+    if (multi) {
+      var html = '<ol class="step-list">';
+      for (var i = 0; i < task.steps.length; i++) {
+        var s = task.steps[i];
+        var st = state.done[state.taskIndex + '-' + i] ? 'done' : (i === state.stepIndex ? 'current' : 'todo');
+        html += '<li class="step-item" data-state="' + st + '">' +
+          '<span class="step-node" aria-hidden="true"></span>' +
+          '<span class="step-label">' + escapeHtml(s.name) + '</span></li>';
+      }
+      html += '</ol>';
+      taskSteps.innerHTML = html;
+    } else {
+      taskSteps.textContent = step.instruction;
+    }
+
+    if (app.getAttribute('data-collapsed') === 'true') {
+      contextChip.hidden = false;
+      contextChip.textContent = multi
+        ? task.name + ' · ' + step.name
+        : '步骤 ' + (state.stepIndex + 1) + ' · ' + step.name;
+    } else {
+      contextChip.hidden = true;
+    }
+
+    flowBtn.textContent = isLastStep() ? '完成' : '下一步';
+    flowBtn.hidden = false;
+
+    renderLab(task, step);
+    scheduleGuide();
+  }
+
+  function renderLab(task, step) {
+    if (state.mounted) {
+      state.mounted(labContent, task, step);
+      return;
+    }
+    labContent.innerHTML =
+      '<div class="demo">' +
+      '<div class="drop-target" id="dropTarget">观察台</div>' +
+      '<div class="draggable" id="draggable" data-guide-target>培养皿</div>' +
+      '</div>';
+    var source = document.getElementById('draggable');
+    var target = document.getElementById('dropTarget');
+    if (source && target) {
+      bindDrag(source, target, function (hit) {
+        showToast(hit ? '放置正确' : '没有放到观察台上', hit ? 2 : 2);
+        if (hit) {
+          state.touched[key()] = true;
+          /* 不整页重渲染：重渲染会重建器材节点、丢掉刚吸附的位置（G15） */
+          if (state.lesson.layout.resetMode === 'step') resetStep.hidden = false;
+        }
+      });
+    }
+  }
+
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function anyProgress() {
+    for (var k in state.done) {
+      if (Object.prototype.hasOwnProperty.call(state.done, k) && state.done[k]) return true;
+    }
+    return false;
+  }
+
+  /* ---------- 流程 ---------- */
+  function advance() {
+    var task = currentTask();
+    state.touched[key()] = true;
+    state.done[key()] = true;
+    if (isLastStep()) {
+      render();
+      showSummary();
+      return;
+    }
+    if (state.stepIndex < task.steps.length - 1) {
+      state.stepIndex += 1;
+    } else {
+      state.taskIndex += 1;
+      state.stepIndex = 0;
+    }
+    render();
+  }
+
+  function showSummary() {
+    var summary = state.lesson.summary;
+    summaryTitle.textContent = summary.title;
+    var html = '';
+    for (var i = 0; i < summary.cards.length; i++) {
+      html += '<div class="summary__card"><h4>' + escapeHtml(summary.cards[i].title) +
+        '</h4><p>' + escapeHtml(summary.cards[i].text) + '</p></div>';
+    }
+    summaryCards.innerHTML = html;
+    summaryModal.hidden = false;
+  }
+
+  function resetAll() {
+    state.taskIndex = 0;
+    state.stepIndex = 0;
+    state.done = {};
+    state.touched = {};
+    state.guideShown = {};
+    summaryModal.hidden = true;
+    resetModal.hidden = true;
+    if (state.onReset) state.onReset();
+    render();
+  }
+
+  function resetCurrentStep() {
+    state.done[key()] = false;
+    state.touched[key()] = false;
+    render();
+  }
+
+  /* ---------- Toast ---------- */
+  function showToast(text, level) {
+    level = level || 1;
+    if (!toast.hidden && state.toastLevel > level) return;
+    toast.textContent = text;
+    toast.hidden = false;
+    state.toastLevel = level;
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(function () {
+      toast.hidden = true;
+      state.toastLevel = 0;
+    }, 3000);
+  }
+
+  /* ---------- 引导手 ---------- */
+  function clearGuide() {
+    clearTimeout(state.guideTimer);
+    for (var i = 0; i < state.guideTimers.length; i++) clearTimeout(state.guideTimers[i]);
+    state.guideTimers = [];
+    guide.hidden = true;
+  }
+
+  function scheduleGuide() {
+    clearGuide();
+    var step = currentStep();
+    var k = key();
+    if (state.guideShown[k]) return;
+    if (step.interaction && step.interaction.guide === 'none') return;
+    state.guideTimer = setTimeout(runGuide, 5000);
+  }
+
+  function runGuide() {
+    var k = key();
+    if (state.guideShown[k]) return;
+    var target = document.querySelector('[data-guide-target]');
+    if (!target) return;
+    var step = currentStep();
+    var type = step.interaction && step.interaction.guide;
+    if (type !== 'click' && type !== 'drag') return;
+    state.guideShown[k] = true;
+    var rect = target.getBoundingClientRect();
+    guide.hidden = false;
+
+    if (type === 'click') {
+      guide.style.transition = 'none';
+      guide.style.left = (rect.left + rect.width / 2 - 8) + 'px';
+      guide.style.top = (rect.top + rect.height / 2 - 8) + 'px';
+      for (var i = 0; i < 3; i++) {
+        (function (n) {
+          state.guideTimers.push(setTimeout(function () {
+            guide.style.transform = n % 2 === 0 ? 'translateY(-6px)' : 'translateY(0)';
+          }, n * 650));
+        })(i);
+      }
+      state.guideTimers.push(setTimeout(function () { guide.hidden = true; }, 1950));
+    } else {
+      var dest = document.querySelector('.drop-target');
+      if (!dest) { guide.hidden = true; return; }
+      var d = dest.getBoundingClientRect();
+      guide.style.transition = 'transform 2000ms ease';
+      guide.style.left = (rect.left + rect.width / 2 - 8) + 'px';
+      guide.style.top = (rect.top + rect.height / 2 - 8) + 'px';
+      guide.style.transform = 'translate(' + (d.left - rect.left) + 'px,' + (d.top - rect.top) + 'px)';
+      state.guideTimers.push(setTimeout(function () { guide.hidden = true; }, 2000));
+    }
+  }
+
+  /* ---------- 拖拽 ---------- */
+  function intersects(a, b) {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  }
+
+  function bindDrag(el, target, onEnd) {
+    var active = false;
+    var start = null;
+    var pid = null;
+
+    function down(e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      active = true;
+      pid = e.pointerId;
+      var r = el.getBoundingClientRect();
+      start = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, w: r.width, h: r.height };
+      el.style.transition = 'none';
+      el.classList.add('is-dragging');
+      if (el.setPointerCapture) el.setPointerCapture(pid);
+      e.preventDefault();
+    }
+
+    function move(e) {
+      if (!active) return;
+      var dx = e.clientX - start.x;
+      var dy = e.clientY - start.y;
+      el.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    }
+
+    function cleanup() {
+      active = false;
+      if (pid !== null && el.releasePointerCapture) {
+        try { el.releasePointerCapture(pid); } catch (err) { /* 已释放 */ }
+      }
+      pid = null;
+      el.classList.remove('is-dragging');
+      el.style.transition = 'transform 240ms ease';
+    }
+
+    function end(e) {
+      if (!active) return;
+      var hit = intersects(el.getBoundingClientRect(), target.getBoundingClientRect());
+      cleanup();
+      if (hit) {
+        /* transform 是覆盖而非叠加：位移量要用按下时的布局位置算，不能用已被拖走的位置 */
+        var b = target.getBoundingClientRect();
+        el.style.transform = 'translate(' + (b.left + b.width / 2 - (start.left + start.w / 2)) + 'px,' +
+          (b.top + b.height / 2 - (start.top + start.h / 2)) + 'px)';
+      } else {
+        el.style.transform = 'translate(0,0)';
+      }
+      if (onEnd) onEnd(hit);
+    }
+
+    function cancel() {
+      if (!active) return;
+      cleanup();
+      el.style.transform = 'translate(0,0)';
+    }
+
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('lostpointercapture', cancel);
+    window.addEventListener('blur', cancel);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) cancel();
+    });
+  }
+
+  /* ---------- 居中校验 ---------- */
+  function centered(el, container, tolerance) {
+    var a = el.getBoundingClientRect();
+    var b = container.getBoundingClientRect();
+    var dx = (a.left + a.width / 2) - (b.left + b.width / 2);
+    return { dx: dx, ok: Math.abs(dx) <= (tolerance || 2) };
+  }
+
+  /* ---------- 事件 ---------- */
+  flowBtn.addEventListener('click', advance);
+
+  collapseHandle.addEventListener('click', function () {
+    var collapsed = app.getAttribute('data-collapsed') === 'true';
+    app.setAttribute('data-collapsed', collapsed ? 'false' : 'true');
+    collapseHandle.setAttribute('aria-expanded', collapsed ? 'true' : 'false');
+    collapseHandle.setAttribute('aria-label', collapsed ? '收起任务板块' : '展开任务板块');
+    render();
+  });
+
+  resetStep.addEventListener('click', resetCurrentStep);
+
+  resetExperiment.addEventListener('click', function () {
+    resetModal.hidden = false;
+  });
+  document.getElementById('resetCancel').addEventListener('click', function () {
+    resetModal.hidden = true;
+  });
+  document.getElementById('resetConfirm').addEventListener('click', resetAll);
+  document.getElementById('summaryRestart').addEventListener('click', resetAll);
+  document.getElementById('summaryBack').addEventListener('click', function () {
+    summaryModal.hidden = true;
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      resetModal.hidden = true;
+      summaryModal.hidden = true;
+    }
+  });
+
+  ['pointerdown', 'keydown', 'wheel'].forEach(function (type) {
+    document.addEventListener(type, clearGuide, true);
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) clearGuide();
+  });
+
+  /* ---------- 确定性导航（截图 / 遍历 / 断言用） ----------
+   * 入口：URL ?task=t1&step=s2，或 Lab.boot(lesson, { task:'t1', step:'s2', done:['t1:s1'] })
+   * 不带参数时行为与原来一致。
+   */
+  function indexOf(list, ref, fallback) {
+    if (typeof ref === 'number') return ref >= 0 && ref < list.length ? ref : -1;
+    if (ref === undefined || ref === null) return fallback;
+    for (var i = 0; i < list.length; i++) if (list[i].id === ref) return i;
+    return -1;
+  }
+
+  function locate(taskRef, stepRef) {
+    var tasks = state.lesson && state.lesson.tasks;
+    if (!tasks) return null;
+    var ti = indexOf(tasks, taskRef, 0);
+    if (ti < 0) return null;
+    var si = indexOf(tasks[ti].steps, stepRef, 0);
+    if (si < 0) return null;
+    return { ti: ti, si: si };
+  }
+
+  function goto(taskRef, stepRef) {
+    var p = locate(taskRef, stepRef);
+    if (!p) return false;
+    state.taskIndex = p.ti;
+    state.stepIndex = p.si;
+    render();
+    return true;
+  }
+
+  function markDone(taskRef, stepRef) {
+    var p = locate(taskRef, stepRef);
+    if (!p) return false;
+    state.done[p.ti + '-' + p.si] = true;
+    render();
+    return true;
+  }
+
+  function markAllDone() {
+    var tasks = state.lesson.tasks;
+    for (var ti = 0; ti < tasks.length; ti++) {
+      for (var si = 0; si < tasks[ti].steps.length; si++) state.done[ti + '-' + si] = true;
+    }
+    render();
+  }
+
+  function queryParam(name) {
+    if (typeof location === 'undefined' || !location.search) return null;
+    var m = new RegExp('[?&]' + name + '=([^&]+)').exec(location.search);
+    return m ? decodeURIComponent(m[1]) : null;
+  }
+
+  function snapshot() {
+    var t = currentTask();
+    var s = currentStep();
+    return {
+      taskIndex: state.taskIndex,
+      stepIndex: state.stepIndex,
+      taskId: t ? t.id : null,
+      stepId: s ? s.id : null,
+      done: JSON.parse(JSON.stringify(state.done)),
+      collapsed: app.getAttribute('data-collapsed') === 'true',
+      toastVisible: !toast.hidden,
+      toastText: toast.textContent,
+      flowLabel: flowBtn.textContent,
+      summaryOpen: !summaryModal.hidden,
+      resetOpen: !resetModal.hidden
+    };
+  }
+
+  /* ---------- 启动 ---------- */
+  function boot(lesson, opts) {
+    state.lesson = lesson || DEMO;
+    opts = opts || {};
+    var taskRef = opts.task !== undefined ? opts.task : queryParam('task');
+    if (taskRef) {
+      var stepRef = opts.step !== undefined ? opts.step : (queryParam('step') || 0);
+      var p = locate(taskRef, stepRef);
+      if (p) {
+        state.taskIndex = p.ti;
+        state.stepIndex = p.si;
+      }
+    }
+    var doneList = opts.done ? opts.done.slice() : [];
+    var doneParam = queryParam('done');
+    if (doneParam) doneList = doneList.concat(doneParam.split(','));
+    for (var i = 0; i < doneList.length; i++) {
+      var m = /^(.+?):(.+)$/.exec(doneList[i]);
+      if (!m) continue;
+      var d = locate(m[1], m[2]);
+      if (d) state.done[d.ti + '-' + d.si] = true;
+    }
+    if (opts.allDone || queryParam('alldone') === '1') {
+      for (var ti = 0; ti < state.lesson.tasks.length; ti++) {
+        for (var si = 0; si < state.lesson.tasks[ti].steps.length; si++) state.done[ti + '-' + si] = true;
+      }
+    }
+    if (opts.collapsed || queryParam('collapsed') === '1') {
+      app.setAttribute('data-collapsed', 'true');
+      collapseHandle.setAttribute('aria-expanded', 'false');
+    }
+    render();
+  }
+
+  window.Lab = {
+    boot: boot,
+    mount: function (fn) { state.mounted = fn; if (state.lesson) render(); },
+    onReset: function (fn) { state.onReset = fn; },
+    showToast: showToast,
+    bindDrag: bindDrag,
+    centered: centered,
+    reset: resetAll,
+    goto: goto,
+    markDone: markDone,
+    markAllDone: markAllDone,
+    openSummary: showSummary,
+    collapse: function (on) {
+      app.setAttribute('data-collapsed', on ? 'true' : 'false');
+      collapseHandle.setAttribute('aria-expanded', on ? 'false' : 'true');
+      render();
+    },
+    snapshot: snapshot,
+    state: state
+  };
+
+  /* 首次渲染必须等文档解析完：资源脚本在壳之后才调用 Lab.mount，
+     提前渲染会把场景容器清掉。 */
+  function start(lesson) {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { boot(lesson); });
+    } else {
+      boot(lesson);
+    }
+  }
+
+  if (window.__LESSON__) {
+    start(window.__LESSON__);
+  } else if (typeof fetch === 'function') {
+    fetch('lesson.json').then(function (res) {
+      if (!res.ok) throw new Error('no lesson');
+      return res.json();
+    }).then(start).catch(function () {
+      start(DEMO);
+    });
+  } else {
+    start(DEMO);
+  }
+})();
+</script>
+
+<script>
+(function () {
+'use strict';
+const STAGES = [
+  { id: 1, name: "准备与标记", title: "实验准备与标记培养皿",
+    desc: "用记号笔在培养皿皿底标注日期，不能写在皿盖上。" },
+  { id: 2, name: "灼烧灭菌", title: "灼烧接种环与冷却",
+    desc: "接种环伸入酒精灯外焰灼烧至红热，然后移到火焰旁冷却。" },
+  { id: 3, name: "蘸取菌液", title: "无菌蘸取菌悬液",
+    desc: "打开试管塞，将试管倾斜，接种环斜插入菌液蘸取一环。" },
+  { id: 4, name: "一区划线", title: "平板划线接种（一区）",
+    desc: "掀开皿盖小缝，接种环从右侧伸入，在皿上方划3条平行线。" },
+  { id: 5, name: "二区三区划线", title: "灼烧灭菌与二、三区交叉划线",
+    desc: "每次划线前重新灼烧灭菌并冷却，逐区引出实现菌体稀释。" },
+  { id: 6, name: "倒置培养", title: "恒温培养箱 37℃ 培养",
+    desc: "将平板上下翻转（盖朝下），放入37℃培养箱培养24小时。" },
+  { id: 7, name: "菌落观察与讨论", title: "观察菌落特征与科学探究",
+    desc: "观察三区菌落形态差异，完成讨论题并生成实验报告。" }
+];
+const SUBSTEPS = [
+  ['翻转培养皿露出皿底','标注日期并翻回'],
+  ['点燃酒精灯','灼烧接种环','冷却接种环'],
+  ['打开试管塞','蘸取菌悬液'],
+  ['掀开皿盖','观察一区划线'],
+  ['二区前处理接种环','观察二区划线','三区前处理接种环','观察三区划线'],
+  ['倒置培养皿','观察培养过程'],
+  ['思考培养皿倒置原因','判断菌落特征','比较实验前后灭菌目的']
+];
+
+const state = {
+  currentStage: 0,
+  dishLabeled: false,
+  isLampLit: false,
+  lampCapRemoved: false,
+  loopTemp: 25, // 摄氏度
+  isLoopSterilized: false,
+  hasBacteriaOnLoop: false,
+  dishLidState: 'closed', // closed, ajar, open
+  dishFlipped: false,     // 阶段1：翻过来露出皿底写日期
+  streakCountZone1: 0,
+  streakCountZone2: 0,
+  streakCountZone3: 0,
+  dishAngle: 0,
+  dishInverted: false,
+  incubationProgress: 0,
+  coloniesGrown: false,
+  qaAnswered: [false, false, false],
+  substepDone: SUBSTEPS.map(steps => steps.map(() => false)),
+  stageDone: false
+};
+
+// DOM 元素缓存（场景静态挂在 #labContent 内，解析期即可取到）
+const lampCap = document.getElementById('lampCap');
+const lampGlow = document.getElementById('lampGlow');
+const flameCanvas = document.getElementById('flameCanvas');
+const dishStage = document.getElementById('dishStage');
+const dishLid = document.getElementById('dishLid');
+const dishLabelText = document.getElementById('dishLabelText');
+const dishCanvas = document.getElementById('dishCanvas');
+const dishCtx = dishCanvas.getContext('2d');
+const tubeElem = document.getElementById('tubeElem');
+const tubeStopper = document.getElementById('tubeStopper');
+const inoculationLoop = document.getElementById('inoculationLoop');
+const loopTip = document.getElementById('loopTip');
+const loopShaft = document.getElementById('loopShaft');
+const loopFilm = document.getElementById('loopFilm');
+const incubatorModal = document.getElementById('incubatorModal');
+const incubatorDoor = document.getElementById('incubatorDoor');
+const incubationFill = document.getElementById('incubationFill');
+const incubationTimerLabel = document.getElementById('incubationTimerLabel');
+const ledTemp = document.getElementById('ledTemp');
+const workbenchView = document.getElementById('workbenchView');
+const alcoholLamp = document.getElementById('alcoholLamp');
+const tubeRack = document.getElementById('tubeRack');
+const actionToolbox = document.getElementById('actionToolbox');
+const qaContainer = document.getElementById('qaContainer');
+
+// 轨迹与菌落数据存储
+let streaksZone1 = [];
+let streaksZone2 = [];
+let streaksZone3 = [];
+let colonies = [];
+
+/* 计时器与动画帧登记表：重置时要能一次性全部清掉，
+ * 否则上一轮没跑完的动画会在初始页面上继续动。 */
+let runningTimers = [];
+let runningFrames = [];
+let animToken = 0;   // 每次重置自增，旧动画回调据此自行退出
+
+function tInterval(fn, ms) {
+  const id = setInterval(fn, ms);
+  runningTimers.push(id);
+  return id;
+}
+
+function tTimeout(fn, ms) {
+  const id = setTimeout(fn, ms);
+  runningTimers.push(id);
+  return id;
+}
+
+function tFrame(fn) {
+  const id = requestAnimationFrame(fn);
+  // 划线每帧都会登记，只保留最近若干个句柄即可覆盖待取消的帧
+  if (runningFrames.length > 120) runningFrames.splice(0, 60);
+  runningFrames.push(id);
+  return id;
+}
+
+/* ================= 1.5 场景几何计算 =================
+ * 所有器材位置都按实际渲染尺寸换算，保证接种环能准确
+ * 送入外焰、菌液和培养基，而不是靠固定百分比"估"位置。 */
+const CM = 37.8;            // 1 厘米对应的 CSS 像素
+const DISH_ROT_X = 32;      // 培养皿俯视倾角
+const DISH_LEFT_PCT = 0.66; // 培养皿水平位置，须与 CSS .dish-stage left 一致
+const DISH_DROP = 57;       // 培养皿下移量（1.5cm），须与 CSS bottom 计算式一致
+const TUBE_TILT = 35;       // 蘸取菌液时试管向右上方的倾角
+/* 接种环持握角度：手柄一律朝【右侧】伸出（右手持握的自然姿态），
+ * 环尖在左下、手柄在右上。灼烧、蘸取、划线各环节都用这个朝向。 */
+const LOOP_ANGLE = -22;
+/* 待机位专用角度：手柄近水平、略朝右下。
+ * 待机位在培养皿左下方，若用 -22° 上扬，300px 手柄会斜压到培养皿上。 */
+const LOOP_ANGLE_REST = 8;
+const LOOP_ANGLE_TUBE = TUBE_TILT - 90;  // 与试管同角度斜插入菌液
+const LOOP_ORIGIN = { x: 20, y: 12 };      // 接种环 transform-origin
+const LOOP_TIP = { x: 12.5, y: 14.5 };     // 环尖（金属丝圆环几何中心）
+
+function scenePort() {
+  return document.querySelector('.stage-scene').getBoundingClientRect();
+}
+
+function rectInScene(el) {
+  const o = scenePort();
+  const r = el.getBoundingClientRect();
+  return {
+    left: r.left - o.left, top: r.top - o.top,
+    right: r.right - o.left, bottom: r.bottom - o.top,
+    width: r.width, height: r.height,
+    cx: r.left - o.left + r.width / 2,
+    cy: r.top - o.top + r.height / 2
+  };
+}
+
+// 培养皿中心（由 CSS 定位反算，不受自身 3D 旋转影响）
+function dishCenterInScene() {
+  const o = scenePort();
+  return { x: DISH_LEFT_PCT * o.width, y: o.height * 0.80 - 135 + DISH_DROP };
+}
+
+// 把培养基 canvas 上的逻辑坐标换算成场景坐标（含旋转与俯视压缩）
+function dishPointToScene(cx, cy) {
+  const c = dishCenterInScene();
+  const s = 250 / 400;
+  const u = (cx - 200) * s, v = (cy - 200) * s;
+  const th = state.dishAngle * Math.PI / 180;
+  const u2 = u * Math.cos(th) - v * Math.sin(th);
+  const v2 = u * Math.sin(th) + v * Math.cos(th);
+  return { x: c.x + u2, y: c.y + v2 * Math.cos(DISH_ROT_X * Math.PI / 180) };
+}
+
+/* 让"环尖"精确落在场景坐标 (px,py)，杆身倾角 deg。
+ * 元素按 transform-origin 旋转，所以要把环尖相对原点的偏移
+ * 一起旋转后再反解 translate，否则倾角一大环尖就会跑偏。 */
+function placeLoop(px, py, deg) {
+  const rad = deg * Math.PI / 180;
+  const dx = LOOP_TIP.x - LOOP_ORIGIN.x;
+  const dy = LOOP_TIP.y - LOOP_ORIGIN.y;
+  const rx = dx * Math.cos(rad) - dy * Math.sin(rad);
+  const ry = dx * Math.sin(rad) + dy * Math.cos(rad);
+  const tx = px - LOOP_ORIGIN.x - rx;
+  const ty = py - LOOP_ORIGIN.y - ry;
+  inoculationLoop.style.transform =
+    `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) rotate(${deg}deg)`;
+}
+
+function applyLoopPose(pose) {
+  placeLoop(pose.x, pose.y, pose.deg);
+}
+
+/* 初始/待机位：平放在培养皿【左下方】的台面上。
+ * 手柄朝右伸出，所以环尖要压到皿底缘以下（皿的垂直半轴约 114px），
+ * 否则 300px 的手柄会从皿面上横穿过去。 */
+function poseRest() {
+  const c = dishCenterInScene();
+  const x = c.x - 135 - 1.2 * CM;      // 皿半径 135px + 1.2cm 间隙
+  return { x: Math.max(x, 40), y: c.y + 128, deg: LOOP_ANGLE_REST };
+}
+
+/* 皿口入口位：皿盖缝隙开在右侧，接种环先停在皿右缘外一点点，
+ * 再水平滑入。y 传入目标点的场景纵坐标，保证进出高度与划线起点一致。 */
+function poseDishEntry(y) {
+  const c = dishCenterInScene();
+  return { x: c.x + 135 + 0.5 * CM, y, deg: LOOP_ANGLE };
+}
+
+// 灼烧位：环尖伸入酒精灯"外焰"上部（温度最高处）
+function poseOuterFlame() {
+  const f = rectInScene(flameCanvas);
+  return { x: f.left + f.width * 0.50, y: f.top + f.height * 0.36, deg: LOOP_ANGLE };
+}
+
+// 冷却位：退到酒精灯右侧约 2 厘米处（火焰旁的无菌区）
+function poseBesideLamp() {
+  const l = rectInScene(alcoholLamp);
+  const f = rectInScene(flameCanvas);
+  return { x: l.right + 2 * CM, y: f.top + f.height * 0.5, deg: LOOP_ANGLE };
+}
+
+// 蘸取位：沿倾斜试管的轴线伸入管内菌液，停在液面偏下处（不压住管底标注文字）
+function poseInTubeLiquid() {
+  const r = rectInScene(tubeRack);
+  const bottomX = r.left + 28 + 16;   // 试管底部中心
+  const bottomY = r.bottom - 12;
+  const rad = TUBE_TILT * Math.PI / 180;
+  const d = 44;                        // 沿管轴向上 44px ≈ 菌液中上部
+  return {
+    x: bottomX + d * Math.sin(rad),
+    y: bottomY - d * Math.cos(rad),
+    deg: LOOP_ANGLE_TUBE
+  };
+}
+
+/* 培养皿当前应有的 3D 变换（统一出口，避免各处 inline style 打架）。
+ * state.dishFlipped 用于阶段1"翻过来写日期"，state.dishInverted 用于阶段6倒置培养，
+ * 两者都是绕 X 轴翻 180°，但前者要翻回去、后者要保持。 */
+function applyDishTransform() {
+  const flipped = state.dishFlipped || state.dishInverted;
+  if (state.currentStage === 7) {
+    dishStage.style.transform =
+      `translate(-50%, 0) rotateX(0deg) rotateZ(${state.dishAngle}deg) scale(1.1)`;
+  } else if (flipped) {
+    dishStage.style.transform =
+      `translate(-50%, -30px) rotateX(${180 + DISH_ROT_X}deg) rotateZ(${state.dishAngle}deg)`;
+  } else {
+    dishStage.style.transform =
+      `translate(-50%, 0) rotateX(${DISH_ROT_X}deg) rotateZ(${state.dishAngle}deg)`;
+  }
+}
+
+// Catmull-Rom 采样：把 3 个控制点变成平滑密集折线，便于逐点生长
+function densify(pts, steps = 26) {
+  const p = [pts[0], ...pts, pts[pts.length - 1]];
+  const out = [];
+  for (let i = 1; i < p.length - 2; i++) {
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      out.push({
+        x: 0.5 * ((2 * p[i].x) + (-p[i - 1].x + p[i + 1].x) * t +
+           (2 * p[i - 1].x - 5 * p[i].x + 4 * p[i + 1].x - p[i + 2].x) * t2 +
+           (-p[i - 1].x + 3 * p[i].x - 3 * p[i + 1].x + p[i + 2].x) * t3),
+        y: 0.5 * ((2 * p[i].y) + (-p[i - 1].y + p[i + 1].y) * t +
+           (2 * p[i - 1].y - 5 * p[i].y + 4 * p[i + 1].y - p[i + 2].y) * t2 +
+           (-p[i - 1].y + 3 * p[i].y - 3 * p[i + 1].y + p[i + 2].y) * t3)
+      });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+/* 子步骤完成：只刷新按钮显隐，进度推进交给壳的 flowBtn（G14 不放门禁） */
+function completeSubstep(index) {
+  const list = state.substepDone[state.currentStage - 1];
+  if (list && index >= 0 && index < list.length) list[index] = true;
+  syncBlockingActions();
+}
+
+/* 同一时刻只露出当前未完成子步骤对应的按钮，并标成引导目标（G13） */
+function syncBlockingActions() {
+  const list = state.substepDone[state.currentStage - 1] || [];
+  const index = list.indexOf(false);
+  Array.from(actionToolbox.querySelectorAll('.btn-action')).forEach((button, i) => {
+    button.hidden = i !== index;
+    if (i === index) button.setAttribute('data-guide-target', '');
+    else button.removeAttribute('data-guide-target');
+  });
+  Array.from(qaContainer.querySelectorAll('.qa-option')).forEach(option => option.removeAttribute('data-guide-target'));
+  const qa = qaContainer.querySelector('.qa-block:not([hidden]) .qa-option:not(:disabled)');
+  if (state.currentStage === 7 && qa) qa.setAttribute('data-guide-target', '');
+}
+
+/* Toast 交给壳：level 1=提示，2=操作反馈（优先级由壳保证，G11） */
+function showToast(text, isWarning) {
+  if (state.currentStage === 1 && !isWarning) return;
+  if (window.Lab && Lab.showToast) Lab.showToast(text, isWarning ? 1 : 2);
+}
+
+/* ================= 2. 真实物理与视觉动画 (Canvas 火焰与循环) ================= */
+let flameAnimationId = null;
+const fCtx = flameCanvas.getContext('2d');
+flameCanvas.width = 100;
+flameCanvas.height = 100;
+
+function drawRealisticFlame() {
+  fCtx.clearRect(0, 0, 100, 100);
+  if (!state.isLampLit) return;
+
+  // 火焰只做上下跳动：焰心固定在灯芯正上方，焰尖高度周期性伸缩
+  const t = Date.now() * 0.006;
+  const bob = Math.sin(t * 2.2) * 7 + Math.sin(t * 5.1) * 2.5;
+
+  const cx = 50;
+  const bottomY = 90;
+  const topY = 25 - bob;
+  const width = 16 + bob * 0.12;   // 焰身升高时略微收窄，符合实际观感
+
+  // 外焰：淡蓝色与透亮橙色
+  const outerGrad = fCtx.createRadialGradient(cx, 60, 4, cx, 65, 36);
+  outerGrad.addColorStop(0, 'rgba(255, 230, 150, 0.95)');
+  outerGrad.addColorStop(0.35, 'rgba(255, 140, 20, 0.8)');
+  outerGrad.addColorStop(0.7, 'rgba(70, 120, 255, 0.45)');
+  outerGrad.addColorStop(1, 'rgba(30, 80, 255, 0)');
+
+  fCtx.beginPath();
+  fCtx.moveTo(cx - width, bottomY);
+  fCtx.quadraticCurveTo(cx - width * 1.5, 60, cx, topY);
+  fCtx.quadraticCurveTo(cx + width * 1.5, 60, cx + width, bottomY);
+  fCtx.closePath();
+  fCtx.fillStyle = outerGrad;
+  fCtx.fill();
+
+  // 内焰：明亮黄白色
+  const innerGrad = fCtx.createRadialGradient(cx, 70, 1, cx, 70, 16);
+  innerGrad.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+  innerGrad.addColorStop(0.5, 'rgba(255, 240, 120, 0.9)');
+  innerGrad.addColorStop(1, 'rgba(255, 120, 0, 0)');
+
+  fCtx.beginPath();
+  fCtx.moveTo(cx - 9, bottomY);
+  fCtx.quadraticCurveTo(cx - 12, 65, cx, topY + 18);
+  fCtx.quadraticCurveTo(cx + 12, 65, cx + 9, bottomY);
+  fCtx.closePath();
+  fCtx.fillStyle = innerGrad;
+  fCtx.fill();
+
+  flameAnimationId = requestAnimationFrame(drawRealisticFlame);
+}
+
+/* ================= 3. 琼脂平板与菌落绘制引擎 ================= */
+function renderDishCanvas() {
+  dishCtx.clearRect(0, 0, 400, 400);
+
+  // 琼脂轻微半透明光泽底色
+  dishCtx.save();
+  dishCtx.beginPath();
+  dishCtx.arc(200, 200, 190, 0, Math.PI * 2);
+  dishCtx.fillStyle = 'rgba(254, 243, 199, 0.12)';
+  dishCtx.fill();
+
+  // 绘制划线轨迹：每条线只画到 drawn 个点，实现"一条一条长出来"
+  dishCtx.lineWidth = 4;
+  dishCtx.lineCap = 'round';
+  dishCtx.lineJoin = 'round';
+
+  function strokeLines(lines, alpha, blur) {
+    lines.forEach(line => {
+      const n = line.drawn === undefined ? line.pts.length : line.drawn;
+      if (n < 2) return;
+      dishCtx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+      dishCtx.shadowColor = 'rgba(255, 255, 255, 0.8)';
+      dishCtx.shadowBlur = blur;
+      dishCtx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const pt = line.pts[i];
+        if (i === 0) dishCtx.moveTo(pt.x, pt.y);
+        else dishCtx.lineTo(pt.x, pt.y);
+      }
+      dishCtx.stroke();
+    });
+  }
+
+  // 菌量逐区递减，线条也随之变淡，直观体现梯度稀释
+  strokeLines(streaksZone1, 0.68, 4);
+  strokeLines(streaksZone2, 0.58, 3);
+  strokeLines(streaksZone3, 0.48, 2.5);
+  dishCtx.restore();
+
+  // 绘制菌落群 (如果有生长)
+  if (state.coloniesGrown) {
+    colonies.forEach(col => {
+      dishCtx.save();
+      // 菌落投影
+      dishCtx.beginPath();
+      dishCtx.arc(col.x + 1, col.y + 2, col.radius, 0, Math.PI * 2);
+      dishCtx.fillStyle = 'rgba(0,0,0,0.18)';
+      dishCtx.fill();
+
+      // 菌落凸起本体 (高光立体球感)
+      const grad = dishCtx.createRadialGradient(col.x - col.radius * 0.35, col.y - col.radius * 0.35, 1, col.x, col.y, col.radius);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.4, col.color);
+      grad.addColorStop(0.9, col.edgeColor);
+      grad.addColorStop(1, 'rgba(200, 180, 140, 0.8)');
+
+      dishCtx.beginPath();
+      dishCtx.arc(col.x, col.y, col.radius, 0, Math.PI * 2);
+      dishCtx.fillStyle = grad;
+      dishCtx.fill();
+
+      // 表面反光小亮点
+      dishCtx.beginPath();
+      dishCtx.arc(col.x - col.radius * 0.38, col.y - col.radius * 0.38, col.radius * 0.22, 0, Math.PI * 2);
+      dishCtx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      dishCtx.fill();
+
+      dishCtx.restore();
+    });
+  }
+}
+
+/* 按三区划线轨迹生成菌落：菌落必须长在划线上，且菌量逐区递减。
+ * 一区连成片 → 二区串珠状、偶有分开 → 三区稀疏的单个菌落。
+ * 直接沿 STREAK_PATHS 的采样点撒点，保证菌落与线条严格重合。 */
+function generateColoniesData() {
+  colonies = [];
+
+  // 沿某一区的划线轨迹撒菌落：count 为每条线上的菌落数
+  function seedAlong(zone, count, rMin, rMax, jitter, color, edgeColor) {
+    STREAK_PATHS[zone].forEach(path => {
+      const pts = densify(path);
+      for (let i = 0; i < count; i++) {
+        // 避开线条最起头，起笔处菌体尚未铺开
+        const t = 0.06 + (i / Math.max(1, count - 1)) * 0.92;
+        const p = pts[Math.min(pts.length - 1, Math.round(t * (pts.length - 1)))];
+        colonies.push({
+          x: p.x + (Math.random() * 2 - 1) * jitter,
+          y: p.y + (Math.random() * 2 - 1) * jitter,
+          radius: rMin + Math.random() * (rMax - rMin),
+          color,
+          edgeColor
+        });
+      }
+    });
+  }
+
+  // 一区：菌量最大，密集重叠连成片
+  seedAlong(1, 26, 4.2, 7.0, 3.5, '#fef3c7', '#fde68a');
+  // 二区：已稀释一级，串珠状、间距变大
+  seedAlong(2, 13, 5.0, 7.8, 4.5, '#fef9c3', '#fde047');
+  // 三区：稀释两级，线条短而稀疏，只长几个彼此分开的独立单菌落（观察重点）
+  seedAlong(3, 3,  6.5, 9.5, 5.0, '#fefce8', '#fde047');
+}
+
+/* 壳每次 render 都会回调 mount，进入同一阶段必须幂等 */
+function enterStage(stageNum) {
+  if (!stageNum || state.currentStage === stageNum) return;
+  switchStage(stageNum);
+}
+
+function switchStage(stageNum) {
+  state.currentStage = stageNum;
+  state.stageDone = false;
+  workbenchView.dataset.stage = String(stageNum);
+  if (stageNum !== 6) incubatorModal.style.display = 'none';
+  applyDishTransform();
+  dishLid.classList.toggle('open-fully', stageNum === 7);
+  renderSidebarUI();
+  if (stageNum <= 5) resetLoopToRest();
+  else inoculationLoop.style.display = 'none';
+}
+
+function renderSidebarUI() {
+  // 重新获取动态创建的元素引用
+  const actionToolbox = document.getElementById('actionToolbox');
+  const qaContainer = document.getElementById('qaContainer');
+
+  if (!actionToolbox || !qaContainer) return;
+
+  actionToolbox.innerHTML = '';
+  qaContainer.innerHTML = '';
+  qaContainer.hidden = state.currentStage !== 7;
+
+  switch (state.currentStage) {
+    case 1:
+
+      const btnTurn = createBtn('翻转培养皿', () => {
+        dishStage.classList.add('flipping');
+        state.dishFlipped = true;
+        applyDishTransform();
+        tTimeout(() => { dishStage.classList.remove('flipping'); completeSubstep(0); btnLabel.disabled = false; }, 800);
+      });
+      const btnLabel = createBtn('标注日期并翻回', () => {
+        btnLabel.disabled = true;
+        labelDishAnimation(() => {
+          completeSubstep(1);
+          showToast("标记完成！请点击下一步进入灼烧灭菌阶段。");
+        });
+      });
+      btnTurn.disabled = state.substepDone[0][0];
+      btnLabel.disabled = !state.substepDone[0][0] || state.dishLabeled;
+
+      actionToolbox.appendChild(btnTurn);
+      actionToolbox.appendChild(btnLabel);
+      break;
+
+    case 2:
+
+      const btnLightLamp = createBtn(state.isLampLit ? '酒精灯已点燃' : '① 点燃酒精灯', () => {
+        lightAlcoholLamp();
+        btnLightLamp.disabled = true;
+        tTimeout(() => { completeSubstep(0); btnBurnLoop.disabled = false; }, 450);
+      });
+      btnLightLamp.disabled = state.isLampLit;
+
+      const btnBurnLoop = createBtn('② 外焰灼烧接种环至红热', () => {
+        burnInoculationLoop(() => {
+          btnBurnLoop.disabled = true;
+          completeSubstep(1);
+          btnCoolLoop.disabled = false;
+        });
+      });
+      btnBurnLoop.disabled = !state.isLampLit || state.loopTemp > 300;
+
+      const btnCoolLoop = createBtn('③ 移到火焰旁冷却 (约5秒)', () => {
+        coolInoculationLoop(() => {
+          btnCoolLoop.disabled = true;
+          completeSubstep(2);
+          showToast("接种环已彻底冷却，灭菌成功！");
+        });
+      });
+      btnCoolLoop.disabled = state.loopTemp < 300;
+
+      actionToolbox.appendChild(btnLightLamp);
+      actionToolbox.appendChild(btnBurnLoop);
+      actionToolbox.appendChild(btnCoolLoop);
+      break;
+
+    case 3:
+
+      const btnOpenTube = createBtn('① 拔开试管塞 (火焰旁无菌操作)', () => {
+        tubeStopper.classList.add('opened');
+        btnOpenTube.disabled = true;
+        completeSubstep(0);
+        btnDipBacteria.disabled = false;
+        showToast("试管已打开，请速蘸取菌液，避免空气杂菌掉落。");
+      });
+
+      const btnDipBacteria = createBtn('② 倾斜试管并蘸取菌液', () => {
+        btnDipBacteria.disabled = true;
+        dipBacteriaAnimation(() => {
+          state.hasBacteriaOnLoop = true;
+          completeSubstep(1);
+          showToast("已成功蘸取菌悬液，接种环尖端形成半透明菌液膜！");
+        });
+      });
+      btnDipBacteria.disabled = true;
+
+      actionToolbox.appendChild(btnOpenTube);
+      actionToolbox.appendChild(btnDipBacteria);
+      break;
+
+    case 4:
+
+      const btnOpenLid = createBtn('① 在右侧掀开皿盖一条小缝', () => {
+        dishLid.classList.add('ajar');
+        state.dishLidState = 'ajar';
+        btnOpenLid.disabled = true;
+        completeSubstep(0);
+        btnStreakZone1.disabled = false;
+        showToast("皿盖右侧已掀开一条小缝，缝隙尽量小可防止空气杂菌沉降。");
+      });
+
+      const btnStreakZone1 = createBtn('② 在一区逐条划平行线 (3条)', () => {
+        btnStreakZone1.disabled = true;
+        runStreakAnimation(1, () => {
+          state.streakCountZone1 = STREAK_PATHS[1].length;
+          completeSubstep(1);
+          dishLid.classList.remove('ajar');
+          state.dishLidState = 'closed';
+          showToast("一区3条划线完成，立即合上皿盖！");
+        });
+      });
+      btnStreakZone1.disabled = true;
+
+      actionToolbox.appendChild(btnOpenLid);
+      actionToolbox.appendChild(btnStreakZone1);
+      break;
+
+    case 5:
+
+      const btnBurn2 = createBtn('① 灼烧灭菌 → 冷却（二区前）', () => {
+        btnBurn2.disabled = true;
+        burnInoculationLoop(() => {
+          coolInoculationLoop(() => {
+            completeSubstep(0);
+            btnStreakZone2.disabled = false;
+            showToast("接种环已灭菌冷却，可开始二区划线。");
+          });
+        });
+      });
+
+      const btnStreakZone2 = createBtn('② 二区划线（左上方起笔，向右下斜划4条）', () => {
+        btnStreakZone2.disabled = true;
+        dishLid.classList.add('ajar');
+        state.dishLidState = 'ajar';
+        runStreakAnimation(2, () => {
+          dishLid.classList.remove('ajar');
+          state.dishLidState = 'closed';
+          state.streakCountZone2 = 4;
+          completeSubstep(1);
+          btnBurn3.disabled = false;
+          showToast("二区划线完成，菌量已被稀释一级。请再次灼烧接种环。");
+        });
+      });
+      btnStreakZone2.disabled = true;
+
+      const btnBurn3 = createBtn('③ 灼烧灭菌 → 冷却（三区前）', () => {
+        btnBurn3.disabled = true;
+        burnInoculationLoop(() => {
+          coolInoculationLoop(() => {
+            completeSubstep(2);
+            btnStreakZone3.disabled = false;
+            showToast("接种环已再次灭菌冷却，可开始三区划线。");
+          });
+        });
+      });
+      btnBurn3.disabled = true;
+
+      const btnStreakZone3 = createBtn('④ 三区划线（穿过二区末端，斜向上划3条）', () => {
+        btnStreakZone3.disabled = true;
+        dishLid.classList.add('ajar');
+        state.dishLidState = 'ajar';
+        runStreakAnimation(3, () => {
+          dishLid.classList.remove('ajar');
+          state.dishLidState = 'closed';
+          state.streakCountZone3 = STREAK_PATHS[3].length;
+          completeSubstep(3);
+          showToast("三区划线完成，接种成功！菌体经三级稀释，三区可长出单菌落。");
+        });
+      });
+      btnStreakZone3.disabled = true;
+
+      actionToolbox.appendChild(btnBurn2);
+      actionToolbox.appendChild(btnStreakZone2);
+      actionToolbox.appendChild(btnBurn3);
+      actionToolbox.appendChild(btnStreakZone3);
+      break;
+
+    case 6:
+      inoculationLoop.style.display = 'none';
+
+      const btnInvertDish = createBtn('① 倒置平板 (上下翻转，皿盖朝下)', () => {
+        btnInvertDish.disabled = true;
+        invertDishAnimation(() => {
+          completeSubstep(0);
+          btnPutIncubator.disabled = false;
+          showToast("已将培养皿倒置，皿盖在下方，可防止冷凝水滴落冲散菌落！");
+        });
+      });
+
+      const btnPutIncubator = createBtn('② 放入 37℃ 恒温培养箱', () => {
+        btnPutIncubator.disabled = true;
+        startIncubationProcess();
+      });
+      btnPutIncubator.disabled = true;
+
+      actionToolbox.appendChild(btnInvertDish);
+      actionToolbox.appendChild(btnPutIncubator);
+      break;
+
+    case 7:
+      inoculationLoop.style.display = 'none';
+
+      renderQABlocks();
+      break;
+  }
+  syncBlockingActions();
+}
+
+function createBtn(text, onClick, isPrimary = false) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn-action' + (isPrimary ? ' primary' : '');
+  btn.innerText = text;
+  btn.addEventListener('click', () => { if (btn.disabled) return; btn.disabled = true; onClick(); });
+  return btn;
+}
+
+/* ================= 5. 实验交互动作细节动画 ================= */
+
+/* 阶段1 标注日期：翻过来（皿底朝上）→ 写日期 → 再翻回去（盖子朝上）。
+ * 日期必须写在皿底，皿盖可能被调换，写在盖上会张冠李戴。 */
+function labelDishAnimation(onComplete) {
+  showToast("正在把培养皿上下翻转，露出皿底...");
+  dishStage.classList.add('flipping');
+  state.dishFlipped = true;
+  applyDishTransform();
+
+  tTimeout(() => {
+    // 皿底已朝上，落笔写日期
+    state.dishLabeled = true;
+    dishLabelText.classList.add('visible');
+    showToast("正在皿底用记号笔写下日期：2026年9月20日");
+
+    tTimeout(() => {
+      // 写完再翻回去，恢复盖子朝上
+      showToast("日期已写好，正在把培养皿翻回来，恢复盖子朝上...");
+      state.dishFlipped = false;
+      applyDishTransform();
+
+      tTimeout(() => {
+        dishStage.classList.remove('flipping');
+        showToast("标记完成：日期写在皿底，盖子已朝上。");
+        if (onComplete) onComplete();
+      }, 1600);
+    }, 1500);
+  }, 1600);
+}
+
+// 点燃酒精灯：揭开灯帽并平放在台面上
+function lightAlcoholLamp() {
+  lampCap.classList.add('removed');
+  tTimeout(() => {
+    state.isLampLit = true;
+    lampGlow.classList.add('lit');
+    drawRealisticFlame();
+    showToast("酒精灯已点燃，灯帽平放在桌面上。外焰温度最高，灭菌效果最佳。");
+  }, 450);
+}
+
+// 灼烧接种环：环尖送入外焰加热
+function burnInoculationLoop(onComplete) {
+  inoculationLoop.style.display = 'block';
+  inoculationLoop.classList.add('ready');
+  applyLoopPose(poseOuterFlame());
+  showToast("接种环已送入外焰，正在灼烧灭菌...");
+
+  const duration = 3000;
+  const startTime = Date.now();
+
+  let timer = tInterval(() => {
+    const ratio = Math.min(1, (Date.now() - startTime) / duration);
+    state.loopTemp = 25 + ratio * (850 - 25);
+
+    if (ratio > 0.45) {
+      inoculationLoop.classList.add('glowing');
+      loopFilm.classList.remove('active'); // 烧尽残留菌液
+    }
+
+    if (ratio >= 1) {
+      clearInterval(timer);
+      state.loopTemp = 850;
+      state.isLoopSterilized = true;
+      // 保持在外焰中不动，等点击"冷却"后才移开
+      showToast("接种环已烧至红热，彻底灭菌！请点击冷却，移到火焰旁降温。");
+      if (onComplete) onComplete();
+    }
+  }, 50);
+}
+
+/* 冷却接种环：先移动到酒精灯右侧约 2 厘米处，到位后再开始降温计时。
+ * 移动过程本身有 0.55s 过渡，所以延后启动计时，避免"还没离开火焰就已降温"。 */
+function coolInoculationLoop(onComplete) {
+  applyLoopPose(poseBesideLamp());
+  showToast("接种环正移到酒精灯右侧约2厘米的无菌区...");
+
+  tTimeout(() => startCoolingTimer(onComplete), 600);
+}
+
+function startCoolingTimer(onComplete) {
+  showToast("接种环在火焰旁无菌区冷却中...");
+  const duration = 4000;
+  const startCool = Date.now();
+
+  let timer = tInterval(() => {
+    const ratio = Math.min(1, (Date.now() - startCool) / duration);
+    state.loopTemp = 850 - ratio * (850 - 32);
+
+    if (ratio > 0.4) {
+      inoculationLoop.classList.remove('glowing');
+    }
+
+    if (ratio >= 1) {
+      clearInterval(timer);
+      state.loopTemp = 32;
+      if (onComplete) onComplete();
+    }
+  }, 50);
+}
+
+// 蘸取菌液：试管向右上方倾斜，接种环以相同角度斜插深入菌液
+function dipBacteriaAnimation(onComplete) {
+  tubeElem.style.transform = `rotate(${TUBE_TILT}deg)`;
+  showToast("试管向右上方倾斜，接种环以相同角度斜插入菌液...");
+
+  tTimeout(() => {
+    // 先在管口上方对准轴线，再沿轴线深入液面以下
+    const deep = poseInTubeLiquid();
+    const rad = TUBE_TILT * Math.PI / 180;
+    applyLoopPose({ x: deep.x + 52 * Math.sin(rad), y: deep.y - 52 * Math.cos(rad), deg: deep.deg });
+
+    tTimeout(() => {
+      applyLoopPose(deep);
+      tTimeout(() => {
+        loopFilm.classList.add('active');   // 环上形成菌液膜
+        showToast("接种环已深入菌液，环上附着一层菌悬液液膜。");
+
+        tTimeout(() => {
+          // 沿轴线退出 → 试管复位 → 接种环回到待机位（培养皿左下方）
+          applyLoopPose({ x: deep.x + 60 * Math.sin(rad), y: deep.y - 60 * Math.cos(rad), deg: deep.deg });
+          tTimeout(() => {
+            tubeElem.style.transform = 'rotate(0deg)';
+            tubeStopper.classList.remove('opened');
+            applyLoopPose(poseRest());
+            if (onComplete) onComplete();
+          }, 550);
+        }, 850);
+      }, 600);
+    }, 620);
+  }, 650);
+}
+
+/* 划线坐标定义（培养基 canvas 逻辑坐标 400×400，圆心 200,200，半径约 190）。
+ *
+ * 三区连续划线法（不转动培养皿，逐区引出）：
+ *   一区：位于皿上方约 1/4 高度处，3 条水平线，由左端一直划到皿的最右端，
+ *         线条平行且间距小、最为密集，菌量最大。
+ *   二区：与一区约成 120° 夹角。自皿左上方起笔，向右下方斜划 4 条平行线，
+ *         起笔处与一区相接，靠"蹭过"一区线上的菌体把菌量带出稀释。
+ *   三区：与二区约成 120° 夹角。在皿右下方起笔，向右上方倾斜划 3 条平行线，
+ *         线条最长、菌量最稀，最终长出彼此分开的单个菌落。 */
+const STREAK_PATHS = {
+  // 一区：皿上方 1/4 处的 3 条水平线，自左端横贯到最右端，间距约 17
+  1: [
+    [{x: 56, y: 87},  {x: 200, y: 89},  {x: 344, y: 87}],
+    [{x: 54, y: 104}, {x: 200, y: 106}, {x: 346, y: 104}],
+    [{x: 56, y: 121}, {x: 200, y: 123}, {x: 344, y: 121}]
+  ],
+  // 二区：自左上方起笔，向右下方斜划 4 条平行线，与一区约成 120° 夹角，线间距约 15
+  2: [
+    [{x: 174, y: 75}, {x: 242, y: 192}, {x: 309, y: 309}],
+    [{x: 187, y: 68}, {x: 255, y: 185}, {x: 322, y: 302}],
+    [{x: 200, y: 60}, {x: 268, y: 177}, {x: 335, y: 294}],
+    [{x: 213, y: 53}, {x: 280, y: 170}, {x: 348, y: 287}]
+  ],
+  // 三区：自皿右下方起笔，向右上方倾斜划 3 条平行线，每条都穿过二区 4 条线的末端
+  3: [
+    [{x: 344, y: 231}, {x: 250, y: 289}, {x: 157, y: 346}],
+    [{x: 356, y: 250}, {x: 262, y: 308}, {x: 168, y: 365}],
+    [{x: 367, y: 268}, {x: 274, y: 326}, {x: 180, y: 384}]
+  ]
+};
+
+/* 划线动画：一条一条地画，接种环尖端跟着线头实时移动 */
+function runStreakAnimation(zone, onComplete) {
+  const paths = STREAK_PATHS[zone];
+  const lines = paths.map(p => ({ pts: densify(p), drawn: 0 }));
+
+  if (zone === 1) streaksZone1 = lines;
+  else if (zone === 2) streaksZone2 = lines;
+  else streaksZone3 = lines;
+
+  inoculationLoop.style.display = 'block';
+  inoculationLoop.classList.add('ready');
+
+  const SPEED = 1.5;           // 每帧推进的点数（约 0.6 秒画完一条）
+  const myToken = animToken;   // 重置后此回调自行退出
+  let li = 0;                  // 当前第几条线
+  let pi = 0;                  // 当前线上第几个点
+
+  // 皿盖缝隙在右侧，接种环必须从右侧伸入
+  const firstPt = dishPointToScene(lines[0].pts[0].x, lines[0].pts[0].y);
+  inoculationLoop.style.transition = '';
+  applyLoopPose(poseDishEntry(firstPt.y));
+  showToast(`接种环从右侧缝隙伸入培养皿，准备划第${zone}区...`);
+
+  // 先滑到线的起点，再切成逐帧模式开始划线
+  tTimeout(() => {
+    if (myToken !== animToken) return;
+    placeLoop(firstPt.x, firstPt.y, LOOP_ANGLE);
+    tTimeout(() => {
+      if (myToken !== animToken) return;
+      inoculationLoop.style.transition = 'none';   // 逐帧跟随，不要缓动
+      showToast(`第${zone}区：正在划第 1 条线...`);
+      tFrame(step);
+    }, 620);
+  }, 700);
+
+  function step() {
+    if (myToken !== animToken) return;
+    const line = lines[li];
+    pi = Math.min(line.pts.length, pi + SPEED);
+    line.drawn = Math.round(pi);
+
+    const tip = line.pts[Math.min(line.pts.length - 1, Math.round(pi))];
+    const sp = dishPointToScene(tip.x, tip.y);
+    placeLoop(sp.x, sp.y, LOOP_ANGLE);
+
+    renderDishCanvas();
+
+    if (pi >= line.pts.length) {
+      li++;
+      pi = 0;
+      if (li >= lines.length) {
+        // 全部划完：恢复缓动，先沿右侧缝隙退出，再回到待机位
+        inoculationLoop.style.transition = '';
+        const lastY = sp.y;
+        tFrame(() => applyLoopPose(poseDishEntry(lastY)));
+        tTimeout(() => applyLoopPose(poseRest()), 620);
+        showToast(`第${zone}区 ${lines.length} 条划线全部完成，接种环已撤出。`);
+        if (onComplete) onComplete();
+        return;
+      }
+      showToast(`第${zone}区：正在划第 ${li + 1} 条线...`);
+      // 抬环、移到下一条线起点，稍作停顿再落下
+      tTimeout(() => tFrame(step), 260);
+      return;
+    }
+    tFrame(step);
+  }
+}
+
+/* 倒置平板：绕水平轴连续翻转 180°，让皿盖转到下方 */
+function invertDishAnimation(onComplete) {
+  showToast("正在将平板上下翻转，皿盖转到下方...");
+  dishStage.classList.add('flipping');   // 1.5s 缓动，看清整个翻转过程
+  state.dishInverted = true;
+  applyDishTransform();                  // rotateX 32° → 212°，保留已有旋转角
+
+  tTimeout(() => {
+    dishStage.classList.remove('flipping');
+    if (onComplete) onComplete();
+  }, 1600);
+}
+
+// 培养箱培养 24 小时倒计时加速过程
+function startIncubationProcess() {
+  incubatorModal.style.display = 'flex';
+  tTimeout(() => incubatorModal.classList.add('show'), 50);
+
+  incubatorDoor.classList.remove('opened');
+  showToast("培养箱已密闭，恒温 37.0 ℃，开始培养计时...");
+
+  let hours = 0;
+  let timer = tInterval(() => {
+    hours += 1;
+    let percent = (hours / 24) * 100;
+    incubationFill.style.width = `${percent}%`;
+    incubationTimerLabel.innerText = `培养进度：${hours} / 24 小时`;
+
+    if (hours >= 24) {
+      clearInterval(timer);
+      incubatorDoor.classList.add('opened');
+      showToast("24小时培养完成！已生成肉眼可见的细菌菌落。");
+      state.coloniesGrown = true;
+      generateColoniesData();
+      renderDishCanvas();
+
+      tTimeout(() => {
+        incubatorModal.classList.remove('show');
+        tTimeout(() => {
+          incubatorModal.style.display = 'none';
+          // 保留本阶段完成画面，由用户选择进入观察阶段。
+          dishStage.classList.add('flipping');
+          state.dishInverted = false;
+          applyDishTransform();
+          completeSubstep(1);
+          tTimeout(() => dishStage.classList.remove('flipping'), 1600);
+        }, 400);
+      }, 1600);
+    }
+  }, 100);
+}
+
+/* ================= 6. 阶段7：科学探究问答 ================= */
+function renderQABlocks() {
+  qaContainer.innerHTML = `
+    <h3 style="font-size:14px; margin-bottom:10px; color:#1e293b;">核心探究问题讨论：</h3>
+    
+    <div class="qa-block" data-question="1">
+      <div class="qa-q">1. 为什么接种后的培养皿必须倒置放在培养箱中？</div>
+      <div class="qa-option-list">
+        <button class="qa-option" onclick="checkQA(this, 1, false)">A. 便于观察菌落生长颜色</button>
+        <button class="qa-option" onclick="checkQA(this, 1, true)">B. 防止皿盖冷凝水滴入培养基冲散菌落</button>
+        <button class="qa-option" onclick="checkQA(this, 1, false)">C. 促进培养基更直接接触氧气</button>
+      </div>
+    </div>
+
+    <div class="qa-block" data-question="2" hidden>
+      <div class="qa-q">2. 观察培养皿中的细菌菌落，其典型特征是？</div>
+      <div class="qa-option-list">
+        <button class="qa-option" onclick="checkQA(this, 2, true)" disabled>A. 菌落较小，表面光滑、湿润、颜色均匀</button>
+        <button class="qa-option" onclick="checkQA(this, 2, false)" disabled>B. 菌落较大，呈绒毛状、絮状或蛛网状</button>
+      </div>
+    </div>
+
+    <div class="qa-block" data-question="3" hidden>
+      <div class="qa-q">3. 实验前对平板灭菌与实验后对废弃平板灭菌，目的相同吗？</div>
+      <div class="qa-option-list">
+        <button class="qa-option" onclick="checkQA(this, 3, false)" disabled>A. 相同，都是为了防止杂菌干扰实验</button>
+        <button class="qa-option" onclick="checkQA(this, 3, true)" disabled>B. 不同，前者防止杂菌干扰，后者防止病原菌扩散污染环境</button>
+      </div>
+    </div>
+  `;
+}
+
+window.checkQA = function (el, qIndex, isCorrect) {
+  const parent = el.parentElement;
+  Array.from(parent.children).forEach(child => { child.classList.remove('selected-correct', 'selected-wrong'); });
+
+  if (isCorrect) {
+    el.classList.add('selected-correct');
+    state.qaAnswered[qIndex - 1] = true;
+    Array.from(parent.children).forEach(child => { child.disabled = true; });
+    const nextBlock = parent.closest('.qa-block').nextElementSibling;
+    if (nextBlock) {
+      nextBlock.hidden = false;
+      Array.from(nextBlock.querySelectorAll('.qa-option')).forEach(button => { button.disabled = false; });
+    }
+    completeSubstep(qIndex - 1);
+    showToast('问题 ' + qIndex + ' 回答正确！');
+  } else {
+    el.classList.add('selected-wrong');
+    state.qaAnswered[qIndex - 1] = false;
+    showToast('回答有偏差，请重新思考。', true);
+  }
+  syncBlockingActions();
+};
+
+function resetLoopToRest() {
+  inoculationLoop.style.display = 'block';
+  inoculationLoop.classList.remove('ready');
+  inoculationLoop.style.transition = 'none';
+  applyLoopPose(poseRest());
+  void inoculationLoop.offsetWidth;   // 强制回流，让复位瞬间生效
+  inoculationLoop.style.transition = '';
+  inoculationLoop.classList.add('ready');
+}
+
+/* 全局重置：壳在「重置实验」确认后、重新渲染前回调 */
+function resetExperiment() {
+  animToken++;
+  runningTimers.forEach(id => { clearInterval(id); clearTimeout(id); });
+  runningTimers = [];
+  runningFrames.forEach(id => cancelAnimationFrame(id));
+  runningFrames = [];
+  if (flameAnimationId) {
+    cancelAnimationFrame(flameAnimationId);
+    flameAnimationId = null;
+  }
+
+  Object.assign(state, {
+    currentStage: 0,
+    dishLabeled: false,
+    isLampLit: false,
+    lampCapRemoved: false,
+    loopTemp: 25,
+    isLoopSterilized: false,
+    hasBacteriaOnLoop: false,
+    dishLidState: 'closed',
+    dishFlipped: false,
+    streakCountZone1: 0,
+    streakCountZone2: 0,
+    streakCountZone3: 0,
+    dishAngle: 0,
+    dishInverted: false,
+    incubationProgress: 0,
+    coloniesGrown: false,
+    qaAnswered: [false, false, false],
+    stageDone: false,
+    substepDone: SUBSTEPS.map(steps => steps.map(() => false))
+  });
+
+  streaksZone1 = [];
+  streaksZone2 = [];
+  streaksZone3 = [];
+  colonies = [];
+
+  lampCap.classList.remove('removed');
+  lampGlow.classList.remove('lit');
+  fCtx.clearRect(0, 0, 100, 100);
+
+  dishLabelText.classList.remove('visible');
+  dishLid.classList.remove('ajar', 'open-fully');
+  dishStage.classList.remove('flipping');
+
+  tubeStopper.classList.remove('opened');
+  tubeElem.style.transform = 'rotate(0deg)';
+
+  inoculationLoop.classList.remove('glowing');
+  inoculationLoop.style.transition = '';
+  loopFilm.classList.remove('active');
+
+  incubatorModal.classList.remove('show');
+  incubatorModal.style.display = 'none';
+  incubatorDoor.classList.remove('opened');
+  incubationFill.style.width = '0%';
+  incubationTimerLabel.innerText = '培养进度：0 / 24 小时';
+
+  renderDishCanvas();
+  switchStage(1);
+  resetLoopToRest();
+}
+
+/* 挂到壳：壳负责状态机，场景只负责「当前是第几步」与自身清理 */
+Lab.onReset(resetExperiment);
+Lab.mount(function (container, task, step) {
+  const lesson = Lab.state.lesson;
+  if (!lesson) return;
+  const globalIndex = lesson.tasks.slice(0, Lab.state.taskIndex)
+    .reduce((n, t) => n + t.steps.length, 0) + Lab.state.stepIndex;
+  enterStage(globalIndex + 1);
+});
+
+const workbenchObserver = new ResizeObserver(() => {
+  applyDishTransform();
+  // 只在待机时重置接种环位置，避免动画中突然跳变
+  if (state.currentStage <= 5 && !inoculationLoop.classList.contains('ready')) {
+    // 动画进行中，不重置
+  } else if (state.currentStage <= 5) {
+    resetLoopToRest();
+  }
+});
+
+workbenchObserver.observe(workbenchView);
+
+window.addEventListener('resize', () => {
+  // ResizeObserver 已处理，这里保留以防万一
+  applyDishTransform();
+});
+})();
+</script>
+</body>
+</html>

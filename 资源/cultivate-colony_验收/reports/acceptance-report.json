@@ -1,0 +1,230 @@
+{
+  "resource": "cultivate-colony",
+  "entry": "index.html",
+  "generatedAt": "2026-12-10T02:27:53.457Z",
+  "result": "PENDING_REVIEW",
+  "resultReason": "自动门禁已通过，人审门禁（G00/G05/G07/G17）未做",
+  "counts": {
+    "pass": 15,
+    "fail": 0,
+    "pending": 4,
+    "notRun": 0
+  },
+  "gates": [
+    {
+      "id": "G00",
+      "name": "规范适用与冲突处理",
+      "status": "PENDING_REVIEW",
+      "evidence": "人审未做"
+    },
+    {
+      "id": "G01",
+      "name": "导航唯一性与居中",
+      "status": "PASS",
+      "evidence": "h1 数量 1；导航标题「培养并观察细菌的菌落」；标题居中偏差 0.0px；任务板块数量 1"
+    },
+    {
+      "id": "G02",
+      "name": "布局比例与响应式",
+      "status": "PASS",
+      "evidence": "960×600 .app 960×600；960×600 导航高 76.0；960×600 任务板块 320.0px（档位 320–480）；960×600 栏间距 16.0px；960×600 滚动 960×600；1280×800 .app 1280×800；1280×800 导航高 76.0；1280×800 任务板块 320.0px（档位 320–480）；1280×800 栏间距 16.0px；1280×800 滚动 1280×800；1152×768 .app 1152×768；1152×768 导航高 76.0；1152×768 任务板块 320.0px（档位 320–480）；1152×768 栏间距 16.0px；1152×768 滚动 1152×768；1024×768 .app 1024×768；1024×768 导航高 76.0；1024×768 任务板块 320.0px（档位 320–480）；1024×768 栏间距 16.0px；1024×768 滚动 1024×768；900×600 .app 900×600；900×600 导航高 76.0；900×600 任务板块 300.0px（档位 300–320）；900×600 栏间距 16.0px；900×600 滚动 900×600；800×600 .app 800×600；800×600 导航高 76.0；800×600 任务板块 280.0px（档位 280–300）；800×600 栏间距 16.0px；800×600 滚动 800×600；1280 任务板块 320.0px vs 960 320.0px"
+    },
+    {
+      "id": "G03",
+      "name": "色彩与排版",
+      "status": "PASS",
+      "evidence": "字体栈 HYzhengyuan, \"PingFang SC\", \"Microsoft Y；字号档位外 无；换行元素行高 <1.5：无；孤字换行 0 处：无"
+    },
+    {
+      "id": "G04",
+      "name": "任务板块结构",
+      "status": "PASS",
+      "evidence": "任务名称「实验准备与灭菌」；板块字段 progress/state/desc/steps 齐全；板块内按钮 resetStep"
+    },
+    {
+      "id": "G05",
+      "name": "多步骤模式",
+      "status": "PENDING_REVIEW",
+      "evidence": "人审未做"
+    },
+    {
+      "id": "G06",
+      "name": "展开收起",
+      "status": "PASS",
+      "evidence": "960×600 collapsed=true；1280×800 collapsed=true；1152×768 collapsed=true；1024×768 collapsed=true；900×600 collapsed=true；800×600 collapsed=true；收起后 data-collapsed=true；收起浮层「实验准备与灭菌 · 标记培养皿」；展开收起后任务/步骤 0/0；内容尺寸 528×318 → 528×318"
+    },
+    {
+      "id": "G07",
+      "name": "观察对象标签",
+      "status": "PENDING_REVIEW",
+      "evidence": "人审未做"
+    },
+    {
+      "id": "G08",
+      "name": "复合状态反馈",
+      "status": "PASS",
+      "evidence": "状态「进行中」data-state=active；完成态总结弹窗 open=true；总结卡片 3 张；完成态状态「已完成」data-state=done；重新实验后 0/0 open=false"
+    },
+    {
+      "id": "G09",
+      "name": "Toast 基础",
+      "status": "PASS",
+      "evidence": "960×600 Toast 可见=true；960×600 Toast 宽 88px；960×600 Toast white-space=nowrap；1280×800 Toast 可见=true；1280×800 Toast 宽 88px；1280×800 Toast white-space=nowrap；1152×768 Toast 可见=true；1152×768 Toast 宽 88px；1152×768 Toast white-space=nowrap；1024×768 Toast 可见=true；1024×768 Toast 宽 88px；1024×768 Toast white-space=nowrap；900×600 Toast 可见=true；900×600 Toast 宽 88px；900×600 Toast white-space=nowrap；800×600 Toast 可见=true；800×600 Toast 宽 88px；800×600 Toast white-space=nowrap；3s 后 Toast 已隐藏"
+    },
+    {
+      "id": "G10",
+      "name": "安全区与居中",
+      "status": "PASS",
+      "evidence": "960×600 内容容器在安全区内；960×600 内容居中偏差 0.0px；960×600 流程按钮位于安全区下方 46px；1280×800 内容容器在安全区内；1280×800 内容居中偏差 0.0px；1280×800 流程按钮位于安全区下方 46px；1152×768 内容容器在安全区内；1152×768 内容居中偏差 0.0px；1152×768 流程按钮位于安全区下方 46px；1024×768 内容容器在安全区内；1024×768 内容居中偏差 0.0px；1024×768 流程按钮位于安全区下方 46px；900×600 内容容器在安全区内；900×600 内容居中偏差 0.0px；900×600 流程按钮位于安全区下方 46px；800×600 内容容器在安全区内；800×600 内容居中偏差 0.0px；800×600 流程按钮位于安全区下方 46px"
+    },
+    {
+      "id": "G11",
+      "name": "操作组 / 提示 / Toast 避让",
+      "status": "PASS",
+      "evidence": "Toast 优先级取「反馈」；低优先级未覆盖高优先级=true；Toast 顶部 470 / 安全区底 470"
+    },
+    {
+      "id": "G12",
+      "name": "按钮分类与流程按钮",
+      "status": "PASS",
+      "evidence": "流程按钮高 44.0px；流程按钮宽 126.0px；流程按钮距右 24.0px；流程按钮距下 24.0px；流程按钮文案「下一步」"
+    },
+    {
+      "id": "G13",
+      "name": "引导手",
+      "status": "PASS",
+      "evidence": "空闲 5s 引导手可见=true；按键后引导手已隐藏"
+    },
+    {
+      "id": "G14",
+      "name": "命中与顺序",
+      "status": "PASS",
+      "evidence": "第一步推进 0/0 → 0/1（期望 0/1）；第二步推进 0/1 → 0/2（期望 0/2）"
+    },
+    {
+      "id": "G15",
+      "name": "拖拽松手",
+      "status": "PASS",
+      "evidence": "未找到 #draggable/#dropTarget，拖拽需按资源自定义脚本验证"
+    },
+    {
+      "id": "G16",
+      "name": "重置策略",
+      "status": "PASS",
+      "evidence": "experiment：实验入口 true / 步骤入口 false；experiment：确认框已打开；experiment：取消后 open=false、done 不变；experiment：Esc 后已关闭；experiment：确认后 0/0 done=0；step：未操作时 实验入口=false 步骤入口=false；step：操作后步骤入口可见=true；step：重置后入口隐藏=true、步骤 0；none：实验入口=false 步骤入口=false"
+    },
+    {
+      "id": "G17",
+      "name": "完成总结",
+      "status": "PENDING_REVIEW",
+      "evidence": "人审未做"
+    },
+    {
+      "id": "G18",
+      "name": "触控尺寸",
+      "status": "PASS",
+      "evidence": "热区 icon-btn 44×44；热区 resetExperiment 116×44；热区 collapseHandle 44×44；热区 btn-action 95×44；热区 flowBtn 126×44"
+    }
+  ],
+  "layers": {
+    "static": {
+      "code": 0,
+      "result": "PASS",
+      "report": "/Users/iscling/workSpace/science-lab/资源/cultivate-colony_验收/reports/verify-report.json",
+      "gates": [
+        {
+          "id": "M1",
+          "status": "PASS"
+        },
+        {
+          "id": "M2",
+          "status": "PASS"
+        },
+        {
+          "id": "M3",
+          "status": "PASS"
+        },
+        {
+          "id": "M4",
+          "status": "PASS"
+        },
+        {
+          "id": "M5",
+          "status": "PASS"
+        },
+        {
+          "id": "M6",
+          "status": "REPORT"
+        },
+        {
+          "id": "M7",
+          "status": "PASS"
+        },
+        {
+          "id": "M8",
+          "status": "PASS"
+        },
+        {
+          "id": "M9",
+          "status": "PASS"
+        },
+        {
+          "id": "M10",
+          "status": "PASS"
+        },
+        {
+          "id": "M11",
+          "status": "PASS"
+        },
+        {
+          "id": "M12",
+          "status": "PASS"
+        },
+        {
+          "id": "M13",
+          "status": "PASS"
+        },
+        {
+          "id": "M14",
+          "status": "PASS"
+        },
+        {
+          "id": "M15",
+          "status": "PASS"
+        },
+        {
+          "id": "M16",
+          "status": "REPORT"
+        },
+        {
+          "id": "M17",
+          "status": "PASS"
+        },
+        {
+          "id": "M18",
+          "status": "PASS"
+        },
+        {
+          "id": "M19",
+          "status": "REPORT"
+        },
+        {
+          "id": "S2",
+          "status": "PASS"
+        }
+      ]
+    },
+    "assets": {
+      "status": "SKIP",
+      "note": "无 assets/ 目录"
+    },
+    "runtime": {
+      "code": 0,
+      "result": "PASS",
+      "report": "/Users/iscling/workSpace/science-lab/资源/cultivate-colony_验收/reports/runtime-report.json",
+      "shots": 42,
+      "pageErrors": []
+    },
+    "manual": null
+  }
+}
