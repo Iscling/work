@@ -161,7 +161,8 @@
     }
 
     flowBtn.textContent = isLastStep() ? '完成' : '下一步';
-    flowBtn.hidden = false;
+    /* 完成前不显示「下一步」，也不显示禁用态（G14 段 A；模板/02 §3.3） */
+    flowBtn.hidden = !state.done[key()];
 
     renderLab(task, step);
     scheduleGuide();
@@ -182,11 +183,8 @@
     if (source && target) {
       bindDrag(source, target, function (hit) {
         showToast(hit ? '放置正确' : '没有放到观察台上', hit ? 2 : 2);
-        if (hit) {
-          state.touched[key()] = true;
-          /* 不整页重渲染：重渲染会重建器材节点、丢掉刚吸附的位置（G15） */
-          if (state.lesson.layout.resetMode === 'step') resetStep.hidden = false;
-        }
+        /* 不整页重渲染：重渲染会重建器材节点、丢掉刚吸附的位置（G15） */
+        if (hit) completeStep();
       });
     }
   }
@@ -205,10 +203,28 @@
   }
 
   /* ---------- 流程 ---------- */
+  /* 操作成功时由资源调用：标记本步骤完成并放行「下一步」。
+     只更新进度相关节点，不重建器材（重建会丢吸附位置与动画）。 */
+  function completeStep() {
+    var k = key();
+    state.done[k] = true;
+    state.touched[k] = true;
+    flowBtn.hidden = false;
+    if (state.lesson.layout.resetMode === 'step') resetStep.hidden = false;
+    var items = taskSteps.querySelectorAll('.step-item');
+    if (items[state.stepIndex]) items[state.stepIndex].setAttribute('data-state', 'done');
+    var done = taskDone(state.taskIndex);
+    taskState.textContent = done ? '已完成' : '进行中';
+    taskState.setAttribute('data-state', done ? 'done' : 'active');
+  }
+
   function advance() {
     var task = currentTask();
-    state.touched[key()] = true;
-    state.done[key()] = true;
+    /* 推进与操作解耦：本步骤未完成时点它不推进（运行时门禁 G14 段 B） */
+    if (!state.done[key()]) {
+      showToast('先完成当前操作', 1);
+      return;
+    }
     if (isLastStep()) {
       render();
       showSummary();
@@ -503,6 +519,7 @@
       toastVisible: !toast.hidden,
       toastText: toast.textContent,
       flowLabel: flowBtn.textContent,
+      flowVisible: !flowBtn.hidden,
       summaryOpen: !summaryModal.hidden,
       resetOpen: !resetModal.hidden
     };
@@ -551,6 +568,7 @@
     centered: centered,
     reset: resetAll,
     goto: goto,
+    completeStep: completeStep,
     markDone: markDone,
     markAllDone: markAllDone,
     openSummary: showSummary,

@@ -421,6 +421,14 @@ if (html.includes('data:image') || html.includes('<!--aigc-badge-->')) {
   die('仍残留内嵌图片或外部角标');
 }
 
+/* 产物已在 1.0.0 基础上手工升级到 1.1.0（7 步器材交互，见 迁移对照.md §6），
+ * 那些代码不在样例切片里，重跑本脚本会把它们覆盖回纯按钮版本。
+ * 默认拒绝覆盖；确需回到样例切片版时显式加 --force。 */
+const FORCE = process.argv.includes('--force');
+if (!FORCE && fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8').includes('4.5 器材交互')) {
+  die('index.html 已含 1.1.0 器材交互改造，重跑会覆盖它。确认回退请加 --force。');
+}
+
 fs.writeFileSync(OUT, html.replace(/\n{3,}/g, '\n\n'), 'utf8');
 console.log('已生成 ' + path.relative(ROOT, OUT) + '（' + fs.statSync(OUT).size + ' 字节，' +
   html.split('\n').length + ' 行）');

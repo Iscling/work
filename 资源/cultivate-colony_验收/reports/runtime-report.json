@@ -1,7 +1,7 @@
 {
   "resource": "cultivate-colony",
   "entry": "index.html",
-  "generatedAt": "2026-12-10T02:27:53.450Z",
+  "generatedAt": "2026-12-10T07:12:56.720Z",
   "runtimeResult": "PASS",
   "gates": [
     {
@@ -65,7 +65,7 @@
       "name": "触控尺寸",
       "severity": "HARD",
       "status": "PASS",
-      "evidence": "热区 icon-btn 44×44；热区 resetExperiment 116×44；热区 collapseHandle 44×44；热区 btn-action 95×44；热区 flowBtn 126×44"
+      "evidence": "热区 icon-btn 44×44；热区 resetExperiment 116×44；热区 collapseHandle 44×44；器材 eq_dish 命中框 270×229；器材 eq_dish pointer-events=auto；器材 eq_lid 命中框 262×222；器材 eq_lid pointer-events=auto"
     },
     {
       "id": "G16",
@@ -93,28 +93,36 @@
       "name": "操作组 / 提示 / Toast 避让",
       "severity": "HARD",
       "status": "PASS",
-      "evidence": "Toast 优先级取「反馈」；低优先级未覆盖高优先级=true；Toast 顶部 470 / 安全区底 470"
+      "evidence": "Toast 优先级取「反馈」；低优先级未覆盖高优先级=true；Toast 顶部 514 / 安全区底 470"
     },
     {
       "id": "G14",
-      "name": "命中与顺序",
+      "name": "推进与操作解耦",
       "severity": "HARD",
       "status": "PASS",
-      "evidence": "第一步推进 0/0 → 0/1（期望 0/1）；第二步推进 0/1 → 0/2（期望 0/2）"
+      "evidence": "A 未完成时「下一步」可见=false（期望 false）；B 未操作点「下一步」仍停在 0/0（期望 0/0）；C 操作 eq_dish 后器材外观变化=true；D 完成后「下一步」可见=true（期望 true）；D 完成后推进 0/0 → 0/1（期望 0/1）"
+    },
+    {
+      "id": "G19",
+      "name": "器材响应与模型变化",
+      "severity": "HARD",
+      "status": "PASS",
+      "evidence": "命中框 270×229（下限 44×44）；eq_dish pointer-events=auto；操作后 eq_dish 外观指纹变化=true"
     },
     {
       "id": "G15",
       "name": "拖拽松手",
       "severity": "HARD",
-      "status": "PASS",
-      "evidence": "未找到 #draggable/#dropTarget，拖拽需按资源自定义脚本验证"
+      "status": "N/A",
+      "evidence": "不适用：资源用 [data-equipment] 自定义指针拖拽（6 件器材，含 o2_drag），无 #draggable/#dropTarget；取消复位由 M7（pointercancel）覆盖，接触反馈由 G19 覆盖"
     }
   ],
   "gatesNotRun": [
     "G00",
     "G05",
     "G07",
-    "G17"
+    "G17",
+    "G20"
   ],
   "shots": [
     "../cultivate-colony_验收/shots/960x600__initial.png",

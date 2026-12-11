@@ -350,9 +350,12 @@ button { font: inherit; color: inherit; }
   width: 100%;
   pointer-events: none;
 }
-.flow-btn,
-.toast {
+.flow-btn {
   pointer-events: auto;
+}
+/* Toast 只做反馈，不得拦截下方器材的指针操作 */
+.toast {
+  pointer-events: none;
 }
 .flow-btn {
   height: 44px;
@@ -505,7 +508,7 @@ button { font: inherit; color: inherit; }
     min-height: 0;
   }
 
-  /* 工作台台面 */
+  /* 工作台台面：纯视觉层，不得拦截下方流程按钮的点击 */
   .bench-surface {
     position: absolute;
     bottom: 0;
@@ -514,6 +517,7 @@ button { font: inherit; color: inherit; }
     background: var(--bench-top);
     box-shadow: inset 0 2px 15px rgba(255,255,255,0.7), 0 -15px 35px rgba(0,0,0,0.6);
     transform-origin: bottom center;
+    pointer-events: none;
   }
 
   .bench-metal-line {
@@ -794,7 +798,10 @@ button { font: inherit; color: inherit; }
     /* 抬高到培养基上方，倒置翻转后才会真正落到下方 */
     transform: translateZ(16px);
     transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.3s;
-    pointer-events: none;
+    /* 皿盖是可操作器材（掀盖 / 拖开），必须可命中（规范 09 §3） */
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
   }
 
   /* 皿盖水汽凝结微弱纹理 */
@@ -811,7 +818,9 @@ button { font: inherit; color: inherit; }
      transform-origin 定在左侧中点，rotateY 为负即右缘朝观察者方向翘起。 */
   .dish-lid.ajar {
     transform-origin: left center;
-    transform: translateZ(20px) rotateY(-34deg) translateX(12px);
+    transform: translateZ(20px) rotateY(-34deg) translateX(52px);
+    /* 掀缝后要能看清皿面上的划线轨迹，盖子留半透明 */
+    opacity: 0.42;
   }
 
   .dish-lid.open-fully {
@@ -830,11 +839,15 @@ button { font: inherit; color: inherit; }
   .inoculation-loop-tool {
     position: absolute;
     width: 320px;
-    height: 24px;
+    /* 高度撑到 48px：环身只有 24px 高，但命中框要 ≥44×44（G18），
+       transform-origin 显式写成像素值，不随高度变化影响 placeLoop 的几何 */
+    height: 48px;
     top: 0;
     left: 0;
-    transform-origin: 20px center;
-    pointer-events: none;
+    transform-origin: 20px 12px;
+    pointer-events: auto;
+    cursor: grab;
+    touch-action: none;
     z-index: 50;
     transition: transform 0.55s cubic-bezier(0.25, 0.85, 0.3, 1);
     /* 先隐形，等 JS 算好待机位再淡入，避免首帧闪现在左上角 */
@@ -844,6 +857,17 @@ button { font: inherit; color: inherit; }
   .inoculation-loop-tool.ready {
     opacity: 1;
     transition: transform 0.55s cubic-bezier(0.25, 0.85, 0.3, 1), opacity 0.3s ease;
+  }
+
+  /* 未解锁器材：降饱和 + 降透明度 + 禁止光标，但保持可命中（G18 要求 pointer-events 不为 none）。
+     用 filter 而不是 opacity 属性，避免覆盖接种环首帧的 opacity:0。 */
+  [data-equipment][data-locked="1"] {
+    filter: grayscale(1) opacity(0.55);
+    cursor: not-allowed;
+  }
+
+  [data-equipment][data-locked="1"]:active {
+    filter: grayscale(1) opacity(0.75);
   }
 
   .loop-handle {
@@ -1254,7 +1278,7 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
     <div class="lamp-glow" id="lampGlow"></div>
     <div class="stage-scene">
       <!-- 菌悬液试管架与试管 -->
-      <div class="tube-rack interactive-elem" id="tubeRack" title="细菌菌悬液">
+      <div class="tube-rack interactive-elem" id="tubeRack" data-equipment="eq_tube" title="细菌菌悬液">
         <div class="test-tube" id="tubeElem">
           <div class="tube-stopper" id="tubeStopper"></div>
           <div class="tube-liquid"></div>
@@ -1262,7 +1286,7 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
       </div>
 
       <!-- 酒精灯 -->
-      <div class="alcohol-lamp interactive-elem" id="alcoholLamp" title="酒精灯">
+      <div class="alcohol-lamp interactive-elem" id="alcoholLamp" data-equipment="eq_lamp" title="酒精灯">
         <canvas class="canvas-flame" id="flameCanvas"></canvas>
         <div class="lamp-cap" id="lampCap" title="酒精灯帽（点击揭开/盖上）"></div>
         <div class="lamp-wick-base"></div>
@@ -1271,15 +1295,15 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
           <div class="lamp-fluid"></div>
         </div>
       </div>
-      <div class="dish-stage interactive-elem" id="dishStage" title="牛肉膏蛋白胨琼脂平板">
+      <div class="dish-stage interactive-elem" id="dishStage" data-equipment="eq_dish" title="牛肉膏蛋白胨琼脂平板">
         <div class="dish-bottom">
           <div class="dish-label-writing" id="dishLabelText">2026年9月20日</div>
           <canvas id="dishCanvas" width="400" height="400"></canvas>
         </div>
-        <div class="dish-lid" id="dishLid"></div>
+        <div class="dish-lid" id="dishLid" data-equipment="eq_lid" title="培养皿盖"></div>
       </div>
 
-      <div class="inoculation-loop-tool" id="inoculationLoop">
+      <div class="inoculation-loop-tool" id="inoculationLoop" data-equipment="eq_loop" title="接种环">
         <div class="loop-wire-circle" id="loopTip">
           <div class="loop-film" id="loopFilm"></div>
         </div>
@@ -1297,7 +1321,7 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
         <div class="incubator-chamber">
           <div class="incubator-shelf">
           </div>
-          <div class="incubator-glass-door" id="incubatorDoor"></div>
+          <div class="incubator-glass-door" id="incubatorDoor" data-equipment="eq_incubator" title="恒温培养箱门"></div>
         </div>
         <div style="padding:15px; background:#fff; text-align:center;">
           <div style="font-size:13px; color:#475569; margin-bottom:8px;" id="incubationTimerLabel">培养进度：0 / 24 小时</div>
@@ -1348,7 +1372,7 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
   </div>
 </div>
 
-<script>window.__LESSON__ = {"schemaVersion":"1.0.0","resourceId":"cultivate-colony","ageBand":"junior","meta":{"title":"培养并观察细菌的菌落","subject":"生物","grade":"八年级","durationMin":15,"objectives":[{"type":"operation","text":"能用平板划线法完成三区接种并规范灼烧灭菌","evidence":"独立完成灼烧、蘸取与三次划线"},{"type":"knowledge","text":"能说明倒置培养与两次灭菌的作用","evidence":"答对三区稀释与倒置原因"},{"type":"literacy","text":"能说出菌落形态特征并解释实验结果","evidence":"比较三区菌落疏密差异"}],"coreConclusion":"平板划线法通过逐区灼烧与引出，把菌体逐级稀释，最终在第三区得到彼此分开的单个菌落；培养时倒置平板可防止冷凝水滴落冲散菌落。","evidenceChain":[{"action":"一区连续划出 3 条平行线","phenomenon":"一区菌落密集连成片","conclusion":"起始区菌体浓度最高"},{"action":"灼烧冷却后从一区末端引出二区、三区","phenomenon":"菌落间距逐区增大，三区出现单个菌落","conclusion":"划线实现了菌体逐级稀释"},{"action":"把平板倒置放入 37℃ 培养箱","phenomenon":"菌落完整，未被水滴冲散","conclusion":"倒置可避免冷凝水滴落"}],"misconceptions":[{"misconception":"接种环灼烧后立即蘸取菌液","feedback":"高温会烫死菌种"},{"misconception":"日期写在皿盖上","feedback":"皿盖会被调换"}]},"layout":{"resetMode":"experiment","taskHierarchyMode":"multiStep"},"scene":{"equipment":[{"id":"eq_dish","name":"牛肉膏蛋白胨琼脂平板","render":"canvas","initial":"placed","interactive":true},{"id":"eq_lamp","name":"酒精灯","render":"dom","initial":"placed","interactive":true},{"id":"eq_loop","name":"接种环","render":"dom","initial":"placed","interactive":true},{"id":"eq_tube","name":"菌悬液试管","render":"dom","initial":"placed","interactive":true},{"id":"eq_incubator","name":"恒温培养箱","render":"dom","initial":"hidden","interactive":false}]},"tasks":[{"id":"t1","name":"实验准备与灭菌","desc":"标记皿底、灼烧接种环、无菌蘸取菌液。","steps":[{"id":"s1","name":"标记培养皿","instruction":"把培养皿上下翻转露出皿底，用记号笔写上日期，写完再翻回来。日期不能写在皿盖上，因为皿盖可能被调换。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"皿底已标注日期并翻回","toast":"标记完成"}},{"id":"s2","name":"灼烧接种环","instruction":"点燃酒精灯，把接种环金属丝送入外焰灼烧至红热，再移到火焰旁约 2 厘米处冷却。灼烧后未冷却就蘸菌液会烫死菌种。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"接种环已灼烧并冷却","toast":"灭菌完成"}},{"id":"s3","name":"无菌蘸取菌液","instruction":"拔开试管塞并让管口通过外焰，把试管向右上方倾斜，接种环以相同角度斜插深入菌液蘸取一环。动作轻稳，勿触碰管壁。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"环尖已蘸取菌悬液","toast":"蘸取成功"}}]},{"id":"t2","name":"平板划线接种","desc":"掀开皿盖小缝，逐区划线实现菌体逐级稀释。","steps":[{"id":"s1","name":"一区划线","instruction":"皿盖只在右侧掀开一条小缝，接种环从右侧伸入，在皿面上方自左端平稳划到右端，划出 3 条平行线。切勿划破琼脂。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"一区 3 条平行线完成","toast":"一区划线完成"}},{"id":"s2","name":"二区三区划线","instruction":"不转动培养皿。每次划线前重新灼烧灭菌并冷却：二区与一区约成 120° 斜划 4 条，三区穿过二区末端斜划 3 条，实现菌体逐级稀释。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"三区划线全部完成","toast":"接种成功"}}]},{"id":"t3","name":"培养与观察","desc":"倒置平板放入培养箱，观察三区菌落特征。","steps":[{"id":"s1","name":"倒置培养","instruction":"把平板上下翻转（盖朝下），放入 37℃ 恒温培养箱培养 24 小时。倒置可防止皿盖冷凝水滴落冲散菌落。","interaction":{"type":"blocking_button","guide":"click"},"success":{"evidence":"平板已倒置放入培养箱","toast":"培养完成"}},{"id":"s2","name":"菌落观察与讨论","instruction":"观察三区菌落的疏密与形态差异，完成三道探究问题：倒置原因、菌落特征、两次灭菌目的。","interaction":{"type":"multi_button","guide":"click"},"success":{"evidence":"三道讨论题全部答对","toast":"回答正确"}}]}],"summary":{"title":"实验完成 · 菌落观察总结","cards":[{"title":"实验准备","text":"日期写在皿底；接种环灼烧至红热后必须冷却再蘸菌。"},{"title":"过程观察","text":"一区菌落连成片，二区间距增大，三区可见独立单菌落。"},{"title":"安全意识","text":"实验前灭菌防止杂菌干扰，实验后灭菌防止病原菌扩散。"}],"actions":["重新实验","返回/继续"]},"visual":{"hotspotHighlight":"unspecified","equipmentNameDisplay":"unspecified"}};</script>
+<script>window.__LESSON__ = {"schemaVersion":"1.1.0","resourceId":"cultivate-colony","ageBand":"junior","meta":{"title":"培养并观察细菌的菌落","subject":"生物","grade":"八年级","durationMin":15,"objectives":[{"type":"operation","text":"能用平板划线法完成三区接种并规范灼烧灭菌","evidence":"独立完成灼烧、蘸取与三次划线"},{"type":"knowledge","text":"能说明倒置培养与两次灭菌的作用","evidence":"答对三区稀释与倒置原因"},{"type":"literacy","text":"能说出菌落形态特征并解释实验结果","evidence":"比较三区菌落疏密差异"}],"coreConclusion":"平板划线法通过逐区灼烧与引出，把菌体逐级稀释，最终在第三区得到彼此分开的单个菌落；培养时倒置平板可防止冷凝水滴落冲散菌落。","evidenceChain":[{"action":"一区连续划出 3 条平行线","phenomenon":"一区菌落密集连成片","conclusion":"起始区菌体浓度最高"},{"action":"灼烧冷却后从一区末端引出二区、三区","phenomenon":"菌落间距逐区增大，三区出现单个菌落","conclusion":"划线实现了菌体逐级稀释"},{"action":"把平板倒置放入 37℃ 培养箱","phenomenon":"菌落完整，未被水滴冲散","conclusion":"倒置可避免冷凝水滴落"}],"misconceptions":[{"misconception":"接种环灼烧后立即蘸取菌液","feedback":"高温会烫死菌种"},{"misconception":"日期写在皿盖上","feedback":"皿盖会被调换"}]},"layout":{"resetMode":"experiment","taskHierarchyMode":"multiStep"},"scene":{"equipment":[{"id":"eq_dish","name":"牛肉膏蛋白胨琼脂平板","render":"canvas","initial":"placed","interactive":true},{"id":"eq_lid","name":"培养皿盖","render":"dom","initial":"placed","interactive":true},{"id":"eq_lamp","name":"酒精灯","render":"dom","initial":"placed","interactive":true},{"id":"eq_loop","name":"接种环","render":"dom","initial":"placed","interactive":true},{"id":"eq_tube","name":"菌悬液试管","render":"dom","initial":"placed","interactive":true},{"id":"eq_incubator","name":"恒温培养箱","render":"dom","initial":"hidden","interactive":true}]},"tasks":[{"id":"t1","name":"实验准备与灭菌","desc":"标记皿底、灼烧接种环、无菌蘸取菌液。","steps":[{"id":"s1","name":"标记培养皿","instruction":"把培养皿上下翻转露出皿底，用记号笔写上日期，写完再翻回来。日期不能写在皿盖上，因为皿盖可能被调换。","interaction":{"type":"click_hotspot","operation":"compound","guide":"click","sequence":[{"operation":"o5_rotate","equipmentRef":"eq_dish","hitArea":{"w":120,"h":120}},{"operation":"o1_click","equipmentRef":"eq_dish","hitArea":{"w":120,"h":120}}]},"success":{"evidence":"皿底已标注日期并翻回","toast":"标记完成"}},{"id":"s2","name":"灼烧接种环","instruction":"点燃酒精灯，把接种环金属丝送入外焰灼烧至红热，再移到火焰旁约 2 厘米处冷却。灼烧后未冷却就蘸菌液会烫死菌种。","interaction":{"type":"drag_drop","operation":"compound","guide":"click","sequence":[{"operation":"o1_click","equipmentRef":"eq_lamp","hitArea":{"w":48,"h":48}},{"operation":"o2_drag","sourceRef":"eq_loop","equipmentRef":"eq_lamp"},{"operation":"o3_hold","equipmentRef":"eq_loop"},{"operation":"o2_drag","sourceRef":"eq_loop","equipmentRef":"eq_lamp"},{"operation":"o3_hold","equipmentRef":"eq_loop"}]},"success":{"evidence":"接种环已灼烧并冷却","toast":"灭菌完成"}},{"id":"s3","name":"无菌蘸取菌液","instruction":"拔开试管塞并让管口通过外焰，把试管向右上方倾斜，接种环以相同角度斜插深入菌液蘸取一环。动作轻稳，勿触碰管壁。","interaction":{"type":"drag_drop","operation":"compound","guide":"click","sequence":[{"operation":"o1_click","equipmentRef":"eq_tube","hitArea":{"w":48,"h":48}},{"operation":"o2_drag","sourceRef":"eq_loop","equipmentRef":"eq_tube"}]},"success":{"evidence":"环尖已蘸取菌悬液","toast":"蘸取成功"}}]},{"id":"t2","name":"平板划线接种","desc":"掀开皿盖小缝，逐区划线实现菌体逐级稀释。","steps":[{"id":"s1","name":"一区划线","instruction":"皿盖只在右侧掀开一条小缝，接种环从右侧伸入，在皿面上方自左端平稳划到右端，划出 3 条平行线。切勿划破琼脂。","interaction":{"type":"drag_drop","operation":"compound","guide":"click","sequence":[{"operation":"o2_drag","sourceRef":"eq_lid","equipmentRef":"eq_dish"},{"operation":"o2_drag","sourceRef":"eq_loop","equipmentRef":"eq_dish"}]},"success":{"evidence":"一区 3 条平行线完成","toast":"一区划线完成"}},{"id":"s2","name":"二区三区划线","instruction":"不转动培养皿。每次划线前重新灼烧灭菌并冷却：二区与一区约成 120° 斜划 4 条，三区穿过二区末端斜划 3 条，实现菌体逐级稀释。","interaction":{"type":"drag_drop","operation":"compound","guide":"click","sequence":[{"operation":"o2_drag","sourceRef":"eq_loop","equipmentRef":"eq_lamp"},{"operation":"o3_hold","equipmentRef":"eq_loop"},{"operation":"o2_drag","sourceRef":"eq_loop","equipmentRef":"eq_dish"},{"operation":"o2_drag","sourceRef":"eq_loop","equipmentRef":"eq_lamp"},{"operation":"o3_hold","equipmentRef":"eq_loop"},{"operation":"o2_drag","sourceRef":"eq_loop","equipmentRef":"eq_dish"}]},"success":{"evidence":"三区划线全部完成","toast":"接种成功"}}]},{"id":"t3","name":"培养与观察","desc":"倒置平板放入培养箱，观察三区菌落特征。","steps":[{"id":"s1","name":"倒置培养","instruction":"把平板上下翻转（盖朝下），放入 37℃ 恒温培养箱培养 24 小时。倒置可防止皿盖冷凝水滴落冲散菌落。","interaction":{"type":"click_hotspot","operation":"compound","guide":"click","sequence":[{"operation":"o5_rotate","equipmentRef":"eq_dish","hitArea":{"w":120,"h":120}},{"operation":"o1_click","equipmentRef":"eq_incubator","hitArea":{"w":120,"h":120}}]},"success":{"evidence":"平板已倒置放入培养箱","toast":"培养完成"}},{"id":"s2","name":"菌落观察与讨论","instruction":"观察三区菌落的疏密与形态差异，完成三道探究问题：倒置原因、菌落特征、两次灭菌目的。","interaction":{"type":"multi_button","guide":"click","nonEquipmentReason":"abstract_judgment"},"success":{"evidence":"三道讨论题全部答对","toast":"回答正确"}}]}],"summary":{"title":"实验完成 · 菌落观察总结","cards":[{"title":"实验准备","text":"日期写在皿底；接种环灼烧至红热后必须冷却再蘸菌。"},{"title":"过程观察","text":"一区菌落连成片，二区间距增大，三区可见独立单菌落。"},{"title":"安全意识","text":"实验前灭菌防止杂菌干扰，实验后灭菌防止病原菌扩散。"}],"actions":["重新实验","返回/继续"]},"visual":{"hotspotHighlight":"unspecified","equipmentNameDisplay":"unspecified"}};</script>
 <script>
 /* 任务式实验 · 壳逻辑
  * ES2015 上限：不使用 ?. / ??，不使用 ES2016+ 语法。
@@ -1512,8 +1536,9 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
       contextChip.hidden = true;
     }
 
+    /* 完成帧才露出流程按钮（模板 02 §3.3）；未完成时靠引导手指出当前器材 */
     flowBtn.textContent = isLastStep() ? '完成' : '下一步';
-    flowBtn.hidden = false;
+    flowBtn.hidden = !state.done[key()];
 
     renderLab(task, step);
     scheduleGuide();
@@ -1557,10 +1582,14 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
   }
 
   /* ---------- 流程 ---------- */
+  /* 推进与操作解耦（G14）：步骤未完成时点流程按钮不推进 */
   function advance() {
+    if (!state.done[key()]) {
+      showToast('请先完成当前步骤的器材操作', 1);
+      return;
+    }
     var task = currentTask();
     state.touched[key()] = true;
-    state.done[key()] = true;
     if (isLastStep()) {
       render();
       showSummary();
@@ -1572,6 +1601,13 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
       state.taskIndex += 1;
       state.stepIndex = 0;
     }
+    render();
+  }
+
+  /* 由器材操作完成后调用：置完成并重渲染，露出流程按钮 */
+  function completeStep() {
+    state.touched[key()] = true;
+    state.done[key()] = true;
     render();
   }
 
@@ -1855,6 +1891,7 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
       toastVisible: !toast.hidden,
       toastText: toast.textContent,
       flowLabel: flowBtn.textContent,
+      flowVisible: !flowBtn.hidden,
       summaryOpen: !summaryModal.hidden,
       resetOpen: !resetModal.hidden
     };
@@ -1903,6 +1940,7 @@ button:focus-visible{outline:3px solid #3C94FF;outline-offset:3px}
     centered: centered,
     reset: resetAll,
     goto: goto,
+    completeStep: completeStep,
     markDone: markDone,
     markAllDone: markAllDone,
     openSummary: showSummary,
@@ -1988,7 +2026,9 @@ const state = {
   coloniesGrown: false,
   qaAnswered: [false, false, false],
   substepDone: SUBSTEPS.map(steps => steps.map(() => false)),
-  stageDone: false
+  stageDone: false,
+  bacteriaKilled: false,  // 未冷却就蘸菌 → 菌种被烫死，培养后无菌落
+  heatDone: false         // 阶段5：本轮是否已在火焰中烧到红热
 };
 
 // DOM 元素缓存（场景静态挂在 #labContent 内，解析期即可取到）
@@ -2200,31 +2240,83 @@ function densify(pts, steps = 26) {
   return out;
 }
 
-/* 子步骤完成：只刷新按钮显隐，进度推进交给壳的 flowBtn（G14 不放门禁） */
+/* 每一步骤的解锁器材与引导目标（按子步骤顺序）。
+ * 只有当前子步骤需要的器材可操作，其余降饱和并给 not-allowed（规范 09 §3）。 */
+const STAGE_EQUIPMENT = {
+  1: ['eq_dish', 'eq_lid'],
+  2: ['eq_lamp', 'eq_loop'],
+  3: ['eq_tube', 'eq_loop'],
+  4: ['eq_lid', 'eq_dish', 'eq_loop'],
+  5: ['eq_lamp', 'eq_loop', 'eq_dish'],
+  6: ['eq_dish', 'eq_lid', 'eq_incubator']
+};
+const STAGE_GUIDE = {
+  1: ['eq_dish', 'eq_dish'],
+  2: ['eq_lamp', 'eq_loop', 'eq_loop'],
+  3: ['eq_tube', 'eq_loop'],
+  4: ['eq_lid', 'eq_dish'],
+  5: ['eq_loop', 'eq_dish', 'eq_loop', 'eq_dish'],
+  6: ['eq_dish', 'eq_incubator']
+};
+
+/* 子步骤完成：刷新器材锁定态与引导目标；整步完成才通知壳（G14） */
 function completeSubstep(index) {
   const list = state.substepDone[state.currentStage - 1];
   if (list && index >= 0 && index < list.length) list[index] = true;
-  syncBlockingActions();
+  syncEquipmentState();
+  if (isCurrentStepDone() && window.Lab && Lab.completeStep) Lab.completeStep();
 }
 
-/* 同一时刻只露出当前未完成子步骤对应的按钮，并标成引导目标（G13） */
-function syncBlockingActions() {
+function isCurrentStepDone() {
   const list = state.substepDone[state.currentStage - 1] || [];
-  const index = list.indexOf(false);
-  Array.from(actionToolbox.querySelectorAll('.btn-action')).forEach((button, i) => {
-    button.hidden = i !== index;
-    if (i === index) button.setAttribute('data-guide-target', '');
-    else button.removeAttribute('data-guide-target');
-  });
-  Array.from(qaContainer.querySelectorAll('.qa-option')).forEach(option => option.removeAttribute('data-guide-target'));
-  const qa = qaContainer.querySelector('.qa-block:not([hidden]) .qa-option:not(:disabled)');
-  if (state.currentStage === 7 && qa) qa.setAttribute('data-guide-target', '');
+  return list.length > 0 && list.every(Boolean);
 }
 
-/* Toast 交给壳：level 1=提示，2=操作反馈（优先级由壳保证，G11） */
+/* 按阶段解锁器材，并把引导目标指到当前未完成子步骤对应的那件器材（G13） */
+function syncEquipmentState() {
+  const stage = state.currentStage;
+  const all = Array.from(document.querySelectorAll('[data-equipment]'));
+  all.forEach(el => {
+    el.removeAttribute('data-locked');
+    el.removeAttribute('data-guide-target');
+  });
+  Array.from(qaContainer.querySelectorAll('.qa-option')).forEach(o => o.removeAttribute('data-guide-target'));
+
+  if (stage === 7) {
+    const qa = qaContainer.querySelector('.qa-block:not([hidden]) .qa-option:not(:disabled)');
+    if (qa) qa.setAttribute('data-guide-target', '');
+    return;
+  }
+
+  const unlocked = STAGE_EQUIPMENT[stage] || [];
+  all.forEach(el => {
+    if (unlocked.indexOf(el.getAttribute('data-equipment')) < 0) {
+      el.setAttribute('data-locked', '1');
+    }
+  });
+
+  const list = state.substepDone[stage - 1] || [];
+  const index = list.indexOf(false);
+  const guideId = (STAGE_GUIDE[stage] || [])[index < 0 ? 0 : index];
+  if (guideId) {
+    const target = document.querySelector('[data-equipment="' + guideId + '"]');
+    if (target) target.setAttribute('data-guide-target', '');
+  }
+
+  // 轮到划线子步骤就先把该区轨迹画出来，别等学生拖环进皿才显现
+  const streakZone = stage === 4 && index === 1 ? 1
+    : stage === 5 && index === 1 ? 2
+    : stage === 5 && index === 3 ? 3 : 0;
+  if (streakZone) {
+    ensureStreakLines(streakZone);
+    renderDishCanvas();
+  }
+}
+
+/* Toast 交给壳：壳按数值判优先级（2 > 1，大者优先）。
+ * 警告必须高于普通反馈，否则「操作失败」会被上一条成功提示压掉而看不见。 */
 function showToast(text, isWarning) {
-  if (state.currentStage === 1 && !isWarning) return;
-  if (window.Lab && Lab.showToast) Lab.showToast(text, isWarning ? 1 : 2);
+  if (window.Lab && Lab.showToast) Lab.showToast(text, isWarning ? 2 : 1);
 }
 
 /* ================= 2. 真实物理与视觉动画 (Canvas 火焰与循环) ================= */
@@ -2296,11 +2388,46 @@ function renderDishCanvas() {
 
   function strokeLines(lines, alpha, blur) {
     lines.forEach(line => {
-      const n = line.drawn === undefined ? line.pts.length : line.drawn;
-      if (n < 2) return;
       dishCtx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
       dishCtx.shadowColor = 'rgba(255, 255, 255, 0.8)';
       dishCtx.shadowBlur = blur;
+
+      // 学生手动划的区：先用浅色虚线标出整条轨迹（否则学生看不见该往哪划），
+      // 再只描已扫过的连续段，划到哪长到哪
+      if (line.cov) {
+        let hit = 0;
+        for (let i = 0; i < line.cov.length; i++) if (line.cov[i]) hit++;
+        // 还没划完的线才提示轨迹；划完的只留实线，避免"已完成却还有虚线"
+        if (hit / line.cov.length < 0.7) {
+          dishCtx.save();
+          dishCtx.setLineDash([5, 7]);
+          dishCtx.lineWidth = 3;
+          dishCtx.strokeStyle = 'rgba(37, 99, 235, 0.8)';
+          dishCtx.shadowBlur = 0;
+          dishCtx.beginPath();
+          line.pts.forEach((p, i) => (i ? dishCtx.lineTo(p.x, p.y) : dishCtx.moveTo(p.x, p.y)));
+          dishCtx.stroke();
+          dishCtx.restore();
+        }
+
+        let i = 0;
+        while (i < line.cov.length) {
+          if (!line.cov[i]) { i++; continue; }
+          dishCtx.beginPath();
+          dishCtx.moveTo(line.pts[i].x, line.pts[i].y);
+          let j = i + 1;
+          while (j < line.cov.length && line.cov[j]) {
+            dishCtx.lineTo(line.pts[j].x, line.pts[j].y);
+            j++;
+          }
+          if (j - i >= 2) dishCtx.stroke();
+          i = j;
+        }
+        return;
+      }
+
+      const n = line.drawn === undefined ? line.pts.length : line.drawn;
+      if (n < 2) return;
       dishCtx.beginPath();
       for (let i = 0; i < n; i++) {
         const pt = line.pts[i];
@@ -2393,7 +2520,11 @@ function switchStage(stageNum) {
   state.currentStage = stageNum;
   state.stageDone = false;
   workbenchView.dataset.stage = String(stageNum);
-  if (stageNum !== 6) incubatorModal.style.display = 'none';
+  // 培养箱弹窗只在「阶段6 且平板已倒置」时出现，其余情况收起
+  if (!(stageNum === 6 && state.substepDone[5][0])) {
+    incubatorModal.classList.remove('show');
+    incubatorModal.style.display = 'none';
+  }
   applyDishTransform();
   dishLid.classList.toggle('open-fully', stageNum === 7);
   renderSidebarUI();
@@ -2402,221 +2533,514 @@ function switchStage(stageNum) {
 }
 
 function renderSidebarUI() {
-  // 重新获取动态创建的元素引用
-  const actionToolbox = document.getElementById('actionToolbox');
-  const qaContainer = document.getElementById('qaContainer');
-
-  if (!actionToolbox || !qaContainer) return;
-
+  // 实验动作全部落在场景器材上，这里只保留阶段7的讨论题（abstract_judgment）
   actionToolbox.innerHTML = '';
   qaContainer.innerHTML = '';
   qaContainer.hidden = state.currentStage !== 7;
+  if (state.currentStage === 7) renderQABlocks();
+  syncEquipmentState();
+}
 
-  switch (state.currentStage) {
-    case 1:
+/* ================= 4.5 器材交互（点按 + 拖拽） =================
+ * 判定三问的落地：所有实验动作都作用在 [data-equipment] 上。
+ * 按钮只保留阶段7的抽象判断题（规范 09 §4 nonEquipmentReason=abstract_judgment）。 */
 
-      const btnTurn = createBtn('翻转培养皿', () => {
-        dishStage.classList.add('flipping');
-        state.dishFlipped = true;
-        applyDishTransform();
-        tTimeout(() => { dishStage.classList.remove('flipping'); completeSubstep(0); btnLabel.disabled = false; }, 800);
-      });
-      const btnLabel = createBtn('标注日期并翻回', () => {
-        btnLabel.disabled = true;
-        labelDishAnimation(() => {
-          completeSubstep(1);
-          showToast("标记完成！请点击下一步进入灼烧灭菌阶段。");
-        });
-      });
-      btnTurn.disabled = state.substepDone[0][0];
-      btnLabel.disabled = !state.substepDone[0][0] || state.dishLabeled;
+function equipEl(id) {
+  return document.querySelector('[data-equipment="' + id + '"]');
+}
 
-      actionToolbox.appendChild(btnTurn);
-      actionToolbox.appendChild(btnLabel);
-      break;
+function isEquipLocked(id) {
+  const el = equipEl(id);
+  return !el || el.getAttribute('data-locked') === '1';
+}
 
-    case 2:
+function currentSubstepIndex() {
+  const list = state.substepDone[state.currentStage - 1] || [];
+  return list.indexOf(false);
+}
 
-      const btnLightLamp = createBtn(state.isLampLit ? '酒精灯已点燃' : '① 点燃酒精灯', () => {
-        lightAlcoholLamp();
-        btnLightLamp.disabled = true;
-        tTimeout(() => { completeSubstep(0); btnBurnLoop.disabled = false; }, 450);
-      });
-      btnLightLamp.disabled = state.isLampLit;
+function pointInRect(pt, r) {
+  return pt.x >= r.left && pt.x <= r.right && pt.y >= r.top && pt.y <= r.bottom;
+}
 
-      const btnBurnLoop = createBtn('② 外焰灼烧接种环至红热', () => {
-        burnInoculationLoop(() => {
-          btnBurnLoop.disabled = true;
-          completeSubstep(1);
-          btnCoolLoop.disabled = false;
-        });
-      });
-      btnBurnLoop.disabled = !state.isLampLit || state.loopTemp > 300;
+/* 场景坐标 → 培养基 canvas 逻辑坐标（dishPointToScene 的逆变换） */
+function dishPointFromScene(sx, sy) {
+  const c = dishCenterInScene();
+  const s = 250 / 400;
+  const th = state.dishAngle * Math.PI / 180;
+  const v2 = (sy - c.y) / Math.cos(DISH_ROT_X * Math.PI / 180);
+  const u2 = sx - c.x;
+  const u = u2 * Math.cos(th) + v2 * Math.sin(th);
+  const v = -u2 * Math.sin(th) + v2 * Math.cos(th);
+  return { x: u / s + 200, y: v / s + 200 };
+}
 
-      const btnCoolLoop = createBtn('③ 移到火焰旁冷却 (约5秒)', () => {
-        coolInoculationLoop(() => {
-          btnCoolLoop.disabled = true;
-          completeSubstep(2);
-          showToast("接种环已彻底冷却，灭菌成功！");
-        });
-      });
-      btnCoolLoop.disabled = state.loopTemp < 300;
-
-      actionToolbox.appendChild(btnLightLamp);
-      actionToolbox.appendChild(btnBurnLoop);
-      actionToolbox.appendChild(btnCoolLoop);
-      break;
-
-    case 3:
-
-      const btnOpenTube = createBtn('① 拔开试管塞 (火焰旁无菌操作)', () => {
-        tubeStopper.classList.add('opened');
-        btnOpenTube.disabled = true;
-        completeSubstep(0);
-        btnDipBacteria.disabled = false;
-        showToast("试管已打开，请速蘸取菌液，避免空气杂菌掉落。");
-      });
-
-      const btnDipBacteria = createBtn('② 倾斜试管并蘸取菌液', () => {
-        btnDipBacteria.disabled = true;
-        dipBacteriaAnimation(() => {
-          state.hasBacteriaOnLoop = true;
-          completeSubstep(1);
-          showToast("已成功蘸取菌悬液，接种环尖端形成半透明菌液膜！");
-        });
-      });
-      btnDipBacteria.disabled = true;
-
-      actionToolbox.appendChild(btnOpenTube);
-      actionToolbox.appendChild(btnDipBacteria);
-      break;
-
-    case 4:
-
-      const btnOpenLid = createBtn('① 在右侧掀开皿盖一条小缝', () => {
-        dishLid.classList.add('ajar');
-        state.dishLidState = 'ajar';
-        btnOpenLid.disabled = true;
-        completeSubstep(0);
-        btnStreakZone1.disabled = false;
-        showToast("皿盖右侧已掀开一条小缝，缝隙尽量小可防止空气杂菌沉降。");
-      });
-
-      const btnStreakZone1 = createBtn('② 在一区逐条划平行线 (3条)', () => {
-        btnStreakZone1.disabled = true;
-        runStreakAnimation(1, () => {
-          state.streakCountZone1 = STREAK_PATHS[1].length;
-          completeSubstep(1);
-          dishLid.classList.remove('ajar');
-          state.dishLidState = 'closed';
-          showToast("一区3条划线完成，立即合上皿盖！");
-        });
-      });
-      btnStreakZone1.disabled = true;
-
-      actionToolbox.appendChild(btnOpenLid);
-      actionToolbox.appendChild(btnStreakZone1);
-      break;
-
-    case 5:
-
-      const btnBurn2 = createBtn('① 灼烧灭菌 → 冷却（二区前）', () => {
-        btnBurn2.disabled = true;
-        burnInoculationLoop(() => {
-          coolInoculationLoop(() => {
-            completeSubstep(0);
-            btnStreakZone2.disabled = false;
-            showToast("接种环已灭菌冷却，可开始二区划线。");
-          });
-        });
-      });
-
-      const btnStreakZone2 = createBtn('② 二区划线（左上方起笔，向右下斜划4条）', () => {
-        btnStreakZone2.disabled = true;
-        dishLid.classList.add('ajar');
-        state.dishLidState = 'ajar';
-        runStreakAnimation(2, () => {
-          dishLid.classList.remove('ajar');
-          state.dishLidState = 'closed';
-          state.streakCountZone2 = 4;
-          completeSubstep(1);
-          btnBurn3.disabled = false;
-          showToast("二区划线完成，菌量已被稀释一级。请再次灼烧接种环。");
-        });
-      });
-      btnStreakZone2.disabled = true;
-
-      const btnBurn3 = createBtn('③ 灼烧灭菌 → 冷却（三区前）', () => {
-        btnBurn3.disabled = true;
-        burnInoculationLoop(() => {
-          coolInoculationLoop(() => {
-            completeSubstep(2);
-            btnStreakZone3.disabled = false;
-            showToast("接种环已再次灭菌冷却，可开始三区划线。");
-          });
-        });
-      });
-      btnBurn3.disabled = true;
-
-      const btnStreakZone3 = createBtn('④ 三区划线（穿过二区末端，斜向上划3条）', () => {
-        btnStreakZone3.disabled = true;
-        dishLid.classList.add('ajar');
-        state.dishLidState = 'ajar';
-        runStreakAnimation(3, () => {
-          dishLid.classList.remove('ajar');
-          state.dishLidState = 'closed';
-          state.streakCountZone3 = STREAK_PATHS[3].length;
-          completeSubstep(3);
-          showToast("三区划线完成，接种成功！菌体经三级稀释，三区可长出单菌落。");
-        });
-      });
-      btnStreakZone3.disabled = true;
-
-      actionToolbox.appendChild(btnBurn2);
-      actionToolbox.appendChild(btnStreakZone2);
-      actionToolbox.appendChild(btnBurn3);
-      actionToolbox.appendChild(btnStreakZone3);
-      break;
-
-    case 6:
-      inoculationLoop.style.display = 'none';
-
-      const btnInvertDish = createBtn('① 倒置平板 (上下翻转，皿盖朝下)', () => {
-        btnInvertDish.disabled = true;
-        invertDishAnimation(() => {
-          completeSubstep(0);
-          btnPutIncubator.disabled = false;
-          showToast("已将培养皿倒置，皿盖在下方，可防止冷凝水滴落冲散菌落！");
-        });
-      });
-
-      const btnPutIncubator = createBtn('② 放入 37℃ 恒温培养箱', () => {
-        btnPutIncubator.disabled = true;
-        startIncubationProcess();
-      });
-      btnPutIncubator.disabled = true;
-
-      actionToolbox.appendChild(btnInvertDish);
-      actionToolbox.appendChild(btnPutIncubator);
-      break;
-
-    case 7:
-      inoculationLoop.style.display = 'none';
-
-      renderQABlocks();
-      break;
+/* ---------- 划线轨迹：指针扫过哪里，哪一段就显现 ---------- */
+function ensureStreakLines(zone) {
+  let arr = zone === 1 ? streaksZone1 : zone === 2 ? streaksZone2 : streaksZone3;
+  if (!arr.length) {
+    arr = STREAK_PATHS[zone].map(p => {
+      const pts = densify(p);
+      return { pts: pts, drawn: 0, cov: new Array(pts.length).fill(false) };
+    });
+    if (zone === 1) streaksZone1 = arr;
+    else if (zone === 2) streaksZone2 = arr;
+    else streaksZone3 = arr;
   }
-  syncBlockingActions();
+  return arr;
 }
 
-function createBtn(text, onClick, isPrimary = false) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'btn-action' + (isPrimary ? ' primary' : '');
-  btn.innerText = text;
-  btn.addEventListener('click', () => { if (btn.disabled) return; btn.disabled = true; onClick(); });
-  return btn;
+let traceAnchor = null;
+
+const TRACE_MAX = 40;     // 逻辑 px，约 25 CSS px：手指划得糙一点也算数
+
+/* 划线轨迹：每个采样点投影到"离它最近的那条未划完的线"。
+ * 一笔可能同时蹭到相邻两条——这是允许的，判定只看每条线各自是否划满，
+ * 不需要用户一笔一笔严格对齐（真实划线也是连续来回的）。 */
+window.__mk = 0; window.__mkInfo = null;
+function markTrace(zone, pt) {
+  window.__mk++; window.__mkInfo = { zone: zone, pt: pt };
+  const arr = ensureStreakLines(zone);
+  if (!arr.length) return;
+  // 上一点到这一点之间按 6 逻辑 px 补采样，划得快也不会漏段
+  if (!traceAnchor) traceAnchor = pt;
+  const dx = pt.x - traceAnchor.x, dy = pt.y - traceAnchor.y;
+  const steps = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / 6));
+  const max2 = TRACE_MAX * TRACE_MAX;
+  for (let s = 0; s <= steps; s++) {
+    const q = { x: traceAnchor.x + dx * s / steps, y: traceAnchor.y + dy * s / steps };
+    // 在所有还没划满的线里找最近点
+    let bi = -1, bd = max2, bline = null;
+    for (let k = 0; k < arr.length; k++) {
+      const line = arr[k];
+      let hit = 0;
+      for (let i = 0; i < line.cov.length; i++) if (line.cov[i]) hit++;
+      if (hit / line.cov.length >= 0.7) continue;
+      for (let i = 0; i < line.pts.length; i++) {
+        const ex = line.pts[i].x - q.x, ey = line.pts[i].y - q.y;
+        const d = ex * ex + ey * ey;
+        if (d <= bd) { bd = d; bi = i; bline = line; }
+      }
+    }
+    if (bline) bline.cov[bi] = true;
+  }
+  traceAnchor = pt;
+  renderDishCanvas();
 }
+
+/* 划线完成判定：看本区整体覆盖率，不要求逐条精确描线。
+ * 二区四条引导线只隔十几像素，学生对着虚线来回划、把这一片盖住即可；
+ * 逐条 70% 会让人永远差最后一条。 */
+function zoneProgress(zone) {
+  const arr = zone === 1 ? streaksZone1 : zone === 2 ? streaksZone2 : streaksZone3;
+  if (!arr.length) return { ratio: 0 };
+  let hit = 0, all = 0;
+  arr.forEach(line => {
+    all += line.cov.length;
+    for (let i = 0; i < line.cov.length; i++) if (line.cov[i]) hit++;
+  });
+  return { ratio: all ? hit / all : 0 };
+}
+
+/* ---------- 指针拖拽（接种环 / 皿盖） ---------- */
+const drag = {
+  active: false,
+  kind: null,       // 'loop' | 'lid'
+  moved: false,
+  zone: 0,
+  token: 0,
+  x: 0,
+  y: 0,
+  startClientX: 0,
+  startClientY: 0
+};
+let suppressClick = false;
+
+function scenePoint(e) {
+  const o = scenePort();
+  return { x: e.clientX - o.left, y: e.clientY - o.top };
+}
+
+function canDragLoop() {
+  const stage = state.currentStage;
+  const idx = currentSubstepIndex();
+  if (stage === 2) return idx === 1 || idx === 2;
+  if (stage === 3) return idx === 1;
+  if (stage === 4) return idx === 1;
+  if (stage === 5) return idx === 0 || idx === 1 || idx === 2 || idx === 3;
+  return false;
+}
+
+function canDragLid() {
+  const stage = state.currentStage;
+  const idx = currentSubstepIndex();
+  return stage === 4 && idx === 0;
+}
+
+function updateLoopVisual() {
+  if (state.loopTemp > 420) {
+    inoculationLoop.classList.add('glowing');
+    loopFilm.classList.remove('active');
+  } else {
+    inoculationLoop.classList.remove('glowing');
+  }
+}
+
+/* 升温按"停留时间"算，不按帧数算：学生机帧率低时，
+ * 按帧累计会让"按住一秒多"仍然烧不红，实验走不下去。 */
+let lastHeatAt = 0;
+
+function heatTick(now) {
+  if (!drag.active || drag.kind !== 'loop') return;
+  if (drag.token !== animToken) { drag.active = false; return; }
+  const dt = lastHeatAt ? Math.min(100, now - lastHeatAt) : 0;
+  lastHeatAt = now;
+  const f = rectInScene(flameCanvas);
+  const inFlame = state.isLampLit && pointInRect({ x: drag.x, y: drag.y }, {
+    left: f.left - 14, top: f.top - 10, right: f.right + 14, bottom: f.bottom + 10
+  });
+  state.loopTemp = Math.max(25, Math.min(850, state.loopTemp + (inFlame ? 0.96 : -0.72) * dt));
+  if (state.loopTemp >= 800) state.isLoopSterilized = true;
+  updateLoopVisual();
+  tFrame(heatTick);
+}
+
+function moveLoopTo(pt) {
+  drag.x = pt.x;
+  drag.y = pt.y;
+  placeLoop(pt.x, pt.y, LOOP_ANGLE);
+}
+
+function onPointerDown(e) {
+  if (e.button !== 0) return;
+  const el = e.target.closest('[data-equipment]');
+  if (!el) return;
+  const id = el.getAttribute('data-equipment');
+  if (isEquipLocked(id)) return;
+
+  drag.moved = false;
+  drag.token = animToken;
+  drag.startClientX = e.clientX;
+  drag.startClientY = e.clientY;
+
+  if (id === 'eq_loop' && canDragLoop()) {
+    e.preventDefault();
+    drag.active = true;
+    drag.kind = 'loop';
+    const dragIdx = currentSubstepIndex();
+    drag.zone = state.currentStage === 4 ? 1
+      : (state.currentStage === 5 ? (dragIdx === 1 ? 2 : (dragIdx === 3 ? 3 : 0)) : 0);
+    if (drag.zone) { ensureStreakLines(drag.zone); traceAnchor = null; }
+    inoculationLoop.style.transition = 'none';
+    moveLoopTo(scenePoint(e));
+    lastHeatAt = 0;
+    tFrame(heatTick);
+    bindPointerMove();
+    return;
+  }
+
+  if (id === 'eq_lid' && canDragLid()) {
+    e.preventDefault();
+    drag.active = true;
+    drag.kind = 'lid';
+    dishLid.style.transition = 'none';
+    bindPointerMove();
+  }
+}
+
+function bindPointerMove() {
+  document.addEventListener('pointermove', onPointerMove);
+  document.addEventListener('pointerup', onPointerUp);
+  document.addEventListener('pointercancel', onPointerCancel);
+}
+
+function unbindPointerMove() {
+  document.removeEventListener('pointermove', onPointerMove);
+  document.removeEventListener('pointerup', onPointerUp);
+  document.removeEventListener('pointercancel', onPointerCancel);
+}
+
+function onPointerMove(e) {
+  if (!drag.active) return;
+  if (Math.abs(e.clientX - drag.startClientX) + Math.abs(e.clientY - drag.startClientY) > 6) {
+    drag.moved = true;
+  }
+  const pt = scenePoint(e);
+
+  if (drag.kind === 'loop') {
+    moveLoopTo(pt);
+    if (drag.zone && pointInRect(pt, rectInScene(dishStage))) {
+      markTrace(drag.zone, dishPointFromScene(pt.x, pt.y));
+    }
+    return;
+  }
+
+  if (drag.kind === 'lid') {
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    dishLid.style.transform =
+      'translate(' + dx + 'px, ' + dy + 'px) translateZ(20px) rotateY(-34deg)';
+  }
+}
+
+function onPointerUp(e) {
+  if (!drag.active) return;
+  const kind = drag.kind;
+  const zone = drag.zone;
+  const pt = scenePoint(e);
+  drag.active = false;
+  drag.kind = null;
+  drag.zone = 0;
+  traceAnchor = null;
+  unbindPointerMove();
+  if (drag.moved) suppressClick = true;
+
+  // 只点了一下没拖动：不算一次操作，直接把"怎么用"说清楚
+  if (kind === 'loop') {
+    inoculationLoop.style.transition = '';
+    if (drag.moved) finishLoopDrag(pt, zone);
+    else { applyLoopPose(poseRest()); hintLoopUsage(); }
+    return;
+  }
+  if (kind === 'lid') {
+    dishLid.style.transition = '';
+    if (drag.moved) finishLidDrag();
+    else { dishLid.style.transform = ''; showToast('按住皿盖向右拖，掀开一条小缝'); }
+  }
+}
+
+function onPointerCancel() {
+  if (!drag.active) return;
+  drag.active = false;
+  drag.kind = null;
+  drag.zone = 0;
+  unbindPointerMove();
+  dishLid.style.transition = '';
+  dishLid.style.transform = '';
+  resetLoopToRest();
+}
+
+function finishLidDrag() {
+  const stage = state.currentStage;
+  const idx = currentSubstepIndex();
+  dishLid.style.transform = '';
+  if (stage === 4 && idx === 0) {
+    dishLid.classList.add('ajar');
+    state.dishLidState = 'ajar';
+    showToast('皿盖右侧掀开一条小缝，空气杂菌不易沉降');
+    completeSubstep(0);
+  }
+}
+
+/* 松手后自然降温：全部降压后再判定，避免"还没凉就划线" */
+function coolDownThen(idx) {
+  if (state.loopTemp <= 120) {
+    applyLoopPose(poseBesideLamp());
+    state.heatDone = false;
+    showToast('接种环已冷却，可以划线了');
+    completeSubstep(idx);
+    return;
+  }
+  showToast('接种环在火焰旁冷却中…');
+  const myToken = animToken;
+  const timer = tInterval(() => {
+    if (myToken !== animToken) return;
+    state.loopTemp = Math.max(25, state.loopTemp - 40);
+    updateLoopVisual();
+    if (state.loopTemp <= 120) {
+      clearInterval(timer);
+      applyLoopPose(poseBesideLamp());
+      state.heatDone = false;
+      showToast('接种环已冷却，可以划线了');
+      completeSubstep(idx);
+    }
+  }, 100);
+}
+
+function finishLoopDrag(pt, zone) {
+  const stage = state.currentStage;
+  const idx = currentSubstepIndex();
+
+  /* 阶段4/5：本区整体划满才算完成 */
+  if (zone) {
+    const p = zoneProgress(zone);
+    if (p.ratio >= 0.7) {
+      applyLoopPose(poseRest());
+      showToast('第' + zone + '区划线完成，菌体已逐级稀释');
+      completeSubstep(idx);
+    } else {
+      showToast('第' + zone + '区还没划满，继续来回划几笔');
+    }
+    return;
+  }
+
+  /* 阶段2：灼烧至红热 → 移到焰旁冷却 */
+  if (stage === 2) {
+    if (idx === 1) {
+      if (state.loopTemp >= 800) {
+        applyLoopPose(poseOuterFlame());
+        showToast('接种环已烧至红热，拖到火焰旁冷却');
+        completeSubstep(1);
+      } else {
+        showToast('温度还不够，把环尖停在火焰里别松手', true);
+      }
+      return;
+    }
+    if (idx === 2) {
+      coolDownThen(2);
+      return;
+    }
+  }
+
+  /* 阶段3：拖到管口蘸取；环太烫则菌种被烫死（错误路径，不阻断） */
+  if (stage === 3 && idx === 1) {
+    const r = rectInScene(tubeRack);
+    if (pointInRect(pt, { left: r.left - 20, top: r.top - 20, right: r.right + 20, bottom: r.bottom + 20 })) {
+      dipBacteriaAnimation(() => {
+        if (state.loopTemp > 60) {
+          state.bacteriaKilled = true;
+          loopFilm.classList.remove('active');
+          showToast('接种环还烫着，菌种被烫死了——培养后大概率长不出菌落', true);
+        } else {
+          state.hasBacteriaOnLoop = true;
+          showToast('环尖已蘸取菌悬液');
+        }
+        completeSubstep(1);
+      });
+    } else {
+      applyLoopPose(poseRest());
+      showToast('把接种环拖到试管口，才能蘸取菌液', true);
+    }
+    return;
+  }
+
+  /* 阶段5：二区/三区前的灼烧与冷却 */
+  if (stage === 5 && (idx === 0 || idx === 2)) {
+    if (!state.heatDone) {
+      if (state.loopTemp >= 800) {
+        state.heatDone = true;
+        showToast('接种环已烧至红热，拖到火焰旁冷却');
+      } else if (pointInRect(pt, rectInScene(dishStage))) {
+        // 上一区划完了又往皿上划：告诉他该回去灼烧，而不是说"温度不够"
+        showToast('先灼烧接种环，再划' + (idx === 0 ? '二区' : '三区'), true);
+      } else {
+        showToast('温度还不够，把环尖停在火焰里别松手', true);
+      }
+      return;
+    }
+    coolDownThen(idx);
+    return;
+  }
+
+  applyLoopPose(poseRest());
+}
+
+/* ---------- 点按分发 ---------- */
+/* 接种环只点不拖时，按当前子步骤告诉学生该往哪拖 */
+function hintLoopUsage() {
+  const stage = state.currentStage;
+  const idx = currentSubstepIndex();
+  if (stage === 2 && idx === 2) {
+    showToast('按住接种环，拖到火焰旁再松手，让它冷却');
+  } else if (stage === 3 && idx === 1) {
+    showToast('按住接种环，拖到试管口蘸取菌液');
+  } else if ((stage === 4 && idx === 1) || (stage === 5 && (idx === 1 || idx === 3))) {
+    showToast('按住接种环，沿着皿面上的蓝色虚线划');
+  } else {
+    showToast('按住接种环，拖进外焰里按住不放，烧到红热');
+  }
+}
+
+function handleEquipClick(id) {
+  const stage = state.currentStage;
+  const idx = currentSubstepIndex();
+  if (idx < 0) return;
+
+  // 接种环和皿盖靠拖拽操作：点一下就把"怎么用"说清楚，否则学生会一直死点
+  if (id === 'eq_loop' && canDragLoop()) {
+    hintLoopUsage();
+    return;
+  }
+  if (id === 'eq_lid' && canDragLid()) {
+    showToast('按住皿盖向右拖，掀开一条小缝');
+    return;
+  }
+
+  if (stage === 1 && (id === 'eq_dish' || id === 'eq_lid')) {
+    actStage1(idx);
+    return;
+  }
+  if (stage === 2 && id === 'eq_lamp' && idx === 0) {
+    lightAlcoholLamp(() => completeSubstep(0));
+    return;
+  }
+  if (stage === 3 && id === 'eq_tube' && idx === 0) {
+    tubeStopper.classList.add('opened');
+    showToast('试管已打开，赶紧蘸取，避免空气杂菌落入');
+    completeSubstep(0);
+    return;
+  }
+  if (stage === 6 && (id === 'eq_dish' || id === 'eq_lid') && idx === 0) {
+    invertDishAnimation(() => {
+      showIncubator();
+      completeSubstep(0);
+    });
+    return;
+  }
+  if (stage === 6 && id === 'eq_incubator' && idx === 1) {
+    actPutInIncubator();
+    return;
+  }
+  showToast('这一步用不到这件器材，看引导手指向的那件', true);
+}
+
+/* 阶段1：第一次点翻转露出皿底，第二次点写日期并翻回（同步改变外观，保证即时响应） */
+function actStage1(idx) {
+  if (idx === 0) {
+    dishStage.classList.add('flipping');
+    state.dishFlipped = true;
+    dishStage.setAttribute('data-rotated', '1');
+    applyDishTransform();
+    tTimeout(() => dishStage.classList.remove('flipping'), 900);
+    showToast('培养皿已上下翻转，皿底朝上');
+    completeSubstep(0);
+    return;
+  }
+  labelDishAnimation(() => completeSubstep(1));
+}
+
+function showIncubator() {
+  incubatorModal.style.display = 'flex';
+  tTimeout(() => incubatorModal.classList.add('show'), 50);
+  incubatorDoor.classList.remove('opened');
+  syncEquipmentState();
+}
+
+function actPutInIncubator() {
+  incubatorDoor.classList.add('opened');
+  showToast('箱门已打开，把倒置的平板放上搁板');
+  tTimeout(() => {
+    incubatorDoor.classList.remove('opened');
+    startIncubationProcess();
+  }, 1000);
+}
+
+document.addEventListener('click', function (e) {
+  if (suppressClick) {
+    suppressClick = false;
+    return;
+  }
+  const el = e.target.closest('[data-equipment]');
+  if (!el) return;
+  const id = el.getAttribute('data-equipment');
+  if (isEquipLocked(id)) {
+    showToast('这一步还用不到这件器材，先完成当前操作', true);
+    return;
+  }
+  handleEquipClick(id);
+});
+
+document.addEventListener('pointerdown', onPointerDown);
 
 /* ================= 5. 实验交互动作细节动画 ================= */
 
@@ -2650,74 +3074,15 @@ function labelDishAnimation(onComplete) {
 }
 
 // 点燃酒精灯：揭开灯帽并平放在台面上
-function lightAlcoholLamp() {
+function lightAlcoholLamp(onComplete) {
   lampCap.classList.add('removed');
   tTimeout(() => {
     state.isLampLit = true;
     lampGlow.classList.add('lit');
     drawRealisticFlame();
     showToast("酒精灯已点燃，灯帽平放在桌面上。外焰温度最高，灭菌效果最佳。");
+    if (onComplete) onComplete();
   }, 450);
-}
-
-// 灼烧接种环：环尖送入外焰加热
-function burnInoculationLoop(onComplete) {
-  inoculationLoop.style.display = 'block';
-  inoculationLoop.classList.add('ready');
-  applyLoopPose(poseOuterFlame());
-  showToast("接种环已送入外焰，正在灼烧灭菌...");
-
-  const duration = 3000;
-  const startTime = Date.now();
-
-  let timer = tInterval(() => {
-    const ratio = Math.min(1, (Date.now() - startTime) / duration);
-    state.loopTemp = 25 + ratio * (850 - 25);
-
-    if (ratio > 0.45) {
-      inoculationLoop.classList.add('glowing');
-      loopFilm.classList.remove('active'); // 烧尽残留菌液
-    }
-
-    if (ratio >= 1) {
-      clearInterval(timer);
-      state.loopTemp = 850;
-      state.isLoopSterilized = true;
-      // 保持在外焰中不动，等点击"冷却"后才移开
-      showToast("接种环已烧至红热，彻底灭菌！请点击冷却，移到火焰旁降温。");
-      if (onComplete) onComplete();
-    }
-  }, 50);
-}
-
-/* 冷却接种环：先移动到酒精灯右侧约 2 厘米处，到位后再开始降温计时。
- * 移动过程本身有 0.55s 过渡，所以延后启动计时，避免"还没离开火焰就已降温"。 */
-function coolInoculationLoop(onComplete) {
-  applyLoopPose(poseBesideLamp());
-  showToast("接种环正移到酒精灯右侧约2厘米的无菌区...");
-
-  tTimeout(() => startCoolingTimer(onComplete), 600);
-}
-
-function startCoolingTimer(onComplete) {
-  showToast("接种环在火焰旁无菌区冷却中...");
-  const duration = 4000;
-  const startCool = Date.now();
-
-  let timer = tInterval(() => {
-    const ratio = Math.min(1, (Date.now() - startCool) / duration);
-    state.loopTemp = 850 - ratio * (850 - 32);
-
-    if (ratio > 0.4) {
-      inoculationLoop.classList.remove('glowing');
-    }
-
-    if (ratio >= 1) {
-      clearInterval(timer);
-      state.loopTemp = 32;
-      if (onComplete) onComplete();
-    }
-  }, 50);
 }
 
 // 蘸取菌液：试管向右上方倾斜，接种环以相同角度斜插深入菌液
@@ -2783,75 +3148,6 @@ const STREAK_PATHS = {
   ]
 };
 
-/* 划线动画：一条一条地画，接种环尖端跟着线头实时移动 */
-function runStreakAnimation(zone, onComplete) {
-  const paths = STREAK_PATHS[zone];
-  const lines = paths.map(p => ({ pts: densify(p), drawn: 0 }));
-
-  if (zone === 1) streaksZone1 = lines;
-  else if (zone === 2) streaksZone2 = lines;
-  else streaksZone3 = lines;
-
-  inoculationLoop.style.display = 'block';
-  inoculationLoop.classList.add('ready');
-
-  const SPEED = 1.5;           // 每帧推进的点数（约 0.6 秒画完一条）
-  const myToken = animToken;   // 重置后此回调自行退出
-  let li = 0;                  // 当前第几条线
-  let pi = 0;                  // 当前线上第几个点
-
-  // 皿盖缝隙在右侧，接种环必须从右侧伸入
-  const firstPt = dishPointToScene(lines[0].pts[0].x, lines[0].pts[0].y);
-  inoculationLoop.style.transition = '';
-  applyLoopPose(poseDishEntry(firstPt.y));
-  showToast(`接种环从右侧缝隙伸入培养皿，准备划第${zone}区...`);
-
-  // 先滑到线的起点，再切成逐帧模式开始划线
-  tTimeout(() => {
-    if (myToken !== animToken) return;
-    placeLoop(firstPt.x, firstPt.y, LOOP_ANGLE);
-    tTimeout(() => {
-      if (myToken !== animToken) return;
-      inoculationLoop.style.transition = 'none';   // 逐帧跟随，不要缓动
-      showToast(`第${zone}区：正在划第 1 条线...`);
-      tFrame(step);
-    }, 620);
-  }, 700);
-
-  function step() {
-    if (myToken !== animToken) return;
-    const line = lines[li];
-    pi = Math.min(line.pts.length, pi + SPEED);
-    line.drawn = Math.round(pi);
-
-    const tip = line.pts[Math.min(line.pts.length - 1, Math.round(pi))];
-    const sp = dishPointToScene(tip.x, tip.y);
-    placeLoop(sp.x, sp.y, LOOP_ANGLE);
-
-    renderDishCanvas();
-
-    if (pi >= line.pts.length) {
-      li++;
-      pi = 0;
-      if (li >= lines.length) {
-        // 全部划完：恢复缓动，先沿右侧缝隙退出，再回到待机位
-        inoculationLoop.style.transition = '';
-        const lastY = sp.y;
-        tFrame(() => applyLoopPose(poseDishEntry(lastY)));
-        tTimeout(() => applyLoopPose(poseRest()), 620);
-        showToast(`第${zone}区 ${lines.length} 条划线全部完成，接种环已撤出。`);
-        if (onComplete) onComplete();
-        return;
-      }
-      showToast(`第${zone}区：正在划第 ${li + 1} 条线...`);
-      // 抬环、移到下一条线起点，稍作停顿再落下
-      tTimeout(() => tFrame(step), 260);
-      return;
-    }
-    tFrame(step);
-  }
-}
-
 /* 倒置平板：绕水平轴连续翻转 180°，让皿盖转到下方 */
 function invertDishAnimation(onComplete) {
   showToast("正在将平板上下翻转，皿盖转到下方...");
@@ -2883,9 +3179,15 @@ function startIncubationProcess() {
     if (hours >= 24) {
       clearInterval(timer);
       incubatorDoor.classList.add('opened');
-      showToast("24小时培养完成！已生成肉眼可见的细菌菌落。");
-      state.coloniesGrown = true;
-      generateColoniesData();
+      if (state.bacteriaKilled) {
+        // 错误路径的可见后果：环太烫，菌种被烫死 → 培养基上长不出菌落
+        colonies = [];
+        showToast("24小时培养结束：皿内几乎无菌落——接种环未冷却就蘸取，菌种已被烫死。", true);
+      } else {
+        showToast("24小时培养完成！已生成肉眼可见的细菌菌落。");
+        state.coloniesGrown = true;
+        generateColoniesData();
+      }
       renderDishCanvas();
 
       tTimeout(() => {
@@ -2956,7 +3258,7 @@ window.checkQA = function (el, qIndex, isCorrect) {
     state.qaAnswered[qIndex - 1] = false;
     showToast('回答有偏差，请重新思考。', true);
   }
-  syncBlockingActions();
+  syncEquipmentState();
 };
 
 function resetLoopToRest() {
@@ -3000,6 +3302,8 @@ function resetExperiment() {
     coloniesGrown: false,
     qaAnswered: [false, false, false],
     stageDone: false,
+    bacteriaKilled: false,
+    heatDone: false,
     substepDone: SUBSTEPS.map(steps => steps.map(() => false))
   });
 

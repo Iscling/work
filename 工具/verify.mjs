@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 资源静态门禁（M1–M19 / S2）
+ * 资源静态门禁（M1–M20 / S2）
  * 用法：node 工具/verify.mjs <resourceDir> [--entry index.html] [--out verify-report.json]
  * 零依赖；只读；不修改资源。
  * 运行时门禁由 工具/运行时门禁.mjs 执行；人审 G00/G05/G07/G17 不在此脚本内。
@@ -105,7 +105,7 @@ function validateLesson(lesson) {
   const errors = [];
   const need = ['schemaVersion', 'resourceId', 'ageBand', 'meta', 'layout', 'tasks', 'summary'];
   for (const k of need) if (!(k in lesson)) errors.push(`缺少 ${k}`);
-  if (lesson.schemaVersion !== '1.0.0') errors.push('schemaVersion 必须为 1.0.0');
+  if (!['1.0.0', '1.1.0'].includes(lesson.schemaVersion)) errors.push('schemaVersion 必须为 1.0.0 或 1.1.0');
   if (!/^[a-z0-9][a-z0-9_-]{2,63}$/.test(lesson.resourceId || '')) errors.push('resourceId 不合法');
   if (!['primary', 'junior', 'senior'].includes(lesson.ageBand)) errors.push('ageBand 不合法');
   if (!['experiment', 'step', 'none'].includes(lesson.layout?.resetMode)) errors.push('resetMode 不合法');
@@ -114,6 +114,15 @@ function validateLesson(lesson) {
   if (lesson.layout?.taskHierarchyMode === 'multiStep') {
     for (const t of lesson.tasks || []) {
       if (!Array.isArray(t.steps) || t.steps.length < 2) errors.push(`多步骤模式下任务 ${t.id} 步骤数 < 2`);
+    }
+  }
+  if (lesson.schemaVersion === '1.1.0') {
+    for (const t of lesson.tasks || []) {
+      for (const s of t.steps || []) {
+        if (!s.interaction || (!s.interaction.operation && !s.interaction.nonEquipmentReason)) {
+          errors.push(`步骤 ${t.id}${s.id} 缺 interaction.operation 或 nonEquipmentReason（1.1.0 必填其一）`);
+        }
+      }
     }
   }
   if (!Array.isArray(lesson.summary?.cards) || lesson.summary.cards.length < 2 || lesson.summary.cards.length > 4) {
@@ -368,6 +377,90 @@ async function main() {
   gate('M19', '规范偏离（色板 / 圆角 / 字号 / 渐变）', REPORT,
     forbiddenColor ? 'FAIL' : (m19.length ? 'REPORT' : 'PASS'),
     m19.length ? m19.join('；') + '（自定义插画色可豁免，需在设计单说明）' : '未发现偏离');
+
+  // M20 交互契约绑定（1.1.0 硬门禁；1.0.0 记 INTERACTION_DEGRADED）
+  const OPERATIONS = ['o1_click', 'o2_drag', 'o3_hold', 'o4_trace', 'o5_rotate', 'o6_pour', 'compound'];
+  const OP_TYPE = {
+    o1_click: 'click_hotspot', o3_hold: 'click_hotspot', o5_rotate: 'click_hotspot',
+    o2_drag: 'drag_drop', o4_trace: 'drag_drop', o6_pour: 'drag_drop'
+  };
+  const HARD_OPS = ['o1_click', 'o2_drag'];
+  const BUTTON_TYPES = ['blocking_button', 'toggle', 'multi_button', 'slider', 'input'];
+  const REASONS = ['safety_confirm', 'abstract_judgment', 'reading_input', 'other'];
+  const m20 = [];
+  const m20Warn = [];
+  let m20Evidence = '';
+  if (!lesson) {
+    m20Evidence = '缺少 lesson.json，无法判定';
+  } else if (lesson.schemaVersion !== '1.1.0') {
+    m20Evidence = `schemaVersion ${lesson.schemaVersion}：交互契约未绑定器材，记 INTERACTION_DEGRADED；按 1.1.0 重做后本门禁生效`;
+  } else {
+    const equipment = new Map();
+    const sceneEquipment = lesson.scene && Array.isArray(lesson.scene.equipment) ? lesson.scene.equipment : [];
+    for (const e of sceneEquipment) equipment.set(e.id, e.interactive === true);
+    const usedAsSource = new Set();
+    let directCount = 0;
+
+    const checkOp = (op, where) => {
+      if (!op || !op.operation) { m20.push(`${where} 缺 operation`); return; }
+      if (OPERATIONS.indexOf(op.operation) === -1) { m20.push(`${where} operation ${op.operation} 不在枚举内`); return; }
+      if (op.operation === 'compound') { m20.push(`${where} compound 不得嵌套`); return; }
+      if (op.type && OP_TYPE[op.operation] && OP_TYPE[op.operation] !== op.type) {
+        m20.push(`${where} ${op.operation} 只能配 ${OP_TYPE[op.operation]}，实际 ${op.type}`);
+      }
+      for (const ref of [op.equipmentRef, op.sourceRef]) {
+        if (ref && equipment.get(ref) === true) usedAsSource.add(ref);
+      }
+      if (HARD_OPS.indexOf(op.operation) > -1) {
+        /* 拖拽的目标可以是 interactive=false（如培养箱），源必须 interactive=true */
+        const isDrag = op.operation === 'o2_drag';
+        if (!op.equipmentRef) m20.push(`${where} ${op.operation} 缺 equipmentRef`);
+        else if (!equipment.has(op.equipmentRef)) m20.push(`${where} equipmentRef ${op.equipmentRef} 不在 scene.equipment`);
+        else if (!isDrag && !equipment.get(op.equipmentRef)) m20.push(`${where} equipmentRef ${op.equipmentRef} 的 interactive 不为 true`);
+        else directCount++;
+        if (isDrag) {
+          if (!op.sourceRef) m20.push(`${where} o2_drag 缺 sourceRef`);
+          else if (!equipment.has(op.sourceRef)) m20.push(`${where} sourceRef ${op.sourceRef} 不在 scene.equipment`);
+          else if (!equipment.get(op.sourceRef)) m20.push(`${where} sourceRef ${op.sourceRef} 的 interactive 不为 true`);
+        }
+      } else {
+        m20Warn.push(`${where} ${op.operation}`);
+      }
+    };
+
+    const tasks = Array.isArray(lesson.tasks) ? lesson.tasks : [];
+    for (const t of tasks) {
+      const before = directCount;
+      for (const s of (t.steps || [])) {
+        const it = s.interaction || {};
+        const where = `${t.id}${s.id}`;
+        if (it.operation === 'compound') {
+          if (!Array.isArray(it.sequence) || it.sequence.length < 2) m20.push(`${where} compound 缺 sequence（≥2 项）`);
+          else it.sequence.forEach((op, i) => checkOp(op, `${where}#${i + 1}`));
+        } else if (it.operation) {
+          if (BUTTON_TYPES.indexOf(it.type) > -1) m20.push(`${where} ${it.type} 不应声明 operation（按钮不是器材操作）`);
+          else checkOp(it, where);
+        } else if (BUTTON_TYPES.indexOf(it.type) > -1) {
+          if (!it.nonEquipmentReason) m20.push(`${where} ${it.type} 缺 nonEquipmentReason`);
+          else if (REASONS.indexOf(it.nonEquipmentReason) === -1) m20.push(`${where} nonEquipmentReason ${it.nonEquipmentReason} 不在四类内`);
+        } else {
+          m20.push(`${where} 既无 operation 也无 nonEquipmentReason`);
+        }
+      }
+      if (directCount === before) m20.push(`任务 ${t.id} 无器材直操作`);
+    }
+    for (const [id, interactive] of equipment) {
+      if (interactive && !usedAsSource.has(id)) m20.push(`器材 ${id} interactive=true 但未被引用为操作源`);
+    }
+    if (!equipment.size) m20.push('scene.equipment 为空，无法建立器材绑定');
+    m20Evidence = m20.length
+      ? m20.join('；')
+      : (m20Warn.length ? `通过；${m20Warn.length} 处扩展原语只记录：${m20Warn.join('、')}` : '全部步骤已绑定器材或登记非器材理由');
+  }
+  /* 缺 lesson.json 由 S2 报（一键验收按交付物不全记 INCOMPLETE），M20 不重复判 FAIL */
+  gate('M20', '交互契约绑定（器材 / operation / 覆盖率）', HARD,
+    !lesson ? 'REPORT' : (m20.length ? 'FAIL' : 'PASS'),
+    lesson ? m20Evidence : '缺少 lesson.json，交互契约无法判定（见 S2）');
 
   gate('S2', 'lesson.json schema 校验', HARD, lessonErrors.length ? 'FAIL' : 'PASS',
     lessonErrors.length ? lessonErrors.join('；') : '通过');

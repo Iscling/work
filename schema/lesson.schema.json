@@ -7,7 +7,10 @@
   "additionalProperties": false,
   "required": ["schemaVersion", "resourceId", "ageBand", "meta", "layout", "tasks", "summary"],
   "properties": {
-    "schemaVersion": { "const": "1.0.0" },
+    "schemaVersion": {
+      "enum": ["1.0.0", "1.1.0"],
+      "description": "1.1.0 起 interaction 必填 operation，器材操作须绑定 equipmentRef；1.0.0 仅用于存量资源迁移，记 INTERACTION_DEGRADED"
+    },
     "resourceId": {
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9_-]{2,63}$",
@@ -190,8 +193,44 @@
             "type": {
               "enum": ["click_hotspot", "drag_drop", "blocking_button", "toggle", "multi_button", "slider", "input"]
             },
-            "source": { "type": "string", "maxLength": 40 },
-            "target": { "type": "string", "maxLength": 40 },
+            "operation": {
+              "enum": ["o1_click", "o2_drag", "o3_hold", "o4_trace", "o5_rotate", "o6_pour", "compound"],
+              "description": "器材操作原语；o1/o2 首版硬门禁，其余为建议项（规范/09）"
+            },
+            "equipmentRef": {
+              "type": "string",
+              "pattern": "^eq_[A-Za-z0-9_-]+$",
+              "description": "被操作的器材 id，必须存在于 scene.equipment 且 interactive=true"
+            },
+            "sourceRef": {
+              "type": "string",
+              "pattern": "^eq_[A-Za-z0-9_-]+$",
+              "description": "拖拽源器材 id；目标器材写 equipmentRef"
+            },
+            "nonEquipmentReason": {
+              "enum": ["safety_confirm", "abstract_judgment", "reading_input", "other"],
+              "description": "按钮类交互必填；不接受「流程导航」"
+            },
+            "sequence": {
+              "type": "array",
+              "minItems": 2,
+              "description": "operation=compound 时的子操作序列；02 §2.2 的同一步骤多行按序落在这里",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["operation"],
+                "properties": {
+                  "operation": {
+                    "enum": ["o1_click", "o2_drag", "o3_hold", "o4_trace", "o5_rotate", "o6_pour"]
+                  },
+                  "equipmentRef": { "type": "string", "pattern": "^eq_[A-Za-z0-9_-]+$" },
+                  "sourceRef": { "type": "string", "pattern": "^eq_[A-Za-z0-9_-]+$" },
+                  "hitArea": { "$ref": "#/definitions/hitArea" }
+                }
+              }
+            },
+            "source": { "type": "string", "maxLength": 40, "description": "1.0.0 遗留字段，1.1.0 用 sourceRef" },
+            "target": { "type": "string", "maxLength": 40, "description": "1.0.0 遗留字段，1.1.0 用 equipmentRef" },
             "hitArea": { "$ref": "#/definitions/hitArea" },
             "guide": { "enum": ["click", "drag", "none"] }
           }
@@ -232,6 +271,47 @@
         "properties": {
           "tasks": {
             "items": { "properties": { "steps": { "minItems": 2 } } }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "schemaVersion": { "const": "1.1.0" } }, "required": ["schemaVersion"] },
+      "then": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "properties": {
+                "steps": {
+                  "items": {
+                    "allOf": [
+                      {
+                        "properties": {
+                          "interaction": {
+                            "anyOf": [
+                              { "required": ["operation"] },
+                              { "required": ["nonEquipmentReason"] }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "if": {
+                          "properties": {
+                            "interaction": {
+                              "properties": { "operation": { "const": "compound" } },
+                              "required": ["operation"]
+                            }
+                          },
+                          "required": ["interaction"]
+                        },
+                        "then": { "properties": { "interaction": { "required": ["sequence"] } } }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
           }
         }
       }

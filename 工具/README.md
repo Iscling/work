@@ -2,10 +2,10 @@
 
 | 文件 | 作用 | 依赖 |
 |---|---|---|
-| `verify.mjs` | 静态门禁（M1–M19 / S2），输出 `verify-report.json` | 零依赖 |
-| `运行时门禁.mjs` | 运行时门禁（G01–G04、G06、G08–G16、G18）：六视口 × 七状态截图与几何/行为断言 | playwright、ffmpeg（仅 poster 用） |
+| `verify.mjs` | 静态门禁（M1–M20 / S2），输出 `verify-report.json` | 零依赖 |
+| `运行时门禁.mjs` | 运行时门禁（G01–G04、G06、G08–G16、G18、G19）：六视口 × 七状态截图、几何/行为断言、器材指针操作 | playwright、ffmpeg（仅 poster 用） |
 | `素材核对.mjs` | 素材基线比对（增/删/改）+ `video` poster 首帧一致性 | ffmpeg（`--poster`） |
-| `一键验收.mjs` | 串起上面三步，按 G 族 19 个门禁汇总结论 | 同上 |
+| `一键验收.mjs` | 串起上面三步，按 G 族 21 个门禁汇总结论 | 同上 |
 | `母版比对.mjs` | 资源 CSS 与 `壳/shell.css` 共有选择器的声明比对 | 零依赖 |
 
 脚本只读资源，不修改资源；报告与截图默认写到同级 `<资源名>_验收/`，可用 `--out` / `--shots` 覆盖。
@@ -21,15 +21,21 @@ node 工具/一键验收.mjs <资源目录> --manual 人审记录.json
 - 默认入口 `index.html`；`壳/` 这类开发形态用 `--entry shell.html`。
 - 默认学段参数 `profiles/junior.json`，用 `--profile` 覆盖。
 - 默认输出到同级 `<资源名>_验收/`：`reports/`（三份 JSON）与 `shots/`（42 张）；上机包内不写任何验收文件。
-- 结论：`PASS` / `PENDING_REVIEW`（自动门禁通过、人审未做）/ `INCOMPLETE`（交付物不全，如缺 `lesson.json`）/ `FAIL` / `ENV_NOT_READY`。
-- 退出码：`0` 自动门禁通过（`PASS` 或 `PENDING_REVIEW`）；`1` 有 `FAIL`；`2` 交付物不全 / 环境不就绪 / 用法错。
+- 结论：`PASS` / `PENDING_REVIEW`（自动门禁通过、人审未做）/ `INCOMPLETE`（交付物不全或门禁未跑完，如 1.0.0 资源无器材绑定）/ `FAIL` / `ENV_NOT_READY`。
+- 退出码：`0` 自动门禁通过（`PASS` 或 `PENDING_REVIEW`）；`1` 有 `FAIL`；`2` `INCOMPLETE` / 环境不就绪 / 用法错。
 
-人审记录格式（只认 G00 / G05 / G07 / G17，缺项按 `PENDING_REVIEW` 记）：
+人审记录格式（只认 G00 / G05 / G07 / G17 / G20，缺项按 `PENDING_REVIEW` 记）：
 
 ```json
 { "signedBy": "验收人", "date": "2026-12-09",
-  "gates": { "G00": { "status": "PASS", "evidence": "..." } } }
+  "gates": {
+    "G00": { "status": "PASS", "evidence": "..." },
+    "G20": { "status": "PASS", "evidence": "7/7 步已逐条比对",
+             "steps": [ { "taskId": "t1", "stepId": "s1", "verdict": "PASS", "note": "" } ] }
+  } }
 ```
+
+G20 的 `steps` 必须覆盖 `lesson.json` 的全部步骤（键 `taskId:stepId`）；只签一次、漏步骤都按 `PENDING_REVIEW` 记，证据里列出缺哪几步。
 
 ## 静态门禁
 
@@ -42,9 +48,9 @@ node 工具/verify.mjs <资源目录> --entry shell.html --out ./report.json
 
 ### 覆盖范围
 
-M1–M13 由 `模板/04` 定义；M14–M16 移植自探究学 `运行时套件/触屏与语法基线门.mjs` 的静态判据（收窄正则后接入）；M17–M19 移植自 `高位emoji扫查.mjs`、`单任务圆点审查.mjs`、`规范偏离审计.mjs` 的静态判据。M19 的圆角档位按 `profiles/junior.json` 的取值区间内置（0 / 12 / 24 / 14–18），其余阈值仍在脚本内。
+M1–M13 由 `模板/04` 定义；M14–M16 移植自探究学 `运行时套件/触屏与语法基线门.mjs` 的静态判据（收窄正则后接入）；M17–M19 移植自 `高位emoji扫查.mjs`、`单任务圆点审查.mjs`、`规范偏离审计.mjs` 的静态判据；M20 为交互契约绑定门（`规范/09`）。M19 的圆角档位按 `profiles/junior.json` 的取值区间内置（0 / 12 / 24 / 14–18），其余阈值仍在脚本内。
 
-### 已实现（04 §7 的 M1–M19）
+### 已实现（04 §7 的 M1–M20）
 
 | 门禁 | 检查内容 | 级别 | 备注 |
 |---|---|---|---|
@@ -67,15 +73,16 @@ M1–M13 由 `模板/04` 定义；M14–M16 移植自探究学 `运行时套件/
 | M17 | 上屏文字（入口 HTML + `lesson.json`）无白名单外 emoji | HARD | 白名单 `★☆✓✔✗✘✕✖` |
 | M18 | 单任务资源出现「任务 1：」「任务 1 / 1」 | HARD | `tasks.length !== 1` 时记 PASS「不适用」 |
 | M19 | 色板 / 圆角 / 字号档位、渐变按钮、禁用色 `#FF00CC` | REPORT | 命中 `#FF00CC` 时置 FAIL；其余偏离只报告 |
+| M20 | 交互契约绑定：`operation` 枚举、`type` 映射、`equipmentRef`/`sourceRef`、`nonEquipmentReason`、任务级与器材级覆盖率 | HARD | 1.0.0 记 `INTERACTION_DEGRADED` 并给 PASS-with-note；o3–o6 只记 WARN |
 | S2 | `lesson.json` 基础字段、枚举、任务/步骤/卡片数量、`visual.*` 常量 | HARD | 不是完整 JSON Schema 校验器 |
 
 ### 未实现（必须另外执行）
 
 | 层 | 门禁 | 方式 |
 |---|---|---|
-| 人审 | G00 G05 G07 G17 | 验收人看截图、看流程、看报告；`一键验收.mjs --manual` 读入结论 |
+| 人审 | G00 G05 G07 G17 G20 | 验收人看截图、看流程、看报告、逐步骤签交互保真；`一键验收.mjs --manual` 读入结论 |
 
-运行时层 G01–G04、G06、G08–G16、G18 已由 `运行时门禁.mjs` 覆盖。各条判据的一票否决口径见 `规范/08_直接失败判据.md`。
+运行时层 G01–G04、G06、G08–G16、G18、G19 已由 `运行时门禁.mjs` 覆盖。各条判据的一票否决口径见 `规范/08_直接失败判据.md`。
 
 脚本对未执行项一律标 `NOT_RUN` 或整单 `INCOMPLETE`，不写 `PASS`。
 
@@ -86,11 +93,13 @@ node 工具/运行时门禁.mjs <资源目录> [--entry shell.html] [--shots <�
   [--profile profiles/junior.json] [--out runtime-report.json]
 ```
 
-- 一次 playwright 会话跑完：六视口几何 → 七状态截图（42 张）→ 壳完整性 → 弹窗与重置策略 → 排版与孤字 → 引导手 / Toast / 顺序 / 拖拽。
+- 一次 playwright 会话跑完：六视口几何 → 七状态截图（42 张）→ 壳完整性 → 弹窗与重置策略 → 排版与孤字 → 引导手 / Toast / 推进解耦 / 拖拽 → 器材指针操作。
 - 截图命名 `<宽>x<高>__<状态>.png`；默认写到同级 `<资源名>_验收/shots/`。
-- 需要入口暴露 `window.Lab`（`shell.js` 已提供）：`state.lesson`、`snapshot()`、`boot()`、`openSummary()`、`showToast()`。
-- 退出码：`0` 全部 PASS；`1` 有 FAIL 或页面报错；`2` 用法错或依赖缺失。
-- 未覆盖：G00、G05、G07、G17（报告中列在 `gatesNotRun`）。
+- 需要入口暴露 `window.Lab`（`shell.js` 已提供）：`state.lesson`、`snapshot()`（含 `flowVisible`）、`boot()`、`completeStep()`、`openSummary()`、`showToast()`。
+- 器材元素必须带 `data-equipment="eq_xxx"`，G18 / G19 与 G14 段 C 靠它定位；缺失时这三条记 `INCOMPLETE`，不记 PASS。
+- 门禁三态：`PASS` / `INCOMPLETE`（环境不具备，需补证）/ `FAIL`；`SKIP` 不是豁免。
+- 退出码：`0` 全部 PASS；`1` 有 FAIL 或页面报错；`2` 有 `INCOMPLETE` / 用法错 / 依赖缺失。
+- 未覆盖：G00、G05、G07、G17、G20（报告中列在 `gatesNotRun`）。
 
 ## 素材核对
 
@@ -111,7 +120,7 @@ node 工具/母版比对.mjs 资源/                    # 批量：逐个子目�
 node 工具/母版比对.mjs <目录> --master 壳/shell.css --out /tmp/master-diff.json
 ```
 
-- 不并入 `一键验收`：它是交付前 / 批量前的一致性检查，与 19 个 G 门禁不同层，先独立跑。
+- 不并入 `一键验收`：它是交付前 / 批量前的一致性检查，与 21 个 G 门禁不同层，先独立跑。
 - 只比资源与母版**都定义**的选择器；资源自有类（如 `.demo`）不管。
 - CSS 变量先解析再比；`@media` 按上下文分别比对。
 - 任一声明不同（含资源新增到母版选择器上的声明）记 `FAIL`，打印 `选择器 { 属性: 母版 → 资源 }`。
@@ -125,7 +134,7 @@ node 工具/母版比对.mjs <目录> --master 壳/shell.css --out /tmp/master-d
 | `result` | 固定 `INCOMPLETE`——静态通过不等于交付通过 |
 | `resultReason` | 为何不能判 PASS |
 | `gates[]` | `{ id, name, severity, status, evidence }`，`status` ∈ `PASS` / `FAIL` / `REPORT` |
-| `gatesNotRun[]` | 流水线中仍需其他层执行的门禁 ID（当前为人审 G00/G05/G07/G17） |
+| `gatesNotRun[]` | 流水线中仍需其他层执行的门禁 ID（当前为人审 G00/G05/G07/G17/G20） |
 
 ## 已知限制
 

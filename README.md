@@ -36,7 +36,7 @@
 | `schema/lesson.schema.json` | `lesson.json` 契约（draft-07，v1.0.0） |
 | `profiles/junior.json` | 初中生物全部数值：布局、字号、Toast、引导、拖拽、重置 |
 | `壳/` | 布局 / 导航 / 任务板块 / 状态机 / Toast / 引导 / 重置 / 拖拽收尾 |
-| `工具/verify.mjs` | 静态门禁（M1–M19 / S2），输出 `verify-report.json` |
+| `工具/verify.mjs` | 静态门禁（M1–M20 / S2），输出 `verify-report.json` |
 | `工具/运行时门禁.mjs` | 六视口 × 七状态截图与几何 / 行为断言（15 个 G 门禁） |
 | `工具/素材核对.mjs` | 素材基线比对、`video` poster 首帧核对 |
 | `工具/一键验收.mjs` | 串起静态 / 素材 / 运行时，按 G 族 19 门禁汇总 |

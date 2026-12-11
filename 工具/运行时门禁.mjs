@@ -7,10 +7,10 @@
  *                                  [--out runtime-report.json] [--profile profiles/junior.json]
  *
  * 依赖 playwright（见 /Users/iscling/node_modules）。
- * 退出码：0 无 FAIL；1 有 FAIL；2 用法错或依赖缺失。
+ * 退出码：0 = PASS / PASS_WITH_REVIEW；1 = FAIL；2 = INCOMPLETE / PENDING_REVIEW / ENV_NOT_READY。
  *
- * 覆盖：G01 G02 G03 G04 G06 G08 G09 G10 G11 G12 G13 G14 G15 G16 G18
- * 不覆盖：G00 G05 G07 G17（人审 / 契约校验）
+ * 覆盖：G01 G02 G03 G04 G06 G08 G09 G10 G11 G12 G13 G14 G15 G16 G18 G19
+ * 不覆盖：G00 G05 G07 G17 G20（人审 / 契约校验）
  */
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -34,10 +34,11 @@ const NAMES = {
   G11: '操作组 / 提示 / Toast 避让',
   G12: '按钮分类与流程按钮',
   G13: '引导手',
-  G14: '命中与顺序',
+  G14: '推进与操作解耦',
   G15: '拖拽松手',
   G16: '重置策略',
   G18: '触控尺寸',
+  G19: '器材响应与模型变化',
 };
 
 function argValue(name, fallback) {
@@ -60,21 +61,34 @@ const outPath = path.resolve(argValue('--out', path.join(acceptDir, 'reports', '
 /* ---------- 门禁收集 ---------- */
 const results = new Map();
 function bucket(id) {
-  if (!results.has(id)) results.set(id, { fails: [], notes: [] });
+  if (!results.has(id)) results.set(id, { fails: [], notes: [], skips: [], nas: [] });
   return results.get(id);
 }
 function check(id, ok, detail) {
   const b = bucket(id);
   if (ok) { if (detail) b.notes.push(detail); } else b.fails.push(detail || '未通过');
 }
+/* 三态：FAIL 优先，其次 SKIP（环境不具备 → 门禁没跑完，计 INCOMPLETE），否则 PASS。
+   SKIP 不是豁免：它让整体结论停在 INCOMPLETE，必须补跑或转人审。 */
+function skip(id, reason) {
+  bucket(id).skips.push(reason);
+}
+/* N/A：判据前置条件不成立（如资源未使用壳标准拖拽组件），既不算 PASS 也不算 INCOMPLETE。
+   使用时必须在证据里写明替代覆盖（哪条判据兜住了同一风险），否则应记 SKIP。 */
+function notApplicable(id, reason) {
+  bucket(id).nas.push(reason);
+}
 function finalizeGates() {
-  return [...results.entries()].map(([id, b]) => ({
-    id,
-    name: NAMES[id],
-    severity: HARD,
-    status: b.fails.length ? 'FAIL' : 'PASS',
-    evidence: b.fails.length ? b.fails.join('；') : (b.notes.join('；') || '通过'),
-  }));
+  return [...results.entries()].map(([id, b]) => {
+    const status = b.fails.length ? 'FAIL'
+      : (b.skips.length ? 'INCOMPLETE' : (b.nas.length ? 'N/A' : 'PASS'));
+    let evidence;
+    if (b.fails.length) evidence = b.fails.concat(b.skips).join('；');
+    else if (b.skips.length) evidence = '未跑完：' + b.skips.join('；');
+    else if (b.nas.length) evidence = '不适用：' + b.nas.join('；');
+    else evidence = b.notes.join('；') || '通过';
+    return { id, name: NAMES[id], severity: HARD, status, evidence };
+  });
 }
 
 /* ---------- 工具 ---------- */
@@ -157,7 +171,8 @@ async function main() {
     const geom = [];
     for (const [vw, vh] of VIEWPORTS) {
       await page.setViewportSize({ width: vw, height: vh });
-      await open(page, base);
+      /* 「下一步」只在步骤完成后出现（G14 段 A），量几何要先完成第 1 步 */
+      await open(page, base, '?done=' + encodeURIComponent(t0.id + ':' + s0.id));
       const g = await rects(page);
       geom.push({ vw, vh, g });
       const tag = `${vw}×${vh}`;
@@ -295,6 +310,26 @@ async function main() {
         `热区 ${b.id} ${Math.round(b.w)}×${Math.round(b.h)}`);
     }
 
+    /* 器材命中框（G18）：当前可见的 [data-equipment] 必须够大、可命中 */
+    const eqBoxes = await page.evaluate(() => {
+      const out = [];
+      const els = document.querySelectorAll('[data-equipment]');
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('[hidden]')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        out.push({ id: el.getAttribute('data-equipment'), w: r.width, h: r.height, pe: cs.pointerEvents });
+      }
+      return out;
+    });
+    if (!eqBoxes.length) skip('G18', '场景无 [data-equipment]，器材命中框未量（1.0.0 资源常见）');
+    for (const e of eqBoxes) {
+      check('G18', e.w >= 44 - 0.5 && e.h >= 44 - 0.5, `器材 ${e.id} 命中框 ${Math.round(e.w)}×${Math.round(e.h)}`);
+      check('G18', e.pe !== 'none', `器材 ${e.id} pointer-events=${e.pe}`);
+    }
+
     /* 展开 / 收起（G06） */
     const before = await page.evaluate(() => {
       const s = window.Lab.snapshot();
@@ -361,7 +396,16 @@ async function main() {
       stepVisible: !document.getElementById('resetStep').hidden,
     }));
     check('G16', !mod.expVisible && !mod.stepVisible, `step：未操作时 实验入口=${mod.expVisible} 步骤入口=${mod.stepVisible}`);
-    await page.click('#flowBtn');
+    /* 走操作完成入口制造「已产生变化」。旧壳无 completeStep，只能先放开再点流程按钮——
+       兼容用，随 1.1.0 资源淘汰后删除。 */
+    await page.evaluate(() => {
+      if (typeof window.Lab.completeStep === 'function') window.Lab.completeStep();
+      else {
+        const b = document.getElementById('flowBtn');
+        b.hidden = false;
+        b.click();
+      }
+    });
     await page.evaluate((ids) => window.Lab.goto(ids[0], ids[1]), [t0.id, s0.id]);
     const stepReset = await page.evaluate(() => ({
       visible: !document.getElementById('resetStep').hidden,
@@ -479,26 +523,117 @@ async function main() {
     await page.waitForTimeout(3200);
     check('G09', await page.evaluate(() => document.getElementById('toast').hidden), '3s 后 Toast 已隐藏');
 
-    /* 命中与顺序（G14） */
+    /* ---------- 器材操作探针（G14 段 C / G19 共用） ---------- */
+    /* 取当前步骤实际要操作的器材；1.0.0 无 operation → null */
+    function bindingOf(ti, si) {
+      const step = lesson.tasks[ti] && lesson.tasks[ti].steps[si];
+      const it = step && step.interaction;
+      if (!it || !it.operation) return null;
+      if (it.operation === 'compound') {
+        const seq = it.sequence || [];
+        for (let i = 0; i < seq.length; i++) {
+          if (seq[i].operation === 'o1_click' || seq[i].operation === 'o2_drag') return seq[i];
+        }
+        return seq.length ? seq[0] : null;
+      }
+      return it;
+    }
+
+    /* 对器材做一次真实指针操作，返回命中框与操作前后的外观指纹 */
+    async function probeEquipment(b) {
+      const ref = b.equipmentRef || b.sourceRef;
+      if (!ref) return { miss: '步骤未绑定器材' };
+      const read = (id) => {
+        const el = document.querySelector('[data-equipment="' + id + '"]');
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const s = el.outerHTML;
+        let h = 0;
+        for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+        return {
+          x: r.x, y: r.y, w: r.width, h: r.height,
+          cx: r.x + r.width / 2, cy: r.y + r.height / 2,
+          pe: getComputedStyle(el).pointerEvents,
+          fp: s.length + '#' + h,
+        };
+      };
+      const before = await page.evaluate(read, ref);
+      if (!before) return { miss: `页面缺 [data-equipment="${ref}"]` };
+      const isDrag = b.operation === 'o2_drag' || b.operation === 'o4_trace' || b.operation === 'o6_pour';
+      if (isDrag) {
+        if (!b.equipmentRef) return { miss: '拖拽缺目标 equipmentRef' };
+        const target = await page.evaluate(read, b.equipmentRef);
+        if (!target) return { miss: `拖拽目标 [data-equipment="${b.equipmentRef}"] 不存在` };
+        await page.mouse.move(before.cx, before.cy);
+        await page.mouse.down();
+        await page.mouse.move(target.cx, target.cy, { steps: 12 });
+        await page.mouse.up();
+      } else {
+        await page.mouse.click(before.cx, before.cy);
+      }
+      await page.waitForTimeout(300);
+      const after = await page.evaluate(read, ref);
+      return {
+        ref, w: before.w, h: before.h, pe: before.pe,
+        changed: !!after && after.fp !== before.fp,
+      };
+    }
+
+    /* 推进与操作解耦（G14）+ 器材响应（G19）
+     * A 完成后才出现 / B 未操作不推进 / C 器材有可见响应 / D 完成后推进
+     */
     await open(page, base);
-    const order = [];
-    order.push(await page.evaluate(() => window.Lab.snapshot()));
-    await page.click('#flowBtn');
-    order.push(await page.evaluate(() => window.Lab.snapshot()));
-    await page.click('#flowBtn');
-    order.push(await page.evaluate(() => window.Lab.snapshot()));
-    const nextOf = (ti, si) => {
-      if (si < lesson.tasks[ti].steps.length - 1) return { ti, si: si + 1 };
-      if (ti < lesson.tasks.length - 1) return { ti: ti + 1, si: 0 };
-      return { ti, si };
-    };
-    const e1 = nextOf(order[0].taskIndex, order[0].stepIndex);
-    const e2 = nextOf(e1.ti, e1.si);
-    check('G14', order[1].taskIndex === e1.ti && order[1].stepIndex === e1.si,
-      `第一步推进 ${order[0].taskIndex}/${order[0].stepIndex} → ${order[1].taskIndex}/${order[1].stepIndex}（期望 ${e1.ti}/${e1.si}）`);
-    if (e2.ti !== e1.ti || e2.si !== e1.si) {
-      check('G14', order[2].taskIndex === e2.ti && order[2].stepIndex === e2.si,
-        `第二步推进 ${order[1].taskIndex}/${order[1].stepIndex} → ${order[2].taskIndex}/${order[2].stepIndex}（期望 ${e2.ti}/${e2.si}）`);
+    /* flowVisible 是壳新增字段；旧资源没有快照字段时直接读 DOM，结论一致 */
+    const g14a = await page.evaluate(() => {
+      const s = window.Lab.snapshot();
+      const btn = document.getElementById('flowBtn');
+      s.flowVisible = typeof s.flowVisible === 'boolean' ? s.flowVisible : !(btn && btn.hidden);
+      return s;
+    });
+    check('G14', g14a.flowVisible === false,
+      `A 未完成时「下一步」可见=${g14a.flowVisible}（期望 false）`);
+
+    await page.evaluate(() => document.getElementById('flowBtn').click());
+    const g14b = await page.evaluate(() => window.Lab.snapshot());
+    check('G14', g14b.taskIndex === g14a.taskIndex && g14b.stepIndex === g14a.stepIndex,
+      `B 未操作点「下一步」仍停在 ${g14b.taskIndex}/${g14b.stepIndex}（期望 ${g14a.taskIndex}/${g14a.stepIndex}）`);
+
+    const bind0 = bindingOf(g14a.taskIndex, g14a.stepIndex);
+    if (!bind0) {
+      skip('G14', 'C 段无 operation 绑定，器材响应未验证（1.0.0 记 INTERACTION_DEGRADED）');
+      skip('G19', '1.0.0 交互契约未绑定器材，无 [data-equipment] 可判');
+    } else {
+      const p = await probeEquipment(bind0);
+      if (p.miss) {
+        check('G14', false, `C 器材响应无从验证：${p.miss}`);
+        check('G19', false, p.miss);
+      } else {
+        check('G14', p.changed, `C 操作 ${p.ref} 后器材外观变化=${p.changed}`);
+        check('G19', p.w >= 44 - 0.5 && p.h >= 44 - 0.5, `命中框 ${p.w.toFixed(0)}×${p.h.toFixed(0)}（下限 44×44）`);
+        check('G19', p.pe !== 'none', `${p.ref} pointer-events=${p.pe}`);
+        check('G19', p.changed, `操作后 ${p.ref} 外观指纹变化=${p.changed}`);
+      }
+    }
+
+    /* D：操作完成后「下一步」出现并推进 */
+    await open(page, base);
+    const canComplete = await page.evaluate(() => typeof window.Lab.completeStep === 'function');
+    if (!canComplete) {
+      skip('G14', '入口未提供 Lab.completeStep，无法驱动操作完成（旧壳）');
+    } else {
+      await page.evaluate(() => window.Lab.completeStep());
+      const g14c = await page.evaluate(() => window.Lab.snapshot());
+      check('G14', g14c.flowVisible === true, `D 完成后「下一步」可见=${g14c.flowVisible}（期望 true）`);
+      const nextOf = (ti, si) => {
+        if (si < lesson.tasks[ti].steps.length - 1) return { ti, si: si + 1 };
+        if (ti < lesson.tasks.length - 1) return { ti: ti + 1, si: 0 };
+        return { ti, si };
+      };
+      const e1 = nextOf(g14c.taskIndex, g14c.stepIndex);
+      await page.click('#flowBtn');
+      const g14d = await page.evaluate(() => window.Lab.snapshot());
+      check('G14', g14d.taskIndex === e1.ti && g14d.stepIndex === e1.si,
+        `D 完成后推进 ${g14c.taskIndex}/${g14c.stepIndex} → ${g14d.taskIndex}/${g14d.stepIndex}（期望 ${e1.ti}/${e1.si}）`);
     }
 
     /* 拖拽松手（G15） */
@@ -516,7 +651,23 @@ async function main() {
       };
     });
     if (!src) {
-      bucket('G15').notes.push('未找到 #draggable/#dropTarget，拖拽需按资源自定义脚本验证');
+      /* 规范 09 的器材拖拽不走壳的 #draggable/#dropTarget，A37 的「取消不卡住」由
+         M7（pointercancel / lostpointercapture 复位分支）静态兜底，「接触有反馈」由 G19 兜底，
+         这里不重复机检，避免把合法实现误判成未跑完。 */
+      const custom = await page.evaluate(() => {
+        const eqs = document.querySelectorAll('[data-equipment]');
+        const lesson = window.Lab && window.Lab.state && window.Lab.state.lesson;
+        return {
+          equipmentCount: eqs.length,
+          hasDrag: lesson ? JSON.stringify(lesson).indexOf('o2_drag') > -1 : false,
+        };
+      });
+      if (custom.equipmentCount > 0 && custom.hasDrag) {
+        notApplicable('G15',
+          `资源用 [data-equipment] 自定义指针拖拽（${custom.equipmentCount} 件器材，含 o2_drag），无 #draggable/#dropTarget；取消复位由 M7（pointercancel）覆盖，接触反馈由 G19 覆盖`);
+      } else {
+        skip('G15', '未找到 #draggable/#dropTarget，拖拽落到资源自定义脚本，需 G19 或人审补证');
+      }
     } else {
       await page.mouse.move(src.a.cx, src.a.cy);
       await page.mouse.down();
@@ -580,13 +731,14 @@ async function main() {
   /* ---------- 汇总 ---------- */
   const gates = finalizeGates();
   const hardFail = gates.some((g) => g.status === 'FAIL') || pageErrors.length > 0;
+  const incomplete = !hardFail && gates.some((g) => g.status === 'INCOMPLETE');
   const report = {
     resource: path.basename(root),
     entry,
     generatedAt: new Date().toISOString(),
-    runtimeResult: hardFail ? 'FAIL' : 'PASS',
+    runtimeResult: hardFail ? 'FAIL' : (incomplete ? 'INCOMPLETE' : 'PASS'),
     gates,
-    gatesNotRun: ['G00', 'G05', 'G07', 'G17'],
+    gatesNotRun: ['G00', 'G05', 'G07', 'G17', 'G20'],
     shots: shotList,
     pageErrors,
   };
@@ -598,7 +750,7 @@ async function main() {
   const relOut = path.relative(process.cwd(), outPath);
   const shownOut = relOut.startsWith('..') ? outPath : relOut;
   console.log(`\n运行时结论：${report.runtimeResult}；截图 ${shotList.length} 张；报告 ${shownOut}`);
-  process.exit(hardFail ? 1 : 0);
+  process.exit(hardFail ? 1 : (incomplete ? 2 : 0));
 }
 
 main().catch((e) => { console.error(e); process.exit(2); });

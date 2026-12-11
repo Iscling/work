@@ -1,8 +1,8 @@
 {
   "resource": "样板_培养细菌",
   "entry": "index.html",
-  "generatedAt": "2026-12-10T01:28:22.457Z",
-  "runtimeResult": "PASS",
+  "generatedAt": "2026-12-10T03:38:39.879Z",
+  "runtimeResult": "FAIL",
   "gates": [
     {
       "id": "G02",
@@ -64,8 +64,8 @@
       "id": "G18",
       "name": "触控尺寸",
       "severity": "HARD",
-      "status": "PASS",
-      "evidence": "热区 icon-btn 44×44；热区 collapseHandle 44×44；热区 flowBtn 126×44"
+      "status": "INCOMPLETE",
+      "evidence": "未跑完：场景无 [data-equipment]，器材命中框未量（1.0.0 资源常见）"
     },
     {
       "id": "G16",
@@ -97,10 +97,17 @@
     },
     {
       "id": "G14",
-      "name": "命中与顺序",
+      "name": "推进与操作解耦",
       "severity": "HARD",
-      "status": "PASS",
-      "evidence": "第一步推进 0/0 → 0/1（期望 0/1）；第二步推进 0/1 → 1/0（期望 1/0）"
+      "status": "FAIL",
+      "evidence": "A 未完成时「下一步」可见=true（期望 false）；B 未操作点「下一步」仍停在 0/1（期望 0/0）；C 段无 operation 绑定，器材响应未验证（1.0.0 记 INTERACTION_DEGRADED）；入口未提供 Lab.completeStep，无法驱动操作完成（旧壳）"
+    },
+    {
+      "id": "G19",
+      "name": "器材响应与模型变化",
+      "severity": "HARD",
+      "status": "INCOMPLETE",
+      "evidence": "未跑完：1.0.0 交互契约未绑定器材，无 [data-equipment] 可判"
     },
     {
       "id": "G15",
@@ -114,7 +121,8 @@
     "G00",
     "G05",
     "G07",
-    "G17"
+    "G17",
+    "G20"
   ],
   "shots": [
     "../样板_培养细菌_验收/shots/960x600__initial.png",

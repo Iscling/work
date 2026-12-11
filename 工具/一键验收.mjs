@@ -14,8 +14,11 @@
  *
  * 人审记录格式：
  *   { "signedBy": "验收人", "date": "2026-12-09",
- *     "gates": { "G00": { "status": "PASS", "evidence": "..." }, ... } }
- * 只认 G00 / G05 / G07 / G17；缺项按 PENDING_REVIEW 记。
+ *     "gates": { "G00": { "status": "PASS", "evidence": "..." },
+ *                "G20": { "status": "PASS", "evidence": "...",
+ *                         "steps": [ { "taskId": "t1", "stepId": "s1", "verdict": "PASS", "note": "" } ] } } }
+ * 只认 G00 / G05 / G07 / G17 / G20；缺项按 PENDING_REVIEW 记。
+ * G20 的 steps 必须覆盖 lesson.json 的全部步骤，签一次不算通过。
  */
 import { execFile } from 'node:child_process';
 import { readFile, access, mkdir, writeFile } from 'node:fs/promises';
@@ -30,8 +33,9 @@ const GATES = [
   ['G03', '色彩与排版'], ['G04', '任务板块结构'], ['G05', '多步骤模式'],
   ['G06', '展开收起'], ['G07', '观察对象标签'], ['G08', '复合状态反馈'],
   ['G09', 'Toast 基础'], ['G10', '安全区与居中'], ['G11', '操作组 / 提示 / Toast 避让'],
-  ['G12', '按钮分类与流程按钮'], ['G13', '引导手'], ['G14', '命中与顺序'],
+  ['G12', '按钮分类与流程按钮'], ['G13', '引导手'], ['G14', '推进与操作解耦'],
   ['G15', '拖拽松手'], ['G16', '重置策略'], ['G17', '完成总结'], ['G18', '触控尺寸'],
+  ['G19', '器材响应与模型变化'], ['G20', '交互保真逐步骤签字'],
 ];
 
 function argValue(name) {
@@ -99,11 +103,24 @@ async function main() {
   const manualPath = argValue('--manual');
   const manualFile = manualPath ? await readJson(path.resolve(manualPath)) : null;
   const manualGates = (manualFile && manualFile.gates) || {};
+  /* G20 是逐步骤签字：签一次不算，必须覆盖全部步骤 */
+  let g20Miss = null;
+  if (manualGates.G20 && manualGates.G20.status === 'PASS') {
+    const lesson = await readJson(path.join(root, 'lesson.json'));
+    if (lesson) {
+      const all = [];
+      for (const t of lesson.tasks || []) for (const s of t.steps || []) all.push(t.id + ':' + s.id);
+      const signed = new Set((manualGates.G20.steps || []).map((s) => s.taskId + ':' + s.stepId));
+      const missing = all.filter((k) => !signed.has(k));
+      if (missing.length) g20Miss = `G20 逐步骤签字缺 ${missing.length}/${all.length} 步：${missing.join('、')}`;
+    }
+  }
 
   /* ---------- 5. 按 G 族汇总 ---------- */
   const runtimeGates = new Map((runtimeReport?.gates || []).map((g) => [g.id, g]));
   const gates = GATES.map(([id, name]) => {
-    if (['G00', 'G05', 'G07', 'G17'].includes(id)) {
+    if (['G00', 'G05', 'G07', 'G17', 'G20'].includes(id)) {
+      if (id === 'G20' && g20Miss) return { id, name, status: 'PENDING_REVIEW', evidence: g20Miss };
       const m = manualGates[id];
       return m
         ? { id, name, status: m.status || 'PASS', evidence: m.evidence || '人审记录' }
@@ -121,12 +138,16 @@ async function main() {
     .map((g) => `${g.id} ${g.evidence}`);
   const gateFails = gates.filter((g) => g.status === 'FAIL').map((g) => `${g.id} ${g.evidence}`);
 
+  /* 运行时退出码 2 现在同时表示 INCOMPLETE（如 1.0.0 无器材绑定），
+     与 ENV_NOT_READY 分开：先看报告结论，再看出码。 */
+  const rtIncomplete = runtimeReport?.runtimeResult === 'INCOMPLETE';
+  const incompleteGates = gates.filter((g) => g.status === 'INCOMPLETE');
   let result;
-  if (rt.code === 2) result = 'ENV_NOT_READY';
+  if (rt.code === 2 && !rtIncomplete) result = 'ENV_NOT_READY';
   else if (stat.code === 2) result = 'ENV_NOT_READY';
   else if (staticFails.length || gateFails.length || assets.status === 'FAIL') result = 'FAIL';
-  else if (missingContract) result = 'INCOMPLETE';
-  else if (gates.some((g) => g.status === 'PENDING_REVIEW' || g.status === 'INCOMPLETE')) result = 'PENDING_REVIEW';
+  else if (missingContract || rtIncomplete || incompleteGates.length) result = 'INCOMPLETE';
+  else if (gates.some((g) => g.status === 'PENDING_REVIEW')) result = 'PENDING_REVIEW';
   else result = 'PASS';
 
   const counts = gates.reduce((acc, g) => {
@@ -143,9 +164,11 @@ async function main() {
     result,
     resultReason: {
       FAIL: staticFails.concat(gateFails).join('；') || '素材核对未通过',
-      INCOMPLETE: '缺少 lesson.json（交付物不全，见 05 §5）',
+      INCOMPLETE: missingContract
+        ? '缺少 lesson.json（交付物不全，见 05 §5）'
+        : ('门禁未跑完：' + (incompleteGates.map((g) => g.id).join('、') || '运行时门禁') + '（需补证或转人审）'),
       ENV_NOT_READY: '脚本依赖缺失或入口不可用，无法判定',
-      PENDING_REVIEW: '自动门禁已通过，人审门禁（G00/G05/G07/G17）未做',
+      PENDING_REVIEW: '自动门禁已通过，人审门禁（G00/G05/G07/G17/G20）未做或签字未覆盖全部步骤',
       PASS: '全部门禁通过',
     }[result],
     counts,

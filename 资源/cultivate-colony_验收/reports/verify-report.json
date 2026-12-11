@@ -1,6 +1,6 @@
 {
   "resource": "cultivate-colony",
-  "generatedAt": "2026-12-10T02:27:40.919Z",
+  "generatedAt": "2026-12-10T07:12:43.834Z",
   "staticResult": "PASS",
   "result": "INCOMPLETE",
   "resultReason": "运行时门禁由 工具/运行时门禁.mjs 执行；人审 G00/G05/G07/G17 未在本脚本执行；未验证 ≠ 已通过",
@@ -10,7 +10,7 @@
       "name": "体积预算",
       "severity": "HARD",
       "status": "PASS",
-      "evidence": "index 105KB；assets 图片 0KB；整包 0.26MB"
+      "evidence": "index 116KB；assets 图片 0KB；整包 0.28MB"
     },
     {
       "id": "M2",
@@ -137,6 +137,13 @@
       "severity": "REPORT",
       "status": "REPORT",
       "evidence": "色板外 49 个：#3a4961、#1e2738、rgba(255, 170, 50, 0.28)、rgba(255, 120, 20, 0.08)、rgba(200,220,240,0.2)、#e2e8f0 …；圆角档位外：8px、3px、7px、5px、2px、30px、42px、36px、4px、1px、6px；字号档位外：8px、13.5px；渐变填充 9 处（自定义插画色可豁免，需在设计单说明）"
+    },
+    {
+      "id": "M20",
+      "name": "交互契约绑定（器材 / operation / 覆盖率）",
+      "severity": "HARD",
+      "status": "PASS",
+      "evidence": "通过；6 处扩展原语只记录：t1s1#1 o5_rotate、t1s2#3 o3_hold、t1s2#5 o3_hold、t2s2#2 o3_hold、t2s2#5 o3_hold、t3s1#1 o5_rotate"
     },
     {
       "id": "S2",

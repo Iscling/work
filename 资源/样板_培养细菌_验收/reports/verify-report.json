@@ -1,6 +1,6 @@
 {
   "resource": "样板_培养细菌",
-  "generatedAt": "2026-12-10T01:28:09.583Z",
+  "generatedAt": "2026-12-10T03:38:27.153Z",
   "staticResult": "PASS",
   "result": "INCOMPLETE",
   "resultReason": "运行时门禁由 工具/运行时门禁.mjs 执行；人审 G00/G05/G07/G17 未在本脚本执行；未验证 ≠ 已通过",
@@ -137,6 +137,13 @@
       "severity": "REPORT",
       "status": "PASS",
       "evidence": "未发现偏离"
+    },
+    {
+      "id": "M20",
+      "name": "交互契约绑定（器材 / operation / 覆盖率）",
+      "severity": "HARD",
+      "status": "PASS",
+      "evidence": "schemaVersion 1.0.0：交互契约未绑定器材，记 INTERACTION_DEGRADED；按 1.1.0 重做后本门禁生效"
     },
     {
       "id": "S2",
