@@ -1,0 +1,814 @@
+/* ============================================================
+ * components.css · 外壳组件
+ * 内核约束：无 grid、无 flex gap、无 clamp、无逻辑属性。
+ * 视觉规格：task-experiment-design/references/*
+ * ============================================================ */
+
+/* ---------- 导航 ---------- */
+
+.tx-nav-back {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 var(--nav-height);
+  width: var(--nav-height);
+  height: var(--nav-height);
+}
+
+.tx-nav-back-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+  box-shadow: 0 2px 8px rgba(11, 18, 36, 0.08);
+}
+
+.tx-nav-back-arrow {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin-left: 3px;
+  border-left: 3px solid #0b1224;
+  border-bottom: 3px solid #0b1224;
+  transform: rotate(45deg);
+}
+
+.tx-nav-title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: 320px;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 40px;
+  color: var(--system-gray-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translate(-50%, -50%);
+}
+
+.tx-nav-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.tx-reset-experiment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--task-reset-button-width);
+  height: var(--task-reset-button-height);
+  padding: 0 8px;
+  border: 1px solid var(--system-gray-divider);
+  border-radius: var(--radius-btn-reset);
+  background: var(--surface);
+  color: var(--system-gray-3);
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+/* 视觉 88×30，触控热区补到 44 高 */
+.tx-reset-experiment::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  right: 0;
+  bottom: -7px;
+  left: 0;
+}
+
+.tx-reset-experiment:hover,
+.tx-reset-experiment:focus {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+  outline: none;
+}
+
+.tx-reset-experiment:active {
+  background: var(--system-gray-divider);
+}
+
+.tx-reset-experiment[disabled] {
+  border-color: var(--system-gray-divider);
+  background: var(--system-gray-6);
+  color: var(--system-gray-disabled);
+  cursor: default;
+}
+
+.tx-reset-icon {
+  display: block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+/* ---------- 任务面板 ---------- */
+
+.tx-panel-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  transition: opacity var(--duration-panel) linear;
+}
+
+.tx-app.is-panel-collapsed .tx-panel-inner {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.tx-panel-head {
+  position: relative;
+  flex: 0 0 auto;
+  padding: var(--task-panel-padding);
+  border-radius: var(--radius-step-card);
+}
+
+.tx-panel-head.has-reset-step {
+  padding-right: 44px;
+}
+
+/* 当前步骤重置：固定在信息行右上角，隐藏时保留 44×44 占位 */
+.tx-panel-reset-step {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  background: transparent;
+  color: var(--system-gray-3);
+}
+
+.tx-panel-reset-step[disabled] {
+  cursor: default;
+}
+
+.tx-panel-reset-step .tx-reset-icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+  border-width: 2px;
+}
+
+.tx-panel-reset-step:focus {
+  outline: 2px solid var(--system-blue);
+  outline-offset: -8px;
+  border-radius: var(--radius-pill);
+}
+
+.tx-panel-progress {
+  margin: 0;
+  font-size: var(--task-header-progress-font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 16px;
+  color: var(--system-gray-2);
+}
+
+.tx-panel-title {
+  margin: 2px 0 0;
+  font-size: var(--task-header-title-font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 20px;
+  color: var(--system-gray-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-panel-desc {
+  margin: 12px 0 0;
+  font-size: var(--task-header-description-font-size);
+  font-weight: var(--font-weight-regular);
+  line-height: 15px;
+  color: var(--system-gray-3);
+}
+
+/* ---------- 步骤卡片（三态） ---------- */
+
+.tx-card-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--task-panel-padding) var(--task-panel-padding);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.tx-card {
+  margin-bottom: var(--task-card-gap);
+  border: 2px solid transparent;
+  border-radius: var(--radius-step-card);
+  background: var(--surface);
+}
+
+.tx-card:last-child {
+  margin-bottom: 0;
+}
+
+.tx-card.is-done,
+.tx-card.is-idle {
+  display: flex;
+  align-items: center;
+  height: var(--task-card-collapsed-height);
+  padding: 0 10px;
+}
+
+.tx-card.is-active {
+  padding: var(--task-panel-padding);
+  border-color: var(--task-state-current);
+}
+
+.tx-card-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--task-card-index-size);
+}
+
+.tx-card-index {
+  flex: 0 0 var(--task-card-index-size);
+  width: var(--task-card-index-size);
+  height: var(--task-card-index-size);
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: var(--font-weight-bold);
+  line-height: 16px;
+  text-align: center;
+}
+
+.tx-card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 6px;
+  font-size: var(--task-card-title-font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-card-state {
+  flex: 0 0 auto;
+  margin-left: 6px;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-size: var(--task-state-label-font-size);
+  font-weight: var(--font-weight-regular);
+  line-height: 16px;
+}
+
+.tx-card.is-done .tx-card-index {
+  background: var(--task-state-complete);
+  color: #ffffff;
+}
+
+.tx-card.is-done .tx-card-name {
+  color: var(--system-gray-4);
+}
+
+.tx-card.is-done .tx-card-state {
+  background: var(--task-state-complete-bg);
+  color: var(--task-state-complete);
+}
+
+.tx-card.is-active .tx-card-index {
+  background: var(--task-state-current);
+  color: #ffffff;
+}
+
+.tx-card.is-active .tx-card-name {
+  color: var(--system-gray-1);
+}
+
+.tx-card.is-active .tx-card-state {
+  background: var(--task-state-progress-bg);
+  color: var(--task-state-progress);
+}
+
+.tx-card.is-idle .tx-card-index {
+  background: var(--task-state-idle-node-bg);
+  color: rgba(11, 18, 36, 0.4);
+}
+
+.tx-card.is-idle .tx-card-name {
+  color: var(--system-gray-4);
+}
+
+.tx-card.is-idle .tx-card-state {
+  background: transparent;
+  color: var(--task-state-idle);
+}
+
+.tx-card-body {
+  margin-top: 12px;
+}
+
+.tx-card-desc {
+  max-width: 214px;
+  margin: 0;
+  font-size: var(--task-header-description-font-size);
+  font-weight: var(--font-weight-regular);
+  line-height: 15px;
+  color: var(--system-gray-3);
+}
+
+/* ---------- 二级步骤条（仅多步骤模式） ---------- */
+
+.tx-substeps {
+  position: relative;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-substeps::before {
+  content: "";
+  position: absolute;
+  left: 5.75px;
+  top: 9px;
+  bottom: 9px;
+  width: 0.5px;
+  background: var(--system-gray-divider);
+}
+
+.tx-substep {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.tx-substep:last-child {
+  margin-bottom: 0;
+}
+
+.tx-substep-dot {
+  position: relative;
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  margin-right: 5px;
+  border-radius: var(--radius-pill);
+}
+
+.tx-substep-name {
+  width: 197px;
+  font-size: var(--task-substep-font-size);
+  font-weight: var(--font-weight-regular);
+  line-height: 18px;
+  color: var(--system-gray-2);
+}
+
+.tx-substep.is-done .tx-substep-dot {
+  background: var(--task-state-complete);
+}
+
+.tx-substep.is-done .tx-substep-dot::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 1px;
+  width: 4px;
+  height: 7px;
+  border-right: 1.5px solid #ffffff;
+  border-bottom: 1.5px solid #ffffff;
+  transform: rotate(45deg);
+}
+
+.tx-substep.is-done .tx-substep-name {
+  color: var(--system-gray-3);
+}
+
+.tx-substep.is-current .tx-substep-dot {
+  background: var(--task-state-current-ring);
+}
+
+.tx-substep.is-current .tx-substep-dot::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--task-state-current);
+}
+
+.tx-substep.is-current .tx-substep-name {
+  color: var(--task-state-current);
+  font-weight: var(--font-weight-bold);
+}
+
+.tx-substep.is-idle .tx-substep-dot {
+  background: rgba(11, 18, 36, 0.04);
+}
+
+.tx-substep.is-idle .tx-substep-dot::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--task-state-idle-node);
+}
+
+/* ---------- 收起后的上下文浮层 ---------- */
+
+.tx-context-chip {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 5;
+  display: none;
+  max-width: calc(100% - 32px);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-card);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  color: var(--system-gray-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.tx-app.is-panel-collapsed .tx-context-chip {
+  display: block;
+}
+
+.tx-context-chip-desc {
+  margin-left: 6px;
+  font-weight: var(--font-weight-regular);
+  color: var(--system-gray-3);
+}
+
+/* ---------- 流程按钮（下一步 / 完成） ---------- */
+
+.tx-flow-btn {
+  position: absolute;
+  right: 32px;
+  bottom: 32px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--task-primary-button-width);
+  height: var(--task-primary-button-height);
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--system-blue);
+  color: #ffffff;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  /* 布局常驻、视觉隐藏：几何门禁可量，未完成时不可点 */
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--duration-fast) linear;
+}
+
+/* 视觉 96×32，热区补到 44 高 */
+.tx-flow-btn::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  bottom: -6px;
+  left: -8px;
+}
+
+.tx-flow-btn.is-visible {
+  visibility: visible;
+  opacity: 1;
+}
+
+.tx-flow-btn:active {
+  background: var(--system-blue-fill);
+}
+
+.tx-flow-btn:focus {
+  outline: 2px solid var(--system-blue-light);
+  outline-offset: 2px;
+}
+
+.tx-flow-arrow {
+  position: relative;
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+}
+
+.tx-flow-arrow::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 3.5px;
+  width: 5px;
+  height: 5px;
+  border-top: 2px solid #ffffff;
+  border-right: 2px solid #ffffff;
+  transform: rotate(45deg);
+}
+
+/* ---------- 按钮 ---------- */
+
+.tx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  transition: background-color var(--duration-fast) ease;
+}
+
+.tx-btn--primary {
+  background: var(--system-blue);
+  color: #ffffff;
+}
+
+.tx-btn--primary:active {
+  background: var(--system-blue-fill);
+}
+
+.tx-btn--ghost {
+  background: var(--system-gray-6);
+  color: var(--system-gray-2);
+}
+
+.tx-btn--danger {
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
+.tx-btn:focus {
+  outline: 2px solid var(--system-blue);
+  outline-offset: 2px;
+}
+
+.tx-btn + .tx-btn {
+  margin-left: 8px;
+}
+
+/* ---------- Toast ---------- */
+
+.tx-toast {
+  max-width: 620px;
+  padding: 8px 16px;
+  border-radius: var(--radius-step-card);
+  background: rgba(11, 18, 36, 0.88);
+  color: #ffffff;
+  font-size: var(--text-sm);
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-toast--error {
+  background: var(--color-danger);
+}
+
+.tx-toast--success {
+  background: var(--color-success);
+}
+
+.tx-toast--hint {
+  background: rgba(11, 18, 36, 0.75);
+}
+
+/* ---------- 弹窗 ---------- */
+
+.tx-modal-scrim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(11, 18, 36, 0.35);
+}
+
+.tx-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 100%;
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  overflow: hidden;
+}
+
+.tx-modal-head {
+  flex: 0 0 auto;
+  padding: 20px 20px 0;
+}
+
+.tx-modal-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 22px;
+  color: var(--system-gray-1);
+}
+
+.tx-modal-desc {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: 20px;
+  color: var(--system-gray-3);
+}
+
+.tx-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.tx-modal-actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 20px 20px;
+}
+
+/* ---------- 完成总结 ---------- */
+
+.tx-summary {
+  padding: 12px;
+  border-radius: var(--radius-step-card);
+  background: var(--system-blue-light);
+}
+
+.tx-summary-head {
+  display: flex;
+  align-items: center;
+}
+
+.tx-summary-mark {
+  position: relative;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin-right: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success);
+}
+
+.tx-summary-mark::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  width: 6px;
+  height: 11px;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: rotate(45deg);
+}
+
+.tx-summary-label {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 20px;
+  color: var(--system-gray-1);
+}
+
+.tx-summary-image {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  margin-top: 12px;
+  border-radius: var(--radius-step-card);
+  object-fit: contain;
+}
+
+.tx-summary-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-summary-item {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-step-card);
+  background: var(--surface);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-regular);
+  line-height: 18px;
+  color: var(--system-gray-2);
+}
+
+.tx-summary-item:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- 示例模型（正式资源会用自己的 model.js 替换） ---------- */
+
+.tx-model {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.tx-model-tip {
+  margin: 0 0 16px;
+  font-size: var(--text-sm);
+  color: var(--system-gray-3);
+}
+
+.tx-model-action {
+  min-width: 200px;
+}
+
+.tx-model-status {
+  margin: 16px 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--system-gray-3);
+}
+
+[data-target].is-target {
+  outline: 2px solid var(--system-blue-light);
+  outline-offset: 2px;
+}
+
+[data-target].is-guided {
+  box-shadow: 0 0 0 6px var(--system-blue-light);
+}
+
+/* ---------- 小手引导 ---------- */
+
+.tx-guide-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: var(--z-guide);
+  display: none;
+  width: 96px;
+  height: auto;
+  margin: -31px 0 0 -37px; /* 指尖对准目标中心 */
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tx-guide-hand.is-visible {
+  display: block;
+}
+
+.tx-guide-hand.is-playing {
+  animation: tx-guide-tap 650ms ease-in-out 3;
+}
+
+.tx-app.is-reduced-motion .tx-guide-hand {
+  animation: none !important;
+}
+
+@keyframes tx-guide-tap {
+  0%, 100% { transform: translate(0, 0); }
+  55% { transform: translate(-3px, 3px); }
+}

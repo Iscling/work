@@ -1,0 +1,19 @@
+{
+  "name": "science-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "任务式实验资源工作流：骨架 + 内容包 + 门禁",
+  "scripts": {
+    "test": "node --test \"tools/__tests__/*.test.mjs\"",
+    "build": "node tools/build.mjs",
+    "audit": "node tools/audit-resource.mjs",
+    "gate:m1": "node tools/gates/m1-structure.mjs",
+    "gate:m2": "node tools/gates/m2-layout.mjs",
+    "gate:m11": "node tools/gates/m11a-syntax.mjs template resources && node tools/gates/m11b-runtime-api.mjs template resources && node tools/gates/m11c-css.mjs template resources"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "playwright": "^1.66.0"
+  }
+}

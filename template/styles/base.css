@@ -1,0 +1,251 @@
+/* ============================================================
+ * base.css · reset + 页面骨架 + 背景 + 双栏
+ * 内核约束：无 grid、无 flex gap、无 clamp、无逻辑属性、无 sticky。
+ * 基准：960×600 / 1×CSS px；导航 48 高、面板 266×512、内容区 660×512。
+ * ============================================================ */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--system-gray-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-normal);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+/* ---------- 页面 ---------- */
+
+.tx-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 背景层：底色 + 顶部色块 + 可选装饰，不参与交互 */
+.tx-page-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-bg);
+  overflow: hidden;
+  background: var(--canvas);
+  pointer-events: none;
+}
+
+.tx-page-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 311px;
+  background: var(--bg-top-band);
+}
+
+.tx-page-circle {
+  position: absolute;
+  left: 0;
+  top: 168px;
+  width: 51px;
+  height: 49px;
+  border-radius: 50%;
+  background: var(--bg-decor-circle);
+}
+
+.tx-page-rect {
+  position: absolute;
+  right: 84px;
+  top: 34px;
+  width: 70px;
+  height: 59px;
+  border-radius: 44px;
+  background: var(--bg-decor-rect);
+}
+
+/* ---------- 顶部导航（唯一，透明叠放） ---------- */
+
+.tx-nav {
+  position: relative;
+  z-index: var(--z-nav);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 var(--nav-height);
+  height: var(--nav-height);
+  margin-top: var(--nav-top-inset);
+  padding: 0 24px;
+  background: transparent;
+}
+
+/* ---------- 主内容区 ---------- */
+
+.tx-main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px var(--gutter) var(--gutter);
+  overflow: hidden;
+}
+
+.tx-task-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: var(--task-panel-width);
+  height: 100%;
+  border: 0.5px solid #ffffff;
+  border-radius: var(--radius-outer);
+  background: var(--task-panel-bg);
+  overflow: hidden;
+  z-index: var(--z-panel);
+  transition: width var(--transition-panel);
+}
+
+/* 展开/收起：宽度联动，内容淡出，实验对象由模型监听 onLayout 重排 */
+.tx-app.is-panel-collapsed .tx-task-panel {
+  width: var(--task-panel-rail);
+}
+
+.tx-panel-toggle {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--gutter) + var(--task-panel-width));
+  z-index: 3;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin-top: -22px;
+  margin-left: -22px;
+  transition: left var(--transition-panel);
+}
+
+.tx-app.is-panel-collapsed .tx-panel-toggle {
+  left: calc(var(--gutter) + var(--task-panel-rail));
+}
+
+.tx-panel-toggle-ring {
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: 6px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.tx-panel-toggle-arrow {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: 12px auto 0;
+  border-left: 2px solid var(--system-gray-2);
+  border-bottom: 2px solid var(--system-gray-2);
+  transform: rotate(45deg);
+}
+
+.tx-app.is-panel-collapsed .tx-panel-toggle-arrow {
+  transform: rotate(225deg);
+}
+
+/* ---------- 右侧实验操作区 ---------- */
+
+.tx-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  margin-left: var(--task-column-gap);
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  z-index: var(--z-stage);
+}
+
+/* ---------- 浮层层级 ---------- */
+
+.tx-toast-layer {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 24px;
+  z-index: var(--z-toast);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tx-modal-host {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-modal);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.tx-modal-host.is-open {
+  display: flex;
+}
+
+/* ---------- 平板守卫 ---------- */
+
+.tx-app img,
+.tx-app svg {
+  -webkit-user-drag: none;
+}
+
+/* 减少动效不走媒体查询（Chromium 74+ 才支持），由 JS matchMedia 判定后加类 */
+.tx-app.is-reduced-motion * {
+  transition: none !important;
+}
