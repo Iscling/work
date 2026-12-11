@@ -1,0 +1,3262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="format-detection" content="telephone=no">
+  <title>任务式实验</title>
+  <style>
+/* ============================================================
+ * tokens.css · 设计 token 唯一真源
+ * 来源：task-experiment-design/assets/tokens.css（960×600、1× CSS px 基准）
+ * 任何组件禁止写死颜色/字号/间距/圆角/时长，只能引用这里。
+ * 内核约束：Chromium 53 支持自定义属性与 calc，不支持 clamp()/grid-gap。
+ * 差异：--task-column-gap 取 10px（规范允许 10–12px），使 960 下
+ *       12 + 266 + 10 + 660 + 12 = 960，面板与内容区都保持标注尺寸。
+ * ============================================================ */
+
+:root {
+  /* === 主色 === */
+  --system-blue: #3C94FF;            /* 选中态文字、链接、当前步骤、可交互强调 */
+  --system-blue-fill: #009EFB;       /* 重点色、填充主按钮、TabItem 选中背景 */
+  --system-blue-light: rgba(60, 148, 255, 0.10); /* 选中态浅底、信息提示区、悬停背景 */
+
+  /* === 辅助色（分类识别，同屏最多两种，不替代反馈色） === */
+  --system-red: #FC5155;             /* 警示、删除 */
+  --system-green: #0CCC8C;           /* 通用分类色与成功强调 */
+  --system-orange: #FFA100;          /* 操作提醒、进行中、温和强调 */
+  --system-purple: #8961CD;          /* 特殊工具、知识拓展或差异化分类 */
+
+  /* === 提示色（反馈状态，统一采用新 UI 规范色值） === */
+  --color-danger: #FC5155;           /* 错误、误操作、危险操作、不可继续 */
+  --color-warning: #FFC800;          /* 注意、风险提示、局部提示底 */
+  --color-success: #0CCC8C;          /* 操作反馈成功、完成状态 */
+
+  /* === 任务/步骤状态色（与提示色一致） === */
+  --task-state-complete: #0CCC8C;                    /* 完成节点、勾选与完成强调 */
+  --task-state-complete-bg: rgba(12, 204, 140, 0.12);/* 已完成状态标签浅底 */
+  --task-state-current: #3C94FF;                     /* 当前步骤、进行中描边与序号 */
+  --task-state-current-ring: rgba(60, 148, 255, 0.20);/* 当前子步骤外圈 */
+  --task-state-progress: #FFA100;                    /* 进行中状态标签 */
+  --task-state-progress-bg: rgba(255, 161, 0, 0.12);/* 进行中标签浅底 */
+  --task-state-idle: rgba(11, 18, 36, 0.30);         /* 未开始文字/状态 */
+  --task-state-idle-node: rgba(11, 18, 36, 0.20);    /* 未开始节点 */
+  --task-state-idle-node-bg: rgba(225, 235, 248, 0.50);/* 未开始序号圆点 */
+  --task-state-warning: #FFC800;                     /* 表格/局部警示 */
+  --task-state-warning-bg: rgba(255, 200, 0, 0.08);  /* 局部警示浅底 */
+  --task-state-danger: #FC5155;                      /* 危险/错误状态 */
+
+  /* === 文字与中性色 === */
+  --system-gray-1: rgba(11, 18, 36, 0.90);       /* 标题、关键数据、主文字 */
+  --system-gray-2: rgba(11, 18, 36, 0.75);       /* 主要文字、任务描述、单元格 */
+  --system-gray-3: rgba(11, 18, 36, 0.60);       /* 正文、说明文字 */
+  --system-gray-4: rgba(11, 18, 36, 0.50);       /* 次级文字、已完成/未开始步骤标题、表头 */
+  --system-gray-5: rgba(11, 18, 36, 0.30);       /* 弱提示、「未开始」状态标签 */
+  --system-gray-divider: rgba(11, 18, 36, 0.10);   /* 边框、分隔线、禁用背景（10% 透明度） */
+  --system-gray-disabled: rgba(11, 18, 36, 0.20);  /* 置灰文字、置灰元素 */
+  --system-gray-6: #F4F7FA;                      /* 浅层背景、内嵌区域、卡片浅底 */
+  --module-bg: #EFF3F8;                          /* 模块背景色 */
+  --text-main: #333333;                          /* 兼容变量文字主色 */
+  --surface: #FFFFFF;                            /* 右侧内容区、步骤卡片、白底胶囊 */
+  --canvas: #F2F9FE;                             /* 页面底色（bg_details_top） */
+  --bg-top-band: #C3E0FD;                        /* 页面顶部 960×311 色块 */
+  --bg-decor-circle: #9DD0F5;                    /* 左侧装饰圆 */
+  --bg-decor-rect: #C1E0FB;                      /* 右上装饰圆角矩形 */
+  --task-panel-bg: rgba(247, 251, 255, 0.70);   /* 左侧操作面板 */
+  --task-content-subtle-bg: rgba(225, 235, 248, 0.50); /* 内嵌文字排版块 */
+
+  /* === 深色背景白色阶 === */
+  --dark-text-title: #FFFFFF;
+  --dark-text-body: rgba(255, 255, 255, 0.80);
+  --dark-text-hint: rgba(255, 255, 255, 0.50);
+  --dark-text-disabled: rgba(255, 255, 255, 0.30);
+  --dark-divider: rgba(255, 255, 255, 0.10);
+
+  /* === 阴影与圆角 === */
+  --shadow-card: 0 8px 24px rgba(11, 18, 36, 0.08);
+  --shadow-popover: 0 10px 28px rgba(11, 18, 36, 0.12);
+  --radius-outer: 16px;              /* 任务面板与实验操作区 */
+  --radius-inner: 16px;              /* 内部模块（允许范围 14–18px） */
+  --radius-btn-reset: 15px;          /* 顶栏重做实验胶囊 */
+  --radius-step-card: 8px;           /* 步骤头部、卡片及嵌入块 */
+  --radius-pill: 9999px;             /* 胶囊标签 */
+
+  /* === 排版 === */
+  /* 架构决策：全站系统默认字体，不随包品牌字体 */
+  --font-sans: -apple-system, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-weight-regular: 400;        /* Regular (55S) */
+  --font-weight-bold: 700;           /* Bold (75S) */
+
+  --text-2xl: 17px;                  /* 极个别强调 / 特大标题 */
+  --text-xl: 16px;                   /* 大标题（顶部导航栏实验名称） */
+  --text-lg: 15px;                   /* 主标题 / 通用重要弹窗标题 */
+  --text-md: 14px;                   /* 正文（按钮文字、主要操作说明） */
+  --text-sm: 13px;                   /* 正文（小）（步骤标题、补充说明） */
+  --text-xs: 12px;                   /* 辅助文字（二级步骤、嵌入块、状态/时间） */
+  --text-2xs: 10px;                  /* 辅助文字（小）（说明、标签、序号、表格） */
+
+  --leading-tight: 1;                /* 单行标题、标签、按钮 */
+  --leading-normal: 1.5;             /* 常规多行文字、任务描述、步骤说明 */
+  --leading-relaxed: 1.8;            /* 长段说明、知识补充 */
+
+  /* === 动效与尺寸 === */
+  --nav-top-inset: 24px;
+  --nav-height: 48px;
+  --touch-min: 44px;
+  --gutter: 12px;
+  --task-panel-width: 266px;
+  --task-panel-height: 512px;
+  --task-panel-padding: 12px;
+  --task-panel-rail: 32px;           /* 收起后保留的控制轨道（28–36px） */
+  --task-header-height: 82px;
+  --task-list-width: 242px;
+  --task-card-width: 242px;
+  --task-card-gap: 8px;
+  --task-card-collapsed-height: 40px;
+  --task-card-index-size: 16px;
+  --task-content-width: 660px;
+  --task-content-height: 512px;
+  --task-column-gap: 10px;           /* 规范标注 12px；960×600 实测坐标约 10px，适配 10–12px */
+  --task-primary-button-width: 96px;
+  --task-primary-button-height: 32px;
+  --task-reset-button-width: 88px;
+  --task-reset-button-height: 30px;
+  --task-header-progress-font-size: 13px;
+  --task-header-title-font-size: 16px;
+  --task-header-description-font-size: 10px;
+  --task-card-title-font-size: 13px;
+  --task-state-label-font-size: 10px;
+  --task-substep-font-size: 12px;
+  --task-table-font-size: 10px;
+  --transition-panel: 320ms cubic-bezier(0.22, 1, 0.36, 1); /* 推荐 280–360ms */
+
+  /* === 层级 === */
+  --z-bg: 0;
+  --z-stage: 1;
+  --z-panel: 2;
+  --z-nav: 10;
+  --z-toast: 20;
+  --z-guide: 30;
+  --z-modal: 40;
+
+  /* === 时长 === */
+  --duration-fast: 200ms;
+  --duration-base: 300ms;
+  --duration-panel: 320ms;
+  --toast-duration: 3000ms;
+  --guide-idle: 5000ms;
+}
+</style>
+  <style>
+/* ============================================================
+ * base.css · reset + 页面骨架 + 背景 + 双栏
+ * 内核约束：无 grid、无 flex gap、无 clamp、无逻辑属性、无 sticky。
+ * 基准：960×600 / 1×CSS px；导航 48 高、面板 266×512、内容区 660×512。
+ * ============================================================ */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--system-gray-1);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--leading-normal);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+img,
+svg,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+/* ---------- 页面 ---------- */
+
+.tx-app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* 背景层：底色 + 顶部色块 + 可选装饰，不参与交互 */
+.tx-page-bg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-bg);
+  overflow: hidden;
+  background: var(--canvas);
+  pointer-events: none;
+}
+
+.tx-page-band {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 311px;
+  background: var(--bg-top-band);
+}
+
+.tx-page-circle {
+  position: absolute;
+  left: 0;
+  top: 168px;
+  width: 51px;
+  height: 49px;
+  border-radius: 50%;
+  background: var(--bg-decor-circle);
+}
+
+.tx-page-rect {
+  position: absolute;
+  right: 84px;
+  top: 34px;
+  width: 70px;
+  height: 59px;
+  border-radius: 44px;
+  background: var(--bg-decor-rect);
+}
+
+/* ---------- 顶部导航（唯一，透明叠放） ---------- */
+
+.tx-nav {
+  position: relative;
+  z-index: var(--z-nav);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 var(--nav-height);
+  height: var(--nav-height);
+  margin-top: var(--nav-top-inset);
+  padding: 0 24px;
+  background: transparent;
+}
+
+/* ---------- 主内容区 ---------- */
+
+.tx-main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px var(--gutter) var(--gutter);
+  overflow: hidden;
+}
+
+.tx-task-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  width: var(--task-panel-width);
+  height: 100%;
+  border: 0.5px solid #ffffff;
+  border-radius: var(--radius-outer);
+  background: var(--task-panel-bg);
+  overflow: hidden;
+  z-index: var(--z-panel);
+  transition: width var(--transition-panel);
+}
+
+/* 展开/收起：宽度联动，内容淡出，实验对象由模型监听 onLayout 重排 */
+.tx-app.is-panel-collapsed .tx-task-panel {
+  width: var(--task-panel-rail);
+}
+
+.tx-panel-toggle {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--gutter) + var(--task-panel-width));
+  z-index: 3;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin-top: -22px;
+  margin-left: -22px;
+  transition: left var(--transition-panel);
+}
+
+.tx-app.is-panel-collapsed .tx-panel-toggle {
+  left: calc(var(--gutter) + var(--task-panel-rail));
+}
+
+.tx-panel-toggle-ring {
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: 6px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.tx-panel-toggle-arrow {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: 12px auto 0;
+  border-left: 2px solid var(--system-gray-2);
+  border-bottom: 2px solid var(--system-gray-2);
+  transform: rotate(45deg);
+}
+
+.tx-app.is-panel-collapsed .tx-panel-toggle-arrow {
+  transform: rotate(225deg);
+}
+
+/* ---------- 右侧实验操作区 ---------- */
+
+.tx-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  margin-left: var(--task-column-gap);
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  z-index: var(--z-stage);
+}
+
+/* ---------- 浮层层级 ---------- */
+
+.tx-toast-layer {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 24px;
+  z-index: var(--z-toast);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tx-modal-host {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-modal);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.tx-modal-host.is-open {
+  display: flex;
+}
+
+/* ---------- 平板守卫 ---------- */
+
+.tx-app img,
+.tx-app svg {
+  -webkit-user-drag: none;
+}
+
+/* 减少动效不走媒体查询（Chromium 74+ 才支持），由 JS matchMedia 判定后加类 */
+.tx-app.is-reduced-motion * {
+  transition: none !important;
+}
+</style>
+  <style>
+/* ============================================================
+ * components.css · 外壳组件
+ * 内核约束：无 grid、无 flex gap、无 clamp、无逻辑属性。
+ * 视觉规格：task-experiment-design/references/*
+ * ============================================================ */
+
+/* ---------- 导航 ---------- */
+
+.tx-nav-back {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 var(--nav-height);
+  width: var(--nav-height);
+  height: var(--nav-height);
+}
+
+.tx-nav-back-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffffff 0%, #f4f8ff 100%);
+  box-shadow: 0 2px 8px rgba(11, 18, 36, 0.08);
+}
+
+.tx-nav-back-arrow {
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin-left: 3px;
+  border-left: 3px solid #0b1224;
+  border-bottom: 3px solid #0b1224;
+  transform: rotate(45deg);
+}
+
+.tx-nav-title {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: 320px;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px;
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 40px;
+  color: var(--system-gray-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translate(-50%, -50%);
+}
+
+.tx-nav-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.tx-reset-experiment {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--task-reset-button-width);
+  height: var(--task-reset-button-height);
+  padding: 0 8px;
+  border: 1px solid var(--system-gray-divider);
+  border-radius: var(--radius-btn-reset);
+  background: var(--surface);
+  color: var(--system-gray-3);
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  transition: background-color var(--duration-fast) ease, border-color var(--duration-fast) ease;
+}
+
+/* 视觉 88×30，触控热区补到 44 高 */
+.tx-reset-experiment::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  right: 0;
+  bottom: -7px;
+  left: 0;
+}
+
+.tx-reset-experiment:hover,
+.tx-reset-experiment:focus {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+  outline: none;
+}
+
+.tx-reset-experiment:active {
+  background: var(--system-gray-divider);
+}
+
+.tx-reset-experiment[disabled] {
+  border-color: var(--system-gray-divider);
+  background: var(--system-gray-6);
+  color: var(--system-gray-disabled);
+  cursor: default;
+}
+
+.tx-reset-icon {
+  display: block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+/* ---------- 任务面板 ---------- */
+
+.tx-panel-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  transition: opacity var(--duration-panel) linear;
+}
+
+.tx-app.is-panel-collapsed .tx-panel-inner {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.tx-panel-head {
+  position: relative;
+  flex: 0 0 auto;
+  padding: var(--task-panel-padding);
+  border-radius: var(--radius-step-card);
+}
+
+.tx-panel-head.has-reset-step {
+  padding-right: 44px;
+}
+
+/* 当前步骤重置：固定在信息行右上角，隐藏时保留 44×44 占位 */
+.tx-panel-reset-step {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  background: transparent;
+  color: var(--system-gray-3);
+}
+
+.tx-panel-reset-step[disabled] {
+  cursor: default;
+}
+
+.tx-panel-reset-step .tx-reset-icon {
+  width: 20px;
+  height: 20px;
+  margin-right: 0;
+  border-width: 2px;
+}
+
+.tx-panel-reset-step:focus {
+  outline: 2px solid var(--system-blue);
+  outline-offset: -8px;
+  border-radius: var(--radius-pill);
+}
+
+.tx-panel-progress {
+  margin: 0;
+  font-size: var(--task-header-progress-font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 16px;
+  color: var(--system-gray-2);
+}
+
+.tx-panel-title {
+  margin: 2px 0 0;
+  font-size: var(--task-header-title-font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 20px;
+  color: var(--system-gray-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-panel-desc {
+  margin: 12px 0 0;
+  font-size: var(--task-header-description-font-size);
+  font-weight: var(--font-weight-regular);
+  line-height: 15px;
+  color: var(--system-gray-3);
+}
+
+/* ---------- 步骤卡片（三态） ---------- */
+
+.tx-card-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 var(--task-panel-padding) var(--task-panel-padding);
+  list-style: none;
+  overflow-y: auto;
+}
+
+.tx-card {
+  margin-bottom: var(--task-card-gap);
+  border: 2px solid transparent;
+  border-radius: var(--radius-step-card);
+  background: var(--surface);
+}
+
+.tx-card:last-child {
+  margin-bottom: 0;
+}
+
+.tx-card.is-done,
+.tx-card.is-idle {
+  display: flex;
+  align-items: center;
+  height: var(--task-card-collapsed-height);
+  padding: 0 10px;
+}
+
+.tx-card.is-active {
+  padding: var(--task-panel-padding);
+  border-color: var(--task-state-current);
+}
+
+.tx-card-head {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--task-card-index-size);
+}
+
+.tx-card-index {
+  flex: 0 0 var(--task-card-index-size);
+  width: var(--task-card-index-size);
+  height: var(--task-card-index-size);
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: var(--font-weight-bold);
+  line-height: 16px;
+  text-align: center;
+}
+
+.tx-card-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 6px;
+  font-size: var(--task-card-title-font-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-card-state {
+  flex: 0 0 auto;
+  margin-left: 6px;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-size: var(--task-state-label-font-size);
+  font-weight: var(--font-weight-regular);
+  line-height: 16px;
+}
+
+.tx-card.is-done .tx-card-index {
+  background: var(--task-state-complete);
+  color: #ffffff;
+}
+
+.tx-card.is-done .tx-card-name {
+  color: var(--system-gray-4);
+}
+
+.tx-card.is-done .tx-card-state {
+  background: var(--task-state-complete-bg);
+  color: var(--task-state-complete);
+}
+
+.tx-card.is-active .tx-card-index {
+  background: var(--task-state-current);
+  color: #ffffff;
+}
+
+.tx-card.is-active .tx-card-name {
+  color: var(--system-gray-1);
+}
+
+.tx-card.is-active .tx-card-state {
+  background: var(--task-state-progress-bg);
+  color: var(--task-state-progress);
+}
+
+.tx-card.is-idle .tx-card-index {
+  background: var(--task-state-idle-node-bg);
+  color: rgba(11, 18, 36, 0.4);
+}
+
+.tx-card.is-idle .tx-card-name {
+  color: var(--system-gray-4);
+}
+
+.tx-card.is-idle .tx-card-state {
+  background: transparent;
+  color: var(--task-state-idle);
+}
+
+.tx-card-body {
+  margin-top: 12px;
+}
+
+.tx-card-desc {
+  max-width: 214px;
+  margin: 0;
+  font-size: var(--task-header-description-font-size);
+  font-weight: var(--font-weight-regular);
+  line-height: 15px;
+  color: var(--system-gray-3);
+}
+
+/* ---------- 二级步骤条（仅多步骤模式） ---------- */
+
+.tx-substeps {
+  position: relative;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-substeps::before {
+  content: "";
+  position: absolute;
+  left: 5.75px;
+  top: 9px;
+  bottom: 9px;
+  width: 0.5px;
+  background: var(--system-gray-divider);
+}
+
+.tx-substep {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.tx-substep:last-child {
+  margin-bottom: 0;
+}
+
+.tx-substep-dot {
+  position: relative;
+  flex: 0 0 12px;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  margin-right: 5px;
+  border-radius: var(--radius-pill);
+}
+
+.tx-substep-name {
+  width: 197px;
+  font-size: var(--task-substep-font-size);
+  font-weight: var(--font-weight-regular);
+  line-height: 18px;
+  color: var(--system-gray-2);
+}
+
+.tx-substep.is-done .tx-substep-dot {
+  background: var(--task-state-complete);
+}
+
+.tx-substep.is-done .tx-substep-dot::after {
+  content: "";
+  position: absolute;
+  left: 3.5px;
+  top: 1px;
+  width: 4px;
+  height: 7px;
+  border-right: 1.5px solid #ffffff;
+  border-bottom: 1.5px solid #ffffff;
+  transform: rotate(45deg);
+}
+
+.tx-substep.is-done .tx-substep-name {
+  color: var(--system-gray-3);
+}
+
+.tx-substep.is-current .tx-substep-dot {
+  background: var(--task-state-current-ring);
+}
+
+.tx-substep.is-current .tx-substep-dot::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--task-state-current);
+}
+
+.tx-substep.is-current .tx-substep-name {
+  color: var(--task-state-current);
+  font-weight: var(--font-weight-bold);
+}
+
+.tx-substep.is-idle .tx-substep-dot {
+  background: rgba(11, 18, 36, 0.04);
+}
+
+.tx-substep.is-idle .tx-substep-dot::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--task-state-idle-node);
+}
+
+/* ---------- 收起后的上下文浮层 ---------- */
+
+.tx-context-chip {
+  position: absolute;
+  left: 16px;
+  top: 16px;
+  z-index: 5;
+  display: none;
+  max-width: calc(100% - 32px);
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-card);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  color: var(--system-gray-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.tx-app.is-panel-collapsed .tx-context-chip {
+  display: block;
+}
+
+.tx-context-chip-desc {
+  margin-left: 6px;
+  font-weight: var(--font-weight-regular);
+  color: var(--system-gray-3);
+}
+
+/* ---------- 流程按钮（下一步 / 完成） ---------- */
+
+.tx-flow-btn {
+  position: absolute;
+  right: 32px;
+  bottom: 32px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--task-primary-button-width);
+  height: var(--task-primary-button-height);
+  padding: 0 20px;
+  border-radius: 16px;
+  background: var(--system-blue);
+  color: #ffffff;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  /* 布局常驻、视觉隐藏：几何门禁可量，未完成时不可点 */
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity var(--duration-fast) linear;
+}
+
+/* 视觉 96×32，热区补到 44 高 */
+.tx-flow-btn::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  bottom: -6px;
+  left: -8px;
+}
+
+.tx-flow-btn.is-visible {
+  visibility: visible;
+  opacity: 1;
+}
+
+.tx-flow-btn:active {
+  background: var(--system-blue-fill);
+}
+
+.tx-flow-btn:focus {
+  outline: 2px solid var(--system-blue-light);
+  outline-offset: 2px;
+}
+
+.tx-flow-arrow {
+  position: relative;
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+}
+
+.tx-flow-arrow::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 3.5px;
+  width: 5px;
+  height: 5px;
+  border-top: 2px solid #ffffff;
+  border-right: 2px solid #ffffff;
+  transform: rotate(45deg);
+}
+
+/* ---------- 按钮 ---------- */
+
+.tx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: 22px;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  transition: background-color var(--duration-fast) ease;
+}
+
+.tx-btn--primary {
+  background: var(--system-blue);
+  color: #ffffff;
+}
+
+.tx-btn--primary:active {
+  background: var(--system-blue-fill);
+}
+
+.tx-btn--ghost {
+  background: var(--system-gray-6);
+  color: var(--system-gray-2);
+}
+
+.tx-btn--danger {
+  background: var(--color-danger);
+  color: #ffffff;
+}
+
+.tx-btn:focus {
+  outline: 2px solid var(--system-blue);
+  outline-offset: 2px;
+}
+
+.tx-btn + .tx-btn {
+  margin-left: 8px;
+}
+
+/* ---------- Toast ---------- */
+
+.tx-toast {
+  max-width: 620px;
+  padding: 8px 16px;
+  border-radius: var(--radius-step-card);
+  background: rgba(11, 18, 36, 0.88);
+  color: #ffffff;
+  font-size: var(--text-sm);
+  line-height: 20px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-toast--error {
+  background: var(--color-danger);
+}
+
+.tx-toast--success {
+  background: var(--color-success);
+}
+
+.tx-toast--hint {
+  background: rgba(11, 18, 36, 0.75);
+}
+
+/* ---------- 弹窗 ---------- */
+
+.tx-modal-scrim {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(11, 18, 36, 0.35);
+}
+
+.tx-modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: 100%;
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  overflow: hidden;
+}
+
+.tx-modal-head {
+  flex: 0 0 auto;
+  padding: 20px 20px 0;
+}
+
+.tx-modal-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: 22px;
+  color: var(--system-gray-1);
+}
+
+.tx-modal-desc {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: 20px;
+  color: var(--system-gray-3);
+}
+
+.tx-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 20px;
+  overflow-y: auto;
+}
+
+.tx-modal-actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 20px 20px;
+}
+
+/* ---------- 完成总结 ---------- */
+
+.tx-summary {
+  padding: 12px;
+  border-radius: var(--radius-step-card);
+  background: var(--system-blue-light);
+}
+
+.tx-summary-head {
+  display: flex;
+  align-items: center;
+}
+
+.tx-summary-mark {
+  position: relative;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin-right: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success);
+}
+
+.tx-summary-mark::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 4px;
+  width: 6px;
+  height: 11px;
+  border-right: 2px solid #ffffff;
+  border-bottom: 2px solid #ffffff;
+  transform: rotate(45deg);
+}
+
+.tx-summary-label {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 20px;
+  color: var(--system-gray-1);
+}
+
+.tx-summary-image {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  margin-top: 12px;
+  border-radius: var(--radius-step-card);
+  object-fit: contain;
+}
+
+.tx-summary-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tx-summary-item {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-step-card);
+  background: var(--surface);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-regular);
+  line-height: 18px;
+  color: var(--system-gray-2);
+}
+
+.tx-summary-item:last-child {
+  margin-bottom: 0;
+}
+
+/* ---------- 示例模型（正式资源会用自己的 model.js 替换） ---------- */
+
+.tx-model {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.tx-model-tip {
+  margin: 0 0 16px;
+  font-size: var(--text-sm);
+  color: var(--system-gray-3);
+}
+
+.tx-model-action {
+  min-width: 200px;
+}
+
+.tx-model-status {
+  margin: 16px 0 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--system-gray-3);
+}
+
+[data-target].is-target {
+  outline: 2px solid var(--system-blue-light);
+  outline-offset: 2px;
+}
+
+[data-target].is-guided {
+  box-shadow: 0 0 0 6px var(--system-blue-light);
+}
+
+/* ---------- 小手引导 ---------- */
+
+.tx-guide-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: var(--z-guide);
+  display: none;
+  width: 96px;
+  height: auto;
+  margin: -31px 0 0 -37px; /* 指尖对准目标中心 */
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.tx-guide-hand.is-visible {
+  display: block;
+}
+
+.tx-guide-hand.is-playing {
+  animation: tx-guide-tap 650ms ease-in-out 3;
+}
+
+.tx-app.is-reduced-motion .tx-guide-hand {
+  animation: none !important;
+}
+
+@keyframes tx-guide-tap {
+  0%, 100% { transform: translate(0, 0); }
+  55% { transform: translate(-3px, 3px); }
+}
+</style>
+</head>
+<body>
+  <div class="tx-app" data-tx-app>
+    <!-- 背景层：底色 + 顶部色块 + 装饰，不参与交互 -->
+    <div class="tx-page-bg" aria-hidden="true">
+      <div class="tx-page-band"></div>
+      <div class="tx-page-circle"></div>
+      <div class="tx-page-rect"></div>
+    </div>
+
+    <!-- 顶部导航：返回 / 实验名称 / 重做实验（resetMode=experiment） -->
+    <header class="tx-nav" data-tx-nav></header>
+
+    <main class="tx-main">
+      <!-- 任务板块：进度 / 名称 / 描述 / 步骤卡片 -->
+      <aside class="tx-task-panel" data-tx-task-panel></aside>
+
+      <!-- 收起轨道：位于两栏交界垂直中部 -->
+      <button class="tx-panel-toggle" type="button" data-tx-panel-toggle aria-label="收起任务板块" aria-expanded="true">
+        <span class="tx-panel-toggle-ring"><span class="tx-panel-toggle-arrow"></span></span>
+      </button>
+
+      <!-- 操作区：实验模型由 model.js 挂载，外壳浮层在其上 -->
+      <section class="tx-stage" data-tx-stage>
+        <div class="tx-context-chip" data-tx-context></div>
+        <button class="tx-flow-btn" type="button" data-tx-flow>
+          <span data-tx-flow-label>下一步</span>
+          <span class="tx-flow-arrow"></span>
+        </button>
+        <!-- Toast 层：单条、互斥 -->
+        <div class="tx-toast-layer" data-tx-toast aria-live="polite"></div>
+        <!-- 弹窗层：重置确认 / 完成总结 -->
+        <div class="tx-modal-host" data-tx-modal></div>
+      </section>
+    </main>
+
+    <!-- 点击/拖拽小手引导：空闲 5 秒触发，不拦截指针事件 -->
+    <img class="tx-guide-hand" data-tx-guide-hand src="./assets/guide-hand.png" alt="" aria-hidden="true" draggable="false">
+  </div>
+
+  <!-- 内容必须先于运行时：tx-core 在加载时就把 __CONTENT__ 收进 TX -->
+  <script>
+    window.__CONTENT__ = {"schemaVersion":"1.0","meta":{"resourceId":"bacteria-colony","title":"培养并观察细菌菌落","subject":"biology","stage":"junior","designSpec":"培养并观察细菌菌落_任务式_新版规范.html","teachingSpec":"pending"},"config":{"resetMode":"experiment","taskHierarchyMode":"single"},"tasks":[{"id":"streak-plate","name":"培养并观察细菌菌落","description":"按无菌操作规范完成平板划线接种，37℃ 倒置培养 24 小时后观察菌落分布。","steps":[{"id":"prepare","name":"准备与标记","hint":"用记号笔在培养皿皿底标注日期，不能写在皿盖上。"},{"id":"sterilize","name":"灼烧灭菌","hint":"接种环伸入酒精灯外焰灼烧至红热，然后移到火焰旁冷却。"},{"id":"dip","name":"蘸取菌液","hint":"打开试管塞，将试管倾斜，接种环斜插入菌液蘸取一环。"},{"id":"streak-zone-1","name":"一区划线","hint":"掀开皿盖小缝，接种环从右侧伸入，在皿上方划 3 条平行线。"},{"id":"streak-zone-2-3","name":"二区三区划线","hint":"每次划线前重新灼烧灭菌并冷却，逐区引出实现菌体稀释。"},{"id":"incubate","name":"倒置培养","hint":"将平板上下翻转（盖朝下），放入 37℃ 培养箱培养 24 小时。"},{"id":"observe","name":"菌落观察与讨论","hint":"观察三区菌落形态差异，完成讨论题并生成实验报告。"}]}],"completion":{"title":"实验完成 · 菌落观察总结","conclusions":["一区菌落密集，二区间距增大，三区出现彼此分开的单个菌落：平板划线法可逐级稀释并分离出单菌落。","培养皿倒置可避免皿盖内壁的冷凝水坠入琼脂表面冲散菌液。","实验前灭菌是为了排除杂菌干扰（保证单一变量），实验后灭菌是为了切断生物安全隐患。"],"primary":"再做一次","secondary":"返回"}};
+  </script>
+  <script>
+/* ============================================================
+ * tx-state.js · 纯状态机（无 DOM，可在 Node vm 中直接测）
+ * 内核基线：ES2016 script，IIFE 挂 window.TX。
+ * ============================================================ */
+(function (root) {
+  'use strict';
+
+  var TX = root.TX || (root.TX = {});
+
+  /**
+   * 合法迁移表。`active -> active` 表示同阶段内切换步骤；
+   * `active -> reset` 表示实验中途「重做实验」。
+   */
+  var TRANSITIONS = {
+    idle: ['entering'],
+    entering: ['active'],
+    active: ['active', 'completed', 'reset'],
+    completed: ['reset'],
+    reset: ['entering']
+  };
+
+  var INITIAL_STATE = {
+    phase: 'idle',
+    taskIndex: 0,
+    stepIndex: 0,
+    collapsed: false,
+    stepDone: false,
+    dirty: false,
+    completedTasks: {}
+  };
+
+  function cloneInitial() {
+    return {
+      phase: INITIAL_STATE.phase,
+      taskIndex: INITIAL_STATE.taskIndex,
+      stepIndex: INITIAL_STATE.stepIndex,
+      collapsed: INITIAL_STATE.collapsed,
+      stepDone: INITIAL_STATE.stepDone,
+      dirty: INITIAL_STATE.dirty,
+      completedTasks: {}
+    };
+  }
+
+  function makeError(code, message) {
+    var error = new Error(message);
+    error.code = code;
+    return error;
+  }
+
+  /**
+   * @param {object} [seed] 初始状态覆盖
+   * @returns {{get:Function,setState:Function,transition:Function,subscribe:Function,reset:Function}}
+   */
+  function createStore(seed) {
+    var state = cloneInitial();
+    var listeners = [];
+
+    if (seed) {
+      for (var key in seed) {
+        if (Object.prototype.hasOwnProperty.call(seed, key)) state[key] = seed[key];
+      }
+    }
+
+    function get() {
+      return state;
+    }
+
+    function notify(changedKeys) {
+      var prev = null;
+      for (var i = 0; i < listeners.length; i += 1) {
+        listeners[i](state, prev, changedKeys);
+      }
+    }
+
+    function setState(patch) {
+      if (!patch || typeof patch !== 'object') return state;
+
+      var changedKeys = [];
+      for (var key in patch) {
+        if (!Object.prototype.hasOwnProperty.call(patch, key)) continue;
+        if (state[key] !== patch[key]) {
+          state[key] = patch[key];
+          changedKeys.push(key);
+        }
+      }
+
+      if (changedKeys.length > 0) notify(changedKeys);
+      return state;
+    }
+
+    function transition(nextPhase) {
+      var allowed = TRANSITIONS[state.phase] || [];
+      if (allowed.indexOf(nextPhase) === -1) {
+        throw makeError(
+          'RUNTIME_INVALID_TRANSITION',
+          '非法阶段迁移：' + state.phase + ' -> ' + nextPhase
+        );
+      }
+      state.phase = nextPhase;
+      notify(['phase']);
+      return state;
+    }
+
+    function subscribe(listener) {
+      if (typeof listener !== 'function') return function () {};
+      listeners.push(listener);
+      return function unsubscribe() {
+        var index = listeners.indexOf(listener);
+        if (index !== -1) listeners.splice(index, 1);
+      };
+    }
+
+    function reset() {
+      state.phase = 'reset';
+      state.taskIndex = 0;
+      state.stepIndex = 0;
+      state.collapsed = false;
+      state.stepDone = false;
+      state.dirty = false;
+      state.completedTasks = {};
+      notify(['phase', 'taskIndex', 'stepIndex', 'collapsed', 'stepDone', 'dirty', 'completedTasks']);
+      return state;
+    }
+
+    return {
+      get: get,
+      setState: setState,
+      transition: transition,
+      subscribe: subscribe,
+      reset: reset
+    };
+  }
+
+  TX.TRANSITIONS = TRANSITIONS;
+  TX.createStore = createStore;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+  <script>
+/* ============================================================
+ * tx-core.js · TX 命名空间 + 全局 store + 日志
+ * 依赖：tx-state.js（须先加载）
+ * 内核基线：ES2016 script。
+ * ============================================================ */
+(function (root) {
+  'use strict';
+
+  var TX = root.TX || (root.TX = {});
+
+  if (typeof TX.createStore !== 'function') {
+    throw new Error('[TX] tx-state.js 必须先于 tx-core.js 加载');
+  }
+
+  var store = TX.createStore();
+
+  TX.content = root.__CONTENT__ || null;
+  TX.getState = store.get;
+  TX.setState = store.setState;
+  TX.transition = store.transition;
+  TX.subscribe = store.subscribe;
+  TX.reset = store.reset;
+
+  /**
+   * 统一日志：生产静默，门禁环境写 __TEST__.logs。
+   * @param {string} level info|warn|error
+   * @param {string} code  四类前缀：CONTENT_ / LAYOUT_ / RUNTIME_ / ENV_
+   * @param {object} [data]
+   */
+  TX.log = function (level, code, data) {
+    if (root.__TEST__ && root.__TEST__.logs) {
+      root.__TEST__.logs.push({ level: level, code: code, data: data || null });
+    }
+  };
+
+  /** 减少动效：媒体查询需 Chromium 74+，改用 matchMedia（Chromium 53 可用） */
+  TX.prefersReducedMotion = function () {
+    if (!root.matchMedia) return false;
+    return root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+  <script>
+/* ============================================================
+ * tx-model-api.js · 模型契约与上下文
+ * 内核约束：ES2016 语法、无 ESM、无对象展开。
+ * ============================================================ */
+(function (root) {
+  'use strict';
+
+  var TX = root.TX = root.TX || {};
+
+  var REQUIRED_METHODS = ['mount', 'enterStep', 'reset', 'destroy'];
+
+  /**
+   * @returns {string|null} 不合格时返回原因，合格返回 null
+   */
+  TX.assertModel = function (model) {
+    if (!model || typeof model !== 'object') {
+      return '未找到 window.ExperimentModel';
+    }
+    for (var i = 0; i < REQUIRED_METHODS.length; i++) {
+      if (typeof model[REQUIRED_METHODS[i]] !== 'function') {
+        return '模型缺少方法 ' + REQUIRED_METHODS[i] + '()';
+      }
+    }
+    return null;
+  };
+
+  /**
+   * 模型上下文。模型只通过它触达外壳，不直接改 DOM 状态或调用 store。
+   * @param {object} options 由外壳提供的实现
+   */
+  TX.createContext = function (options) {
+    return {
+      root: options.stage,
+      assets: function (name) {
+        return (options.assetsPath || '') + name;
+      },
+      prefersReducedMotion: !!options.prefersReducedMotion,
+      toast: options.toast,
+      // 当前步骤的操作已完成：外壳保留最终帧并显示「下一步 / 完成」
+      advance: options.advance,
+      complete: options.complete,
+      // 模型产生可恢复的变化后调用，供 resetMode=experiment 判断按钮是否可用
+      setDirty: options.setDirty,
+      setTargets: options.setTargets,
+      guide: options.guide,
+      onLayout: options.onLayout
+    };
+  };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+  <script>
+/* ============================================================
+ * tx-render.js · 外壳渲染与流程编排
+ * 只渲染导航 / 任务面板 / 流程按钮 / Toast / 弹窗；舞台内容归模型所有。
+ * 内核约束：ES2016 语法、无 ESM、无对象展开、template string 不用于 HTML。
+ * ============================================================ */
+(function (root) {
+  'use strict';
+
+  var TX = root.TX = root.TX || {};
+  var doc = root.document;
+  var TOAST_DURATION = 3000;
+  var PANEL_DURATION = 320;
+
+  /* ---------------- Toast（单条、互斥、反馈优先于提示） ---------------- */
+
+  var toastState = { node: null, timer: null, priority: null };
+
+  /**
+   * @param {string} message 必须能单行完整显示（超长文案在内容层压缩）
+   * @param {'info'|'success'|'error'|'hint'} [type]
+   * @param {'feedback'|'hint'} [priority] 缺省时 success/error 视为反馈、hint 视为提示
+   */
+  TX.toast = function (message, type, priority) {
+    var layer = doc.querySelector('[data-tx-toast]');
+    if (!layer) return;
+    var level = priority || (type === 'hint' ? 'hint' : 'feedback');
+    // 低优先级不打断正在展示的高优先级；被淘汰的消息不延迟补播
+    if (toastState.node && level === 'hint' && toastState.priority === 'feedback') return;
+
+    dismissToast();
+    var node = doc.createElement('div');
+    node.className = 'tx-toast tx-toast--' + (type || 'info');
+    node.textContent = message;
+    layer.appendChild(node);
+
+    toastState.node = node;
+    toastState.priority = level;
+    toastState.timer = root.setTimeout(dismissToast, TOAST_DURATION);
+  };
+
+  function dismissToast() {
+    if (toastState.timer) {
+      root.clearTimeout(toastState.timer);
+      toastState.timer = null;
+    }
+    if (toastState.node && toastState.node.parentNode) {
+      toastState.node.parentNode.removeChild(toastState.node);
+    }
+    toastState.node = null;
+    toastState.priority = null;
+  }
+
+  /* ---------------- 启动 ---------------- */
+
+  TX.boot = function () {
+    var content = TX.content;
+    if (!content || !content.tasks || content.tasks.length === 0) {
+      TX.log('error', 'CONTENT_MISSING', null);
+      return null;
+    }
+
+    var zones = {
+      app: doc.querySelector('[data-tx-app]'),
+      nav: doc.querySelector('[data-tx-nav]'),
+      panel: doc.querySelector('[data-tx-task-panel]'),
+      toggle: doc.querySelector('[data-tx-panel-toggle]'),
+      stage: doc.querySelector('[data-tx-stage]'),
+      context: doc.querySelector('[data-tx-context]'),
+      flow: doc.querySelector('[data-tx-flow]'),
+      flowLabel: doc.querySelector('[data-tx-flow-label]'),
+      toast: doc.querySelector('[data-tx-toast]'),
+      modal: doc.querySelector('[data-tx-modal]'),
+      hand: doc.querySelector('[data-tx-guide-hand]')
+    };
+    if (!zones.app || !zones.nav || !zones.panel || !zones.stage || !zones.toggle || !zones.flow || !zones.modal) {
+      TX.log('error', 'RUNTIME_ZONE_MISSING', zones);
+      return null;
+    }
+
+    var problem = TX.assertModel(root.ExperimentModel);
+    if (problem) {
+      TX.log('error', 'RUNTIME_MODEL_INVALID', { reason: problem });
+      TX.toast(problem, 'error');
+      return null;
+    }
+
+    var app = TX.createApp(content, zones, root.ExperimentModel);
+    app.start();
+    TX.app = app;
+    return app;
+  };
+
+  /* ---------------- 应用 ---------------- */
+
+  TX.createApp = function (content, zones, model) {
+    // 多步骤模式门禁：每个任务都至少 2 个内部步骤，否则整体回退基础单层
+    var multiStep = content.config.taskHierarchyMode === 'multiStep' && content.tasks.every(function (task) {
+      return task.steps.length >= 2;
+    });
+    var resetMode = content.config.resetMode || 'none';
+    if (resetMode !== 'experiment' && resetMode !== 'step' && resetMode !== 'none') {
+      TX.log('error', 'RUNTIME_RESET_MODE_INVALID', { resetMode: resetMode });
+      resetMode = 'none';
+    }
+
+    var targets = [];
+    var layoutHandlers = [];
+    var layoutFrame = null;
+    var modalState = { open: false, kind: null, lastFocus: null };
+    var navReset = null;
+
+    var ctx = TX.createContext({
+      stage: zones.stage,
+      assetsPath: 'assets/',
+      prefersReducedMotion: TX.prefersReducedMotion(),
+      toast: TX.toast,
+      advance: advance,
+      complete: advance,
+      setDirty: setDirty,
+      setTargets: setTargets,
+      guide: guide,
+      onLayout: onLayout
+    });
+
+    function state() {
+      return TX.getState();
+    }
+
+    function currentTask() {
+      return content.tasks[state().taskIndex];
+    }
+
+    function currentStep() {
+      var task = currentTask();
+      return task ? task.steps[state().stepIndex] : null;
+    }
+
+    function isLastStep() {
+      var task = currentTask();
+      if (!task) return true;
+      return state().taskIndex === content.tasks.length - 1 && state().stepIndex === task.steps.length - 1;
+    }
+
+    /* ---------- 渲染 ---------- */
+
+    function paint() {
+      renderNav();
+      renderPanel();
+      paintStage();
+    }
+
+    function start() {
+      zones.app.setAttribute('data-task-hierarchy', multiStep ? 'multi-step' : 'single');
+      if (ctx.prefersReducedMotion) zones.app.classList.add('is-reduced-motion');
+      zones.toggle.addEventListener('click', togglePanel);
+      zones.flow.addEventListener('click', onFlow);
+      doc.addEventListener('keydown', onModalKeydown, true);
+      doc.addEventListener('mousedown', onGuideActivity, true);
+      doc.addEventListener('mousemove', onGuideActivity, true);
+      doc.addEventListener('touchstart', onGuideActivity, true);
+      doc.addEventListener('touchmove', onGuideActivity, true);
+      doc.addEventListener('keydown', onGuideActivity, true);
+      doc.addEventListener('wheel', onGuideActivity, true);
+      root.addEventListener('scroll', onGuideActivity, true);
+      doc.addEventListener('pagehide', onGuideCancel);
+
+      TX.transition('entering');
+      paint();
+      TX.transition('active');
+      model.mount(ctx);
+      model.enterStep(currentStep(), ctx);
+    }
+
+    /* ---------- 导航 ---------- */
+
+    function renderNav() {
+      // 导航只创建一次，后续仅同步「重做实验」禁用态，避免抢焦点
+      if (zones.nav.childNodes.length > 0) {
+        if (navReset) navReset.disabled = !state().dirty;
+        return;
+      }
+
+      var back = doc.createElement('button');
+      back.type = 'button';
+      back.className = 'tx-nav-back';
+      back.setAttribute('aria-label', '返回');
+      var ring = doc.createElement('span');
+      ring.className = 'tx-nav-back-ring';
+      var arrow = doc.createElement('span');
+      arrow.className = 'tx-nav-back-arrow';
+      ring.appendChild(arrow);
+      back.appendChild(ring);
+      back.addEventListener('click', function () {
+        if (root.history && typeof root.history.back === 'function') root.history.back();
+      });
+
+      var title = doc.createElement('p');
+      title.className = 'tx-nav-title';
+      title.textContent = content.meta.title;
+      title.setAttribute('title', content.meta.title);
+
+      var actions = doc.createElement('div');
+      actions.className = 'tx-nav-actions';
+
+      if (resetMode === 'experiment') {
+        navReset = doc.createElement('button');
+        navReset.type = 'button';
+        navReset.className = 'tx-reset-experiment';
+        navReset.setAttribute('aria-label', '重做实验');
+        navReset.setAttribute('title', '重做实验');
+        navReset.disabled = !state().dirty;
+        var icon = doc.createElement('span');
+        icon.className = 'tx-reset-icon';
+        var label = doc.createElement('span');
+        label.textContent = '重做实验';
+        navReset.appendChild(icon);
+        navReset.appendChild(label);
+        navReset.addEventListener('click', function () {
+          if (navReset.disabled) return;
+          openResetConfirm();
+        });
+        actions.appendChild(navReset);
+      }
+
+      zones.nav.appendChild(back);
+      zones.nav.appendChild(title);
+      zones.nav.appendChild(actions);
+    }
+
+    /* ---------- 任务面板 ---------- */
+
+    function renderPanel() {
+      clear(zones.panel);
+      var inner = doc.createElement('div');
+      inner.className = 'tx-panel-inner';
+
+      var head = doc.createElement('div');
+      head.className = 'tx-panel-head' + (resetMode === 'step' ? ' has-reset-step' : '');
+
+      var progress = doc.createElement('p');
+      progress.className = 'tx-panel-progress';
+      progress.textContent = progressText();
+      head.appendChild(progress);
+
+      if (multiStep) {
+        var taskTitle = doc.createElement('p');
+        taskTitle.className = 'tx-panel-title';
+        taskTitle.textContent = currentTask() ? currentTask().name : '';
+        head.appendChild(taskTitle);
+      }
+
+      var desc = doc.createElement('p');
+      desc.className = 'tx-panel-desc';
+      desc.textContent = currentTask() ? currentTask().description : '';
+      head.appendChild(desc);
+
+      if (resetMode === 'step') appendResetStepButton(head);
+      inner.appendChild(head);
+
+      var list = doc.createElement('ol');
+      list.className = 'tx-card-list';
+      if (multiStep) {
+        for (var i = 0; i < content.tasks.length; i++) {
+          list.appendChild(renderTaskCard(content.tasks[i], i));
+        }
+      } else {
+        var task = content.tasks[0];
+        for (var j = 0; j < task.steps.length; j++) {
+          list.appendChild(renderStepCard(task.steps[j], j));
+        }
+      }
+      inner.appendChild(list);
+      zones.panel.appendChild(inner);
+    }
+
+    function progressText() {
+      var phase = state().phase;
+      if (phase === 'completed') {
+        return multiStep
+          ? '已完成 · 共 ' + content.tasks.length + ' 个任务'
+          : '已完成 · 共 ' + content.tasks[0].steps.length + ' 个步骤';
+      }
+      if (multiStep) return '任务 ' + (state().taskIndex + 1) + ' / ' + content.tasks.length;
+      return '步骤 ' + (state().stepIndex + 1) + ' / ' + content.tasks[0].steps.length;
+    }
+
+    function renderTaskCard(task, index) {
+      var cardState = cardStateOf(index);
+      var card = doc.createElement('li');
+      card.className = 'tx-card is-' + cardState;
+      card.setAttribute('data-task-id', task.id);
+
+      card.appendChild(cardHead(String(index + 1), task.name, cardState));
+
+      if (cardState === 'active') {
+        card.appendChild(taskCardBody(task));
+      }
+      return card;
+    }
+
+    function renderStepCard(step, index) {
+      var cardState = stepIndexState(index);
+      var card = doc.createElement('li');
+      card.className = 'tx-card is-' + cardState;
+      card.setAttribute('data-step-id', step.id);
+
+      card.appendChild(cardHead(String(index + 1), step.name, cardState));
+
+      if (cardState === 'active') {
+        var body = doc.createElement('div');
+        body.className = 'tx-card-body';
+        var desc = doc.createElement('p');
+        desc.className = 'tx-card-desc';
+        desc.textContent = step.hint || '';
+        body.appendChild(desc);
+        card.appendChild(body);
+      }
+      return card;
+    }
+
+    function cardHead(number, name, cardState) {
+      var head = doc.createElement('div');
+      head.className = 'tx-card-head';
+
+      var index = doc.createElement('span');
+      index.className = 'tx-card-index';
+      index.textContent = number;
+
+      var label = doc.createElement('span');
+      label.className = 'tx-card-name';
+      label.textContent = name;
+
+      var stateLabel = doc.createElement('span');
+      stateLabel.className = 'tx-card-state';
+      stateLabel.textContent = cardState === 'done' ? '已完成' : cardState === 'active' ? '进行中' : '未开始';
+
+      head.appendChild(index);
+      head.appendChild(label);
+      head.appendChild(stateLabel);
+      return head;
+    }
+
+    function cardStateOf(index) {
+      var task = content.tasks[index];
+      if (state().completedTasks[task.id]) return 'done';
+      if (index === state().taskIndex) return 'active';
+      return index < state().taskIndex ? 'done' : 'idle';
+    }
+
+    function stepIndexState(index) {
+      if (index < state().stepIndex) return 'done';
+      if (index === state().stepIndex) return 'active';
+      return 'idle';
+    }
+
+    function taskCardBody(task) {
+      var body = doc.createElement('div');
+      body.className = 'tx-card-body';
+
+      if (task.description) {
+        var desc = doc.createElement('p');
+        desc.className = 'tx-card-desc';
+        desc.textContent = task.description;
+        body.appendChild(desc);
+      }
+
+      if (task.steps.length > 1) {
+        var list = doc.createElement('ol');
+        list.className = 'tx-substeps';
+        for (var i = 0; i < task.steps.length; i++) {
+          var done = i < state().stepIndex || (i === state().stepIndex && state().stepDone);
+          var current = i === state().stepIndex && !state().stepDone;
+          var item = doc.createElement('li');
+          item.className = 'tx-substep is-' + (done ? 'done' : current ? 'current' : 'idle');
+          var dot = doc.createElement('span');
+          dot.className = 'tx-substep-dot';
+          var name = doc.createElement('span');
+          name.className = 'tx-substep-name';
+          name.textContent = task.steps[i].name;
+          item.appendChild(dot);
+          item.appendChild(name);
+          list.appendChild(item);
+        }
+        body.appendChild(list);
+      }
+      return body;
+    }
+
+    function appendResetStepButton(head) {
+      var canReset = state().dirty && state().phase === 'active' && !state().stepDone &&
+        typeof model.resetStep === 'function';
+      var btn = doc.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tx-panel-reset-step';
+      btn.setAttribute('aria-label', '重置当前步骤');
+      btn.setAttribute('title', '重置当前步骤');
+      btn.disabled = !canReset;
+      btn.style.visibility = canReset ? 'visible' : 'hidden';
+      var icon = doc.createElement('span');
+      icon.className = 'tx-reset-icon';
+      btn.appendChild(icon);
+      btn.addEventListener('click', function () {
+        if (!canReset) return;
+        model.resetStep(currentStep(), ctx);
+        TX.setState({ stepDone: false });
+        paint();
+      });
+      head.appendChild(btn);
+    }
+
+    /* ---------- 舞台浮层 ---------- */
+
+    function paintStage() {
+      paintContextChip();
+
+      var showFlow = state().stepDone;
+      if (showFlow) {
+        zones.flowLabel.textContent = isLastStep() ? '完成' : '下一步';
+        zones.flow.classList.add('is-visible');
+      } else {
+        zones.flow.classList.remove('is-visible');
+      }
+    }
+
+    function paintContextChip() {
+      clear(zones.context);
+      if (!state().collapsed) return;
+      var step = currentStep();
+      if (!step) return;
+      var name = doc.createElement('span');
+      name.className = 'tx-context-chip-name';
+      name.textContent = step.name;
+      zones.context.appendChild(name);
+      if (step.hint) {
+        var desc = doc.createElement('span');
+        desc.className = 'tx-context-chip-desc';
+        desc.textContent = step.hint;
+        zones.context.appendChild(desc);
+      }
+    }
+
+    /* ---------- 面板展开 / 收起 ---------- */
+
+    function togglePanel() {
+      var collapsed = !state().collapsed;
+      TX.setState({ collapsed: collapsed });
+      setClass(zones.app, 'is-panel-collapsed', collapsed);
+      zones.toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      zones.toggle.setAttribute('aria-label', collapsed ? '展开任务板块' : '收起任务板块');
+      paintContextChip();
+      runLayout();
+    }
+
+    function runLayout() {
+      if (layoutFrame) root.cancelAnimationFrame(layoutFrame);
+      var duration = ctx.prefersReducedMotion ? 0 : PANEL_DURATION;
+      if (duration === 0) {
+        notifyLayout();
+        return;
+      }
+      var startTime = null;
+      function frame(timestamp) {
+        if (startTime === null) startTime = timestamp;
+        notifyLayout();
+        if (timestamp - startTime < duration) layoutFrame = root.requestAnimationFrame(frame);
+        else layoutFrame = null;
+      }
+      layoutFrame = root.requestAnimationFrame(frame);
+    }
+
+    /* ---------- 流程 ---------- */
+
+    /** 当前步骤操作完成：保留最终帧，等待「下一步 / 完成」 */
+    function advance() {
+      if (state().phase !== 'active' || state().stepDone) return;
+      TX.setState({ stepDone: true, dirty: true });
+      paint();
+    }
+
+    function onFlow() {
+      if (modalState.open) return;
+      if (state().phase === 'completed') {
+        openCompletionModal();
+        return;
+      }
+      if (!state().stepDone) return;
+      nextStep();
+    }
+
+    function nextStep() {
+      var now = state();
+      var task = content.tasks[now.taskIndex];
+      if (!task) return;
+
+      if (now.stepIndex + 1 < task.steps.length) {
+        TX.setState({ stepIndex: now.stepIndex + 1, stepDone: false });
+        paint();
+        model.enterStep(currentStep(), ctx);
+        return;
+      }
+
+      markTaskDone(task.id);
+      if (now.taskIndex + 1 < content.tasks.length) {
+        TX.setState({ taskIndex: now.taskIndex + 1, stepIndex: 0, stepDone: false });
+        paint();
+        model.enterStep(currentStep(), ctx);
+        return;
+      }
+
+      complete();
+    }
+
+    function markTaskDone(taskId) {
+      var done = copyMap(state().completedTasks);
+      done[taskId] = true;
+      TX.setState({ completedTasks: done });
+    }
+
+    function complete() {
+      if (state().phase === 'completed') return;
+      var done = copyMap(state().completedTasks);
+      for (var i = 0; i < content.tasks.length; i++) done[content.tasks[i].id] = true;
+      TX.transition('completed');
+      TX.setState({ completedTasks: done, stepDone: true });
+      paint();
+      openCompletionModal();
+    }
+
+    function setDirty(value) {
+      if (state().dirty === !!value) return;
+      TX.setState({ dirty: !!value });
+      if (navReset) navReset.disabled = !value;
+    }
+
+    /* ---------- 重置 ---------- */
+
+    function reset() {
+      dismissToast();
+      cancelGuide();
+      guideState.played = {};
+      TX.transition('reset');
+      TX.transition('entering');
+      TX.setState({ taskIndex: 0, stepIndex: 0, stepDone: false, dirty: false, collapsed: false, completedTasks: {} });
+      setClass(zones.app, 'is-panel-collapsed', false);
+      zones.toggle.setAttribute('aria-expanded', 'true');
+      zones.toggle.setAttribute('aria-label', '收起任务板块');
+      paint();
+      TX.transition('active');
+      model.reset(ctx);
+      model.enterStep(currentStep(), ctx);
+      runLayout();
+    }
+
+    function openResetConfirm() {
+      var dialog = buildModal('重新开始实验？', '当前实验进度和操作结果将被清除。');
+      var actions = doc.createElement('div');
+      actions.className = 'tx-modal-actions';
+      var cancel = button('取消', 'tx-btn tx-btn--ghost', function () {
+        closeModal();
+      });
+      var confirm = button('重做实验', 'tx-btn tx-btn--danger', function () {
+        closeModal();
+        reset();
+      });
+      actions.appendChild(cancel);
+      actions.appendChild(confirm);
+      dialog.appendChild(actions);
+      showModal(dialog, 'reset');
+      cancel.focus();
+    }
+
+    function openCompletionModal() {
+      var done = content.completion;
+      var dialog = buildModal(done.title, null);
+
+      var body = dialog.querySelector('.tx-modal-body');
+      var summary = doc.createElement('div');
+      summary.className = 'tx-summary';
+
+      var summaryHead = doc.createElement('div');
+      summaryHead.className = 'tx-summary-head';
+      var mark = doc.createElement('span');
+      mark.className = 'tx-summary-mark';
+      var summaryLabel = doc.createElement('p');
+      summaryLabel.className = 'tx-summary-label';
+      summaryLabel.textContent = '实验结论';
+      summaryHead.appendChild(mark);
+      summaryHead.appendChild(summaryLabel);
+      summary.appendChild(summaryHead);
+
+      if (done.image) {
+        var img = doc.createElement('img');
+        img.className = 'tx-summary-image';
+        img.setAttribute('src', done.image);
+        img.setAttribute('alt', done.imageAlt || '');
+        summary.appendChild(img);
+      }
+
+      var list = doc.createElement('ul');
+      list.className = 'tx-summary-list';
+      for (var i = 0; i < done.conclusions.length; i++) {
+        var item = doc.createElement('li');
+        item.className = 'tx-summary-item';
+        item.textContent = done.conclusions[i];
+        list.appendChild(item);
+      }
+      summary.appendChild(list);
+      body.appendChild(summary);
+
+      var actions = doc.createElement('div');
+      actions.className = 'tx-modal-actions';
+      var again = button(done.primary, 'tx-btn tx-btn--primary', function () {
+        closeModal();
+        reset();
+      });
+      var back = button(done.secondary, 'tx-btn tx-btn--ghost', function () {
+        closeModal();
+        TX.log('info', 'RUNTIME_SECONDARY', null);
+      });
+      actions.appendChild(again);
+      actions.appendChild(back);
+      dialog.appendChild(actions);
+
+      showModal(dialog, 'completion');
+      again.focus();
+    }
+
+    function buildModal(titleText, descText) {
+      var dialog = doc.createElement('div');
+      dialog.className = 'tx-modal';
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      dialog.setAttribute('aria-labelledby', 'tx-modal-title');
+
+      var head = doc.createElement('div');
+      head.className = 'tx-modal-head';
+      var title = doc.createElement('p');
+      title.className = 'tx-modal-title';
+      title.id = 'tx-modal-title';
+      title.textContent = titleText;
+      head.appendChild(title);
+      if (descText) {
+        var desc = doc.createElement('p');
+        desc.className = 'tx-modal-desc';
+        desc.textContent = descText;
+        head.appendChild(desc);
+      }
+      dialog.appendChild(head);
+
+      var body = doc.createElement('div');
+      body.className = 'tx-modal-body';
+      dialog.appendChild(body);
+      return dialog;
+    }
+
+    function showModal(dialog, kind) {
+      cancelGuide();
+      clear(zones.modal);
+      var scrim = doc.createElement('div');
+      scrim.className = 'tx-modal-scrim';
+      zones.modal.appendChild(scrim);
+      zones.modal.appendChild(dialog);
+      zones.modal.classList.add('is-open');
+      modalState.open = true;
+      modalState.kind = kind;
+      modalState.lastFocus = doc.activeElement;
+    }
+
+    function closeModal() {
+      if (!modalState.open) return;
+      clear(zones.modal);
+      zones.modal.classList.remove('is-open');
+      modalState.open = false;
+      modalState.kind = null;
+      if (zones.flow.classList.contains('is-visible')) zones.flow.focus();
+      else if (navReset && !navReset.disabled) navReset.focus();
+    }
+
+    function onModalKeydown(event) {
+      if (!modalState.open) return;
+      if (event.key === 'Escape' || event.key === 'Esc') {
+        event.preventDefault();
+        closeModal();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      var dialog = zones.modal.querySelector('.tx-modal');
+      if (!dialog) return;
+      var focusable = dialog.querySelectorAll('button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+      if (focusable.length === 0) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (event.shiftKey && doc.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && doc.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    /* ---------- 目标与引导 ---------- */
+
+    function setTargets(list) {
+      targets = list || [];
+      applyTargets();
+    }
+
+    function applyTargets() {
+      var nodes = zones.stage.querySelectorAll('[data-target]');
+      for (var i = 0; i < nodes.length; i++) {
+        var id = nodes[i].getAttribute('data-target');
+        var hit = false;
+        for (var j = 0; j < targets.length; j++) {
+          if (targets[j].id === id) hit = true;
+        }
+        if (hit) nodes[i].classList.add('is-target');
+        else nodes[i].classList.remove('is-target');
+      }
+    }
+
+    /* ---------- 小手引导：空闲 5 秒出现，同目标只完整演示 1 次 ---------- */
+
+    var GUIDE_IDLE = 5000;
+    var GUIDE_TAP = 650;
+    var GUIDE_STATIC = 1500;
+    var guideState = { target: null, timer: null, hideTimer: null, playing: null, played: {} };
+
+    function guide(type, target) {
+      var guided = zones.stage.querySelectorAll('.is-guided');
+      for (var i = 0; i < guided.length; i++) guided[i].classList.remove('is-guided');
+      guideState.target = target || null;
+      cancelGuide();
+      if (target) {
+        var node = zones.stage.querySelector('[data-target="' + target + '"]');
+        if (node) node.classList.add('is-guided');
+      }
+      armGuide();
+      TX.log('info', 'RUNTIME_GUIDE', { type: type, target: target });
+    }
+
+    function armGuide() {
+      clearGuideTimer();
+      var target = guideState.target;
+      if (!target || guideState.played[target]) return;
+      guideState.timer = root.setTimeout(function () {
+        guideState.timer = null;
+        playGuide(target);
+      }, GUIDE_IDLE);
+    }
+
+    function clearGuideTimer() {
+      if (guideState.timer) {
+        root.clearTimeout(guideState.timer);
+        guideState.timer = null;
+      }
+    }
+
+    function playGuide(target) {
+      var hand = zones.hand;
+      if (!hand) return;
+      var node = zones.stage.querySelector('[data-target="' + target + '"]');
+      if (!node) return;
+      var rect = node.getBoundingClientRect();
+      var appRect = zones.app.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      hand.style.left = (rect.left - appRect.left + rect.width / 2) + 'px';
+      hand.style.top = (rect.top - appRect.top + rect.height / 2) + 'px';
+      hand.classList.add('is-visible');
+      guideState.playing = target;
+      if (ctx.prefersReducedMotion) {
+        guideState.hideTimer = root.setTimeout(finishGuide, GUIDE_STATIC);
+        return;
+      }
+      hand.classList.add('is-playing');
+      hand.addEventListener('animationend', onGuideEnd);
+    }
+
+    function onGuideEnd() {
+      finishGuide();
+    }
+
+    function finishGuide() {
+      var target = guideState.playing;
+      hideGuide();
+      if (target) guideState.played[target] = true;
+    }
+
+    /** 只隐藏，不计入已演示（用户操作打断后可再次空闲重播） */
+    function hideGuide() {
+      if (guideState.hideTimer) {
+        root.clearTimeout(guideState.hideTimer);
+        guideState.hideTimer = null;
+      }
+      var hand = zones.hand;
+      if (hand) {
+        hand.removeEventListener('animationend', onGuideEnd);
+        hand.classList.remove('is-playing');
+        hand.classList.remove('is-visible');
+      }
+      guideState.playing = null;
+    }
+
+    function cancelGuide() {
+      clearGuideTimer();
+      hideGuide();
+    }
+
+    function onGuideActivity() {
+      if (!guideState.target && !guideState.playing) return;
+      cancelGuide();
+      armGuide();
+    }
+
+    function onGuideCancel() {
+      cancelGuide();
+    }
+
+    function onLayout(fn) {
+      if (typeof fn !== 'function') return;
+      layoutHandlers.push(fn);
+      fn();
+      root.addEventListener('resize', fn);
+    }
+
+    function notifyLayout() {
+      for (var i = 0; i < layoutHandlers.length; i++) layoutHandlers[i]();
+    }
+
+    function destroy() {
+      if (layoutFrame) {
+        root.cancelAnimationFrame(layoutFrame);
+        layoutFrame = null;
+      }
+      for (var i = 0; i < layoutHandlers.length; i++) {
+        root.removeEventListener('resize', layoutHandlers[i]);
+      }
+      layoutHandlers = [];
+      doc.removeEventListener('keydown', onModalKeydown, true);
+      doc.removeEventListener('mousedown', onGuideActivity, true);
+      doc.removeEventListener('mousemove', onGuideActivity, true);
+      doc.removeEventListener('touchstart', onGuideActivity, true);
+      doc.removeEventListener('touchmove', onGuideActivity, true);
+      doc.removeEventListener('keydown', onGuideActivity, true);
+      doc.removeEventListener('wheel', onGuideActivity, true);
+      root.removeEventListener('scroll', onGuideActivity, true);
+      doc.removeEventListener('pagehide', onGuideCancel);
+      cancelGuide();
+      zones.toggle.removeEventListener('click', togglePanel);
+      zones.flow.removeEventListener('click', onFlow);
+      model.destroy(ctx);
+      clear(zones.stage);
+      dismissToast();
+    }
+
+    return {
+      start: start,
+      advance: advance,
+      complete: complete,
+      reset: reset,
+      destroy: destroy,
+      ctx: ctx,
+      isMultiStep: function () { return multiStep; },
+      getTargets: function () { return targets; }
+    };
+  };
+
+  /* ---------------- 工具 ---------------- */
+
+  function button(label, className, onClick) {
+    var node = doc.createElement('button');
+    node.setAttribute('type', 'button');
+    node.className = className;
+    node.textContent = label;
+    node.addEventListener('click', onClick);
+    return node;
+  }
+
+  function copyMap(source) {
+    var target = {};
+    for (var key in source) {
+      if (Object.prototype.hasOwnProperty.call(source, key)) target[key] = source[key];
+    }
+    return target;
+  }
+
+  function setClass(node, name, on) {
+    if (on) node.classList.add(name);
+    else node.classList.remove(name);
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+})(typeof window !== 'undefined' ? window : this);
+</script>
+  <script>
+/**
+ * 培养并观察细菌菌落 · 舞台模型
+ *
+ * 契约：window.ExperimentModel = { mount, enterStep, reset, destroy }
+ * 只通过 ctx 触达外壳（toast / advance / setTargets / guide / onLayout），
+ * 外壳不感知舞台内部结构。
+ *
+ * 交互层级：内容包的 7 个步骤 = 本模型内部的 7 个阶段；
+ * 每个阶段内部的 2–4 个子动作（原资源的 SUBSTEPS）由本模型的 sub 计数管理，
+ * 全部完成才 ctx.advance()，外壳看到的永远是"一步完成"。
+ */
+(function (global) {
+  'use strict';
+
+  /* ------------------------------ 常量 ------------------------------ */
+
+  // 三区划线轨迹（400×400 画布坐标），来源：原资源 STREAK_PATHS
+  var STREAKS = {
+    1: [
+      [{ x: 56, y: 87 }, { x: 200, y: 89 }, { x: 344, y: 87 }],
+      [{ x: 54, y: 104 }, { x: 200, y: 106 }, { x: 346, y: 104 }],
+      [{ x: 56, y: 121 }, { x: 200, y: 123 }, { x: 344, y: 121 }]
+    ],
+    2: [
+      [{ x: 174, y: 75 }, { x: 242, y: 192 }, { x: 309, y: 309 }],
+      [{ x: 187, y: 68 }, { x: 255, y: 185 }, { x: 322, y: 302 }],
+      [{ x: 200, y: 60 }, { x: 268, y: 177 }, { x: 335, y: 294 }],
+      [{ x: 213, y: 53 }, { x: 280, y: 170 }, { x: 348, y: 287 }]
+    ],
+    3: [
+      [{ x: 344, y: 231 }, { x: 250, y: 289 }, { x: 157, y: 346 }],
+      [{ x: 356, y: 250 }, { x: 262, y: 308 }, { x: 168, y: 365 }],
+      [{ x: 367, y: 268 }, { x: 274, y: 326 }, { x: 180, y: 384 }]
+    ]
+  };
+
+  var QA = [
+    {
+      q: '1. 为什么接种后的培养皿必须倒置放进培养箱？',
+      options: [
+        { text: 'A. 便于观察菌落生长颜色', correct: false },
+        { text: 'B. 防止皿盖冷凝水滴入培养基冲散菌落', correct: true },
+        { text: 'C. 促进培养基更直接接触氧气', correct: false }
+      ]
+    },
+    {
+      q: '2. 观察培养皿中的细菌菌落，其典型特征是？',
+      options: [
+        { text: 'A. 菌落较小，表面光滑、湿润、颜色均匀', correct: true },
+        { text: 'B. 菌落较大，呈绒毛状、絮状或蛛网状', correct: false }
+      ]
+    },
+    {
+      q: '3. 实验前对平板灭菌与实验后对废弃平板灭菌，目的相同吗？',
+      options: [
+        { text: 'A. 相同，都是为了防止杂菌干扰实验', correct: false },
+        { text: 'B. 不同：前者防杂菌干扰，后者防病原菌扩散', correct: true }
+      ]
+    }
+  ];
+
+  // 阶段配置：按内容包 step.id 匹配，顺序与原资源一致
+  var STAGES = {
+    prepare: 1,
+    sterilize: 2,
+    dip: 3,
+    'streak-zone-1': 4,
+    'streak-zone-2-3': 5,
+    incubate: 6,
+    observe: 7
+  };
+
+  var STAGE_HINT = {
+    1: '日期要写在皿底，不能写在皿盖上（皿盖可能被调换）。',
+    2: '接种环在外焰灼烧至红热，再移到火焰旁冷却，避免烫死菌种。',
+    3: '拔开试管塞，试管倾斜，接种环斜插蘸取一环菌液。',
+    4: '皿盖只在右侧掀开一条小缝，在皿上方 1/4 处划 3 条平行线。',
+    5: '每次划线前重新灼烧灭菌并冷却，逐区引出实现菌体稀释。',
+    6: '平板上下翻转（盖朝下）后放入 37℃ 培养箱，防止冷凝水冲散菌落。',
+    7: '观察三区菌落差异，完成讨论题后生成实验报告。'
+  };
+
+  var STYLE_ID = 'tx-bac-style';
+  var CSS = [
+    '.tx-bac{position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(#f8fbff,#eef4fb);}',
+    '.tx-bac-scene{position:absolute;top:0;right:0;bottom:0;left:0;}',
+    '.tx-bac-bench{position:absolute;left:0;right:0;bottom:0;height:26%;background:linear-gradient(#e8eef6,#dbe5f1);}',
+    '.tx-bac-dish{position:absolute;left:46%;top:46%;width:calc((100vw - 300px) * .44);max-width:440px;transform:translate(-50%,-50%);transition:transform .5s ease;}',
+    '.tx-bac.is-qa .tx-bac-dish{left:26%;}',
+    '.tx-bac-dish-inner{position:relative;padding-top:100%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffdf5,#f3ead3);box-shadow:0 10px 24px rgba(11,18,36,.16);}',
+    '.tx-bac-dish canvas{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:50%;}',
+    '.tx-bac-label{position:absolute;left:12%;bottom:16%;font-size:12px;color:rgba(11,18,36,.45);letter-spacing:.5px;opacity:0;transition:opacity .3s ease;}',
+    '.tx-bac-dish.is-labeled .tx-bac-label{opacity:1;}',
+    '.tx-bac-lid{position:absolute;left:-3%;top:-3%;right:-3%;bottom:-3%;border-radius:50%;border:2px solid rgba(255,255,255,.9);background:radial-gradient(circle at 38% 30%,rgba(255,255,255,.28),rgba(210,225,245,.16) 60%,rgba(160,185,215,.12));box-shadow:inset 0 0 10px rgba(255,255,255,.7);transition:transform .35s ease;}',
+    '.tx-bac-dish.is-ajar .tx-bac-lid{transform:translateX(14%) rotate(6deg);}',
+    '.tx-bac-dish.is-inverted{transform:translate(-50%,-50%) rotate(180deg);}',
+    '.tx-bac-dish.is-flipping{transform:translate(-50%,-50%) scale(.92);}',
+    '.tx-bac-lamp{position:absolute;left:4%;bottom:16%;width:78px;}',
+    '.tx-bac-lamp-body{position:relative;height:74px;border-radius:14px 14px 10px 10px;background:linear-gradient(#cfe0f2,#9fb6d0);box-shadow:0 6px 14px rgba(11,18,36,.18);}',
+    '.tx-bac-lamp-fluid{position:absolute;left:8px;right:8px;bottom:8px;height:42px;border-radius:8px;background:linear-gradient(#bfe3ff,#7fb8ea);opacity:.75;}',
+    '.tx-bac-wick{position:absolute;left:50%;bottom:70px;width:10px;height:14px;margin-left:-5px;border-radius:3px;background:#8a7f6a;}',
+    '.tx-bac-flame{position:absolute;left:50%;bottom:82px;width:22px;height:34px;margin-left:-11px;border-radius:50% 50% 45% 45%;background:radial-gradient(circle at 50% 70%,#fff6c4,#ffb02e 60%,rgba(255,120,0,.25));opacity:0;transition:opacity .25s ease;animation:tx-bac-flicker 1.1s ease-in-out infinite;}',
+    '.tx-bac-lamp.is-lit .tx-bac-flame{opacity:1;}',
+    '@keyframes tx-bac-flicker{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.12)}}',
+    '.tx-bac-tube{position:absolute;left:calc(4% + 92px);bottom:27%;width:34px;height:120px;transform:rotate(-12deg);transform-origin:bottom center;}',
+    '.tx-bac-tube-body{position:absolute;left:0;right:0;bottom:0;top:12px;border-radius:8px 8px 16px 16px;border:2px solid rgba(140,170,200,.65);background:linear-gradient(90deg,rgba(255,255,255,.5),rgba(220,235,250,.5));}',
+    '.tx-bac-liquid{position:absolute;left:4px;right:4px;bottom:4px;height:52px;border-radius:4px 4px 12px 12px;background:linear-gradient(#ffe9a8,#f2c85a);opacity:.85;}',
+    '.tx-bac-stopper{position:absolute;left:2px;right:2px;top:0;height:16px;border-radius:4px;background:#d8c6a4;transition:transform .3s ease;}',
+    '.tx-bac-tube.is-open .tx-bac-stopper{transform:translate(18px,-20px) rotate(28deg);}',
+    '.tx-bac-loop{position:absolute;left:54%;bottom:30%;z-index:2;width:16px;height:120px;opacity:0;transition:opacity .3s ease;}',
+    '.tx-bac-loop.is-visible{opacity:1;}',
+    '.tx-bac-loop i{position:absolute;left:0;top:0;width:16px;height:16px;border-radius:50%;border:2px solid #9aa7b8;background:rgba(255,255,255,.2);}',
+    '.tx-bac-loop i:after{content:"";position:absolute;left:6px;top:16px;width:3px;height:104px;background:linear-gradient(#b9c4d2,#7d8a9c);border-radius:2px;}',
+    '.tx-bac-loop.is-hot i{border-color:#ff8a3d;background:rgba(255,138,61,.55);box-shadow:0 0 12px rgba(255,120,40,.85);}',
+    '.tx-bac-loop.has-film i{background:rgba(255,232,160,.75);}',
+    '.tx-bac-tools{position:absolute;right:12px;top:12px;width:26%;min-width:150px;max-width:220px;max-height:calc(100% - 24px);padding:8px;overflow-y:auto;background:rgba(255,255,255,.88);border:1px solid rgba(11,18,36,.06);border-radius:16px;box-shadow:0 8px 22px rgba(11,18,36,.08);}',
+    '.tx-bac-tools:empty{display:none;}',
+    '.tx-bac-btn{display:block;width:100%;min-height:44px;margin-top:8px;padding:10px 12px;text-align:left;border:1px solid rgba(60,148,255,.45);border-radius:12px;background:#fff;color:#2b6cb0;font-size:13px;font-weight:600;line-height:1.35;cursor:pointer;}',
+    '.tx-bac-btn:first-child{margin-top:0;}',
+    '.tx-bac-btn[disabled]{border-color:rgba(11,18,36,.1);background:#f2f5f9;color:rgba(11,18,36,.3);cursor:not-allowed;}',
+    '.tx-bac-btn.is-primary{border-color:#3c94ff;background:#3c94ff;color:#fff;}',
+    '.tx-bac-btn.is-primary[disabled]{border-color:rgba(11,18,36,.1);background:#f2f5f9;color:rgba(11,18,36,.3);}',
+    '.tx-bac-guide{position:absolute;left:16px;right:29%;bottom:12px;text-align:center;font-size:13px;line-height:1.5;color:rgba(11,18,36,.6);pointer-events:none;}',
+    '.tx-bac-qa{position:absolute;right:12px;top:12px;width:40%;min-width:300px;max-width:420px;max-height:calc(100% - 24px);overflow-y:auto;padding:16px 18px;border-radius:18px;background:#fff;box-shadow:0 18px 48px rgba(11,18,36,.22);}',
+    '.tx-bac-qa h4{margin:0 0 12px;font-size:15px;color:#1e293b;}',
+    '.tx-bac-block{margin-bottom:12px;padding:12px;border-radius:12px;background:#f6f9fd;border:1px solid rgba(11,18,36,.06);}',
+    '.tx-bac-block[hidden]{display:none;}',
+    '.tx-bac-q{font-size:14px;color:#1e293b;margin-bottom:8px;line-height:1.5;}',
+    '.tx-bac-opt{display:block;width:100%;margin-top:6px;padding:10px 12px;text-align:left;border:1px solid rgba(11,18,36,.12);border-radius:10px;background:#fff;font-size:13px;color:#334155;cursor:pointer;}',
+    '.tx-bac-opt.is-correct{border-color:#67c23a;background:#f0f9eb;color:#3d7a1c;}',
+    '.tx-bac-opt.is-wrong{border-color:#ff6868;background:#fef0f0;color:#b02a2a;}',
+    '.tx-bac-incubator{position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(11,18,36,.35);}',
+    '.tx-bac-incubator[hidden]{display:none;}',
+    '.tx-bac-inc-box{width:76%;max-width:420px;border-radius:18px;background:#fff;overflow:hidden;box-shadow:0 20px 50px rgba(11,18,36,.3);}',
+    '.tx-bac-inc-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#eef6ff;font-size:14px;color:#1e293b;}',
+    '.tx-bac-led{font-family:monospace;color:#009efb;font-weight:700;}',
+    '.tx-bac-chamber{padding:18px;background:linear-gradient(#f7fbff,#e9f2fb);text-align:center;}',
+    '.tx-bac-mini{display:inline-block;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffdf5,#efe4c9);border:3px solid rgba(255,255,255,.9);box-shadow:0 8px 18px rgba(11,18,36,.16);}',
+    '.tx-bac-inc-foot{padding:14px 16px;}',
+    '.tx-bac-inc-label{font-size:13px;color:#475569;margin-bottom:8px;text-align:center;}',
+    '.tx-bac-bar{height:10px;border-radius:999px;background:#e8eef6;overflow:hidden;}',
+    '.tx-bac-bar span{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#3c94ff,#009efb);transition:width .12s linear;}',
+    // 小视口（760x540）：舞台只有 460px 宽，器材面板 min 150px，培养皿收小并略左移，避免压到面板
+    '@media (max-width: 800px){',
+    '  .tx-bac-dish{left:48%;width:calc((100vw - 300px) * .33);}',
+    '  .tx-bac.is-qa .tx-bac-dish{left:19%;width:36%;}',
+    '  .tx-bac.is-qa .tx-bac-qa{width:calc(100% - 176px);min-width:0;}',
+    '}'
+  ].join('\n');
+
+  /* ------------------------------ 工具 ------------------------------ */
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function clamp01(value) {
+    return value < 0 ? 0 : value > 1 ? 1 : value;
+  }
+
+  /** 把 3 个控制点插值成密集点列（与原资源 densify 同义） */
+  function densify(points) {
+    var out = [];
+    for (var i = 0; i < points.length - 1; i++) {
+      var a = points[i];
+      var b = points[i + 1];
+      var steps = Math.max(2, Math.round(Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)) / 6));
+      for (var s = 0; s < steps; s++) {
+        var t = s / steps;
+        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      }
+    }
+    out.push(points[points.length - 1]);
+    return out;
+  }
+
+  /** 可复现的伪随机（mulberry32）：菌落布局每次构建一致，便于回归对比 */
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ------------------------------ 模型 ------------------------------ */
+
+  function BacteriaModel() {
+    this.ctx = null;
+    this.root = null;
+    this.nodes = {};
+    this.state = null;
+    this.timers = [];
+    this.raf = null;
+  }
+
+  BacteriaModel.prototype.mount = function (ctx) {
+    this.ctx = ctx;
+    this.injectStyle();
+
+    var root = el('div', 'tx-bac');
+    var scene = el('div', 'tx-bac-scene');
+    scene.appendChild(el('div', 'tx-bac-bench'));
+
+    // 试管
+    var tube = el('div', 'tx-bac-tube');
+    tube.setAttribute('data-target', 'tube');
+    tube.appendChild(el('div', 'tx-bac-stopper'));
+    tube.appendChild(el('div', 'tx-bac-tube-body'));
+    tube.appendChild(el('div', 'tx-bac-liquid'));
+    scene.appendChild(tube);
+
+    // 酒精灯
+    var lamp = el('div', 'tx-bac-lamp');
+    lamp.setAttribute('data-target', 'lamp');
+    lamp.appendChild(el('div', 'tx-bac-flame'));
+    var lampBody = el('div', 'tx-bac-lamp-body');
+    lampBody.appendChild(el('div', 'tx-bac-lamp-fluid'));
+    lamp.appendChild(lampBody);
+    lamp.appendChild(el('div', 'tx-bac-wick'));
+    scene.appendChild(lamp);
+
+    // 接种环
+    var loop = el('div', 'tx-bac-loop');
+    loop.setAttribute('data-target', 'loop');
+    loop.appendChild(el('i'));
+    scene.appendChild(loop);
+
+    // 培养皿
+    var dish = el('div', 'tx-bac-dish');
+    dish.setAttribute('data-target', 'dish');
+    var inner = el('div', 'tx-bac-dish-inner');
+    var canvas = el('canvas');
+    canvas.width = 400;
+    canvas.height = 400;
+    inner.appendChild(canvas);
+    inner.appendChild(el('span', 'tx-bac-label', '2026-09-20'));
+    dish.appendChild(inner);
+    dish.appendChild(el('div', 'tx-bac-lid'));
+    scene.appendChild(dish);
+
+    var guide = el('p', 'tx-bac-guide');
+    scene.appendChild(guide);
+
+    // 问答
+    var qa = el('div', 'tx-bac-qa');
+    qa.hidden = true;
+
+    // 培养箱
+    var incubator = el('div', 'tx-bac-incubator');
+    incubator.hidden = true;
+    var box = el('div', 'tx-bac-inc-box');
+    var head = el('div', 'tx-bac-inc-head');
+    head.appendChild(el('span', null, '智能恒温培养箱'));
+    head.appendChild(el('span', 'tx-bac-led', '37.0 ℃'));
+    box.appendChild(head);
+    var chamber = el('div', 'tx-bac-chamber');
+    chamber.appendChild(el('div', 'tx-bac-mini'));
+    box.appendChild(chamber);
+    var foot = el('div', 'tx-bac-inc-foot');
+    var incLabel = el('p', 'tx-bac-inc-label', '培养进度：0 / 24 小时');
+    var bar = el('div', 'tx-bac-bar');
+    var fill = el('span');
+    bar.appendChild(fill);
+    foot.appendChild(incLabel);
+    foot.appendChild(bar);
+    box.appendChild(foot);
+    incubator.appendChild(box);
+
+    root.appendChild(scene);
+    root.appendChild(el('div', 'tx-bac-tools'));
+    root.appendChild(qa);
+    root.appendChild(incubator);
+    ctx.root.appendChild(root);
+
+    this.root = root;
+    this.nodes = {
+      scene: scene,
+      dish: dish,
+      canvas: canvas,
+      ctx2d: canvas.getContext('2d'),
+      tube: tube,
+      lamp: lamp,
+      loop: loop,
+      guide: guide,
+      tools: root.querySelector('.tx-bac-tools'),
+      qa: qa,
+      incubator: incubator,
+      incLabel: incLabel,
+      incFill: fill
+    };
+
+    this.reset(ctx);
+  };
+
+  BacteriaModel.prototype.enterStep = function (step, ctx) {
+    this.ctx = ctx;
+    var stage = STAGES[step.id] || 1;
+    this.state.stage = stage;
+    this.state.sub = 0;
+    this.state.stepDone = false;
+
+    this.nodes.guide.textContent = STAGE_HINT[stage] || step.hint || '';
+
+    // 阶段差异：接种环只在划线相关阶段出现
+    this.toggleClass(this.nodes.loop, 'is-visible', stage >= 2 && stage <= 5);
+    this.toggleClass(this.root, 'is-qa', stage === 7);
+    this.nodes.qa.hidden = stage !== 7;
+    if (stage !== 7) this.clearQa();
+    else this.renderQa();
+
+    this.renderTools();
+    this.drawPlate();
+
+    // 阶段 7 无工具按钮，直接渲染问答
+    if (stage === 7) this.focusQa();
+    else this.focusFirstEnabled();
+  };
+
+  BacteriaModel.prototype.reset = function (ctx) {
+    this.ctx = ctx || this.ctx;
+    this.clearTimers();
+    this.state = {
+      stage: 1,
+      sub: 0,
+      stepDone: false,
+      dishLabeled: false,
+      lampLit: false,
+      loopHot: false,
+      hasBacteria: false,
+      lidAjar: false,
+      zoneProgress: { 1: 0, 2: 0, 3: 0 },
+      inverted: false,
+      coloniesGrown: false,
+      colonies: [],
+      qaAnswered: [false, false, false],
+      busy: false
+    };
+
+    if (!this.nodes.dish) return;
+    this.toggleClass(this.root, 'is-qa', false);
+    this.toggleClass(this.nodes.dish, 'is-labeled', false);
+    this.toggleClass(this.nodes.dish, 'is-ajar', false);
+    this.toggleClass(this.nodes.dish, 'is-inverted', false);
+    this.toggleClass(this.nodes.dish, 'is-flipping', false);
+    this.toggleClass(this.nodes.lamp, 'is-lit', false);
+    this.toggleClass(this.nodes.tube, 'is-open', false);
+    this.toggleClass(this.nodes.loop, 'is-hot', false);
+    this.toggleClass(this.nodes.loop, 'has-film', false);
+    this.nodes.incubator.hidden = true;
+    this.nodes.qa.hidden = true;
+    this.clearQa();
+    this.drawPlate();
+  };
+
+  BacteriaModel.prototype.destroy = function () {
+    this.clearTimers();
+    if (this.raf) {
+      global.cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
+    if (this.root && this.root.parentNode) this.root.parentNode.removeChild(this.root);
+    var style = document.getElementById(STYLE_ID);
+    if (style && style.parentNode) style.parentNode.removeChild(style);
+    this.root = null;
+    this.nodes = {};
+  };
+
+  /* --------------------------- 工具条渲染 --------------------------- */
+
+  BacteriaModel.prototype.renderTools = function () {
+    var self = this;
+    var state = this.state;
+    var list = [];
+
+    if (state.stage === 1) {
+      list.push({ id: 'turn-dish', label: '① 翻转培养皿（露出皿底）', disabled: state.sub > 0, run: function () { self.turnDish(); } });
+      list.push({ id: 'label-dish', label: '② 标注日期并翻回', disabled: state.sub < 1, primary: true, run: function () { self.labelDish(); } });
+    } else if (state.stage === 2) {
+      list.push({ id: 'light-lamp', label: state.lampLit ? '酒精灯已点燃' : '① 点燃酒精灯', disabled: state.lampLit, run: function () { self.lightLamp(); } });
+      list.push({ id: 'burn-loop', label: '② 外焰灼烧接种环至红热', disabled: !state.lampLit || state.loopHot, run: function () { self.burnLoop(); } });
+      list.push({ id: 'cool-loop', label: '③ 移到火焰旁冷却', disabled: !state.loopHot, primary: true, run: function () { self.coolLoop(); } });
+    } else if (state.stage === 3) {
+      list.push({ id: 'open-tube', label: '① 拔开试管塞', disabled: state.sub > 0, run: function () { self.openTube(); } });
+      list.push({ id: 'dip', label: '② 倾斜试管并蘸取菌液', disabled: state.sub < 1, primary: true, run: function () { self.dip(); } });
+    } else if (state.stage === 4) {
+      list.push({ id: 'open-lid', label: '① 右侧掀开皿盖小缝', disabled: state.sub > 0, run: function () { self.openLid(); } });
+      list.push({ id: 'streak-1', label: '② 一区划 3 条平行线', disabled: state.sub < 1, primary: true, run: function () { self.streak(1, true); } });
+    } else if (state.stage === 5) {
+      list.push({ id: 'burn-2', label: '① 灼烧灭菌 → 冷却（二区前）', disabled: state.sub > 0, run: function () { self.burnAndCool(0); } });
+      list.push({ id: 'streak-2', label: '② 二区划线（4 条）', disabled: state.sub < 1, run: function () { self.streak(2, false); } });
+      list.push({ id: 'burn-3', label: '③ 灼烧灭菌 → 冷却（三区前）', disabled: state.sub < 2, run: function () { self.burnAndCool(2); } });
+      list.push({ id: 'streak-3', label: '④ 三区划线（3 条）', disabled: state.sub < 3, primary: true, run: function () { self.streak(3, true); } });
+    } else if (state.stage === 6) {
+      list.push({ id: 'invert', label: '① 倒置平板（盖朝下）', disabled: state.sub > 0, run: function () { self.invertDish(); } });
+      list.push({ id: 'incubate', label: '② 放入 37℃ 培养箱', disabled: state.sub < 1, primary: true, run: function () { self.incubate(); } });
+    }
+
+    this.nodes.tools.innerHTML = '';
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      var btn = el('button', 'tx-bac-btn' + (item.primary ? ' is-primary' : ''), item.label);
+      btn.type = 'button';
+      btn.setAttribute('data-action', item.id);
+      btn.setAttribute('data-target', item.id);
+      btn.disabled = item.disabled || this.state.stepDone;
+      btn.addEventListener('click', this.makeHandler(item));
+      this.nodes.tools.appendChild(btn);
+    }
+  };
+
+  BacteriaModel.prototype.makeHandler = function (item) {
+    var self = this;
+    return function () {
+      if (self.state.busy || self.state.stepDone || item.disabled) return;
+      item.run();
+    };
+  };
+
+  /** 子动作完成：同步按钮，最后一步才通知外壳推进 */
+  BacteriaModel.prototype.finishSub = function (advance) {
+    this.state.sub += 1;
+    this.state.busy = false;
+    this.ctx.setDirty(true);
+    if (advance) {
+      // 阶段操作完成：冻结工具，保留最终帧，等待外壳「下一步 / 完成」
+      this.state.stepDone = true;
+      this.renderTools();
+      this.drawPlate();
+      this.ctx.advance();
+      return;
+    }
+    this.renderTools();
+    this.drawPlate();
+    this.focusFirstEnabled();
+  };
+
+  BacteriaModel.prototype.focusFirstEnabled = function () {
+    var buttons = this.nodes.tools.querySelectorAll('.tx-bac-btn:not([disabled])');
+    if (!buttons.length) {
+      this.ctx.setTargets([]);
+      return;
+    }
+    var id = buttons[0].getAttribute('data-target');
+    this.ctx.setTargets([{ id: id }]);
+    this.ctx.guide('click', id);
+  };
+
+  /* ----------------------------- 各阶段动作 ----------------------------- */
+
+  BacteriaModel.prototype.turnDish = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toggleClass(this.nodes.dish, 'is-flipping', true);
+    this.toast('正在把培养皿翻转过来，露出皿底……');
+    this.later(function () {
+      self.toggleClass(self.nodes.dish, 'is-flipping', false);
+      self.toggleClass(self.nodes.dish, 'is-inverted', true);
+      self.finishSub(false);
+    }, this.dur(600));
+  };
+
+  BacteriaModel.prototype.labelDish = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toggleClass(this.nodes.dish, 'is-inverted', false);
+    this.later(function () {
+      self.toggleClass(self.nodes.dish, 'is-labeled', true);
+      self.state.dishLabeled = true;
+      self.toast('日期已标注在皿底，标完后要翻回盖子朝上。');
+    }, this.dur(400));
+    this.later(function () {
+      self.finishSub(true);
+    }, this.dur(1100));
+  };
+
+  BacteriaModel.prototype.lightLamp = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toggleClass(this.nodes.lamp, 'is-lit', true);
+    this.state.lampLit = true;
+    this.toast('酒精灯已点燃，请用外焰灼烧接种环。');
+    this.later(function () { self.finishSub(false); }, this.dur(350));
+  };
+
+  BacteriaModel.prototype.burnLoop = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toggleClass(this.nodes.loop, 'is-visible', true);
+    this.toast('接种环伸入外焰，灼烧至红热……');
+    this.later(function () {
+      self.toggleClass(self.nodes.loop, 'is-hot', true);
+      self.state.loopHot = true;
+      self.finishSub(false);
+    }, this.dur(900));
+  };
+
+  BacteriaModel.prototype.coolLoop = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toast('移到火焰旁冷却，避免烫死菌种……');
+    this.later(function () {
+      self.toggleClass(self.nodes.loop, 'is-hot', false);
+      self.state.loopHot = false;
+      self.finishSub(true);
+    }, this.dur(1200));
+  };
+
+  BacteriaModel.prototype.openTube = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toggleClass(this.nodes.tube, 'is-open', true);
+    this.toast('试管已打开，请尽快蘸取，避免空气杂菌落入。');
+    this.later(function () { self.finishSub(false); }, this.dur(300));
+  };
+
+  BacteriaModel.prototype.dip = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toast('倾斜试管，接种环斜插入菌液蘸取一环……');
+    this.later(function () {
+      self.toggleClass(self.nodes.loop, 'has-film', true);
+      self.state.hasBacteria = true;
+      self.finishSub(true);
+    }, this.dur(900));
+  };
+
+  BacteriaModel.prototype.openLid = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toggleClass(this.nodes.dish, 'is-ajar', true);
+    this.state.lidAjar = true;
+    this.toast('皿盖右侧掀开一条小缝，缝隙越小越能防止杂菌沉降。');
+    this.later(function () { self.finishSub(false); }, this.dur(250));
+  };
+
+  /**
+   * 划线动画：按 zone 的点列逐条"长出来"。
+   * 一整个 zone 的进度用 0→1 表示，第 i 条线的进度 = 总进度 × 条数 − i。
+   */
+  BacteriaModel.prototype.streak = function (zone, isLast) {
+    var self = this;
+    var lines = STREAKS[zone];
+    var duration = this.dur(600 * lines.length);
+    this.state.busy = true;
+    this.toggleClass(this.nodes.loop, 'is-visible', true);
+    this.toggleClass(this.nodes.dish, 'is-ajar', true);
+    this.toast('接种环从右侧缝隙伸入，正在划第 ' + zone + ' 区……');
+
+    var start = null;
+    function frame(now) {
+      if (start === null) start = now;
+      var progress = duration === 0 ? 1 : clamp01((now - start) / duration);
+      self.state.zoneProgress[zone] = progress;
+      self.drawPlate();
+      if (progress < 1) {
+        self.raf = global.requestAnimationFrame(frame);
+        return;
+      }
+      self.raf = null;
+      self.state.lidAjar = false;
+      self.toggleClass(self.nodes.dish, 'is-ajar', false);
+      self.toast(isLast ? '最后一条划线完成，菌体已逐级稀释，三区能长出单菌落。' : '第 ' + zone + ' 区划线完成，合上皿盖。');
+      self.finishSub(isLast);
+    }
+    this.raf = global.requestAnimationFrame(frame);
+  };
+
+  /** 二区/三区前的"灼烧 + 冷却"合成一个子动作，减少点击次数 */
+  BacteriaModel.prototype.burnAndCool = function (nextSub) {
+    var self = this;
+    this.state.busy = true;
+    this.toggleClass(this.nodes.loop, 'is-visible', true);
+    this.toggleClass(this.nodes.loop, 'is-hot', true);
+    this.toast('灼烧接种环至红热……');
+    this.later(function () {
+      self.toggleClass(self.nodes.loop, 'is-hot', false);
+      self.toast('移到火焰旁冷却，准备划下一区。');
+      self.later(function () {
+        self.state.sub = nextSub;
+        self.finishSub(false);
+      }, self.dur(700));
+    }, this.dur(900));
+  };
+
+  BacteriaModel.prototype.invertDish = function () {
+    var self = this;
+    this.state.busy = true;
+    this.toggleClass(this.nodes.dish, 'is-inverted', true);
+    this.state.inverted = true;
+    this.toast('培养皿已倒置，皿盖朝下，冷凝水不会滴到琼脂上。');
+    this.later(function () { self.finishSub(false); }, this.dur(700));
+  };
+
+  BacteriaModel.prototype.incubate = function () {
+    var self = this;
+    var hours = 0;
+    this.state.busy = true;
+    this.nodes.incubator.hidden = false;
+    this.nodes.incFill.style.width = '0%';
+    this.nodes.incLabel.textContent = '培养进度：0 / 24 小时';
+    this.toast('培养箱密闭，恒温 37.0℃，开始计时。');
+
+    this.repeat(function () {
+      hours += 1;
+      self.nodes.incFill.style.width = (hours / 24 * 100) + '%';
+      self.nodes.incLabel.textContent = '培养进度：' + hours + ' / 24 小时';
+      if (hours < 24) return;
+      self.growColonies();
+      self.toast('24 小时培养完成，已生成肉眼可见的细菌菌落。');
+      self.later(function () {
+        self.nodes.incubator.hidden = true;
+        // 取出培养皿时恢复盖子朝上，方便观察菌落（与原资源一致）
+        self.state.inverted = false;
+        self.toggleClass(self.nodes.dish, 'is-inverted', false);
+        self.finishSub(true);
+      }, self.dur(700));
+    }, this.dur(90), 24);
+  };
+
+  BacteriaModel.prototype.growColonies = function () {
+    var random = rng(20260920);
+    var colonies = [];
+    function seedAlong(zone, count, rMin, rMax, jitter) {
+      for (var i = 0; i < STREAKS[zone].length; i++) {
+        var pts = densify(STREAKS[zone][i]);
+        for (var c = 0; c < count; c++) {
+          var t = 0.06 + (c / Math.max(1, count - 1)) * 0.92;
+          var p = pts[Math.min(pts.length - 1, Math.round(t * (pts.length - 1)))];
+          colonies.push({
+            x: p.x + (random() * 2 - 1) * jitter,
+            y: p.y + (random() * 2 - 1) * jitter,
+            r: rMin + random() * (rMax - rMin)
+          });
+        }
+      }
+    }
+    // 一区密集连片 → 二区串珠 → 三区稀疏单菌落
+    seedAlong(1, 26, 4.2, 7.0, 3.5);
+    seedAlong(2, 13, 5.0, 7.8, 4.5);
+    seedAlong(3, 3, 6.5, 9.5, 5.0);
+
+    this.state.colonies = colonies;
+    this.state.coloniesGrown = true;
+    this.drawPlate();
+  };
+
+  /* ------------------------------- 问答 ------------------------------- */
+
+  BacteriaModel.prototype.clearQa = function () {
+    if (this.nodes.qa) this.nodes.qa.innerHTML = '';
+  };
+
+  BacteriaModel.prototype.renderQa = function () {
+    this.clearQa();
+    var box = this.nodes.qa;
+    box.appendChild(el('h4', null, '核心探究问题讨论'));
+
+    for (var i = 0; i < QA.length; i++) {
+      var block = el('div', 'tx-bac-block');
+      block.setAttribute('data-qa-block', String(i));
+      if (i > 0) block.hidden = true;
+      block.appendChild(el('p', 'tx-bac-q', QA[i].q));
+
+      for (var o = 0; o < QA[i].options.length; o++) {
+        var option = QA[i].options[o];
+        var btn = el('button', 'tx-bac-opt', option.text);
+        btn.type = 'button';
+        btn.setAttribute('data-qa-option', String(i) + '-' + String(o));
+        btn.setAttribute('data-correct', option.correct ? '1' : '0');
+        btn.addEventListener('click', this.makeQaHandler(i, o, option.correct));
+        block.appendChild(btn);
+      }
+      box.appendChild(block);
+    }
+  };
+
+  BacteriaModel.prototype.makeQaHandler = function (qIndex, optionIndex, correct) {
+    var self = this;
+    return function () {
+      var block = self.nodes.qa.querySelector('[data-qa-block="' + qIndex + '"]');
+      if (!block || self.state.qaAnswered[qIndex]) return;
+      var buttons = block.querySelectorAll('.tx-bac-opt');
+      var chosen = block.querySelector('[data-qa-option="' + qIndex + '-' + optionIndex + '"]');
+
+      if (!correct) {
+        self.toggleClass(chosen, 'is-wrong', true);
+        self.toast('回答有偏差，请结合无菌操作与生物安全再想想。', 'error');
+        return;
+      }
+
+      self.toggleClass(chosen, 'is-correct', true);
+      for (var i = 0; i < buttons.length; i++) buttons[i].disabled = true;
+      self.state.qaAnswered[qIndex] = true;
+      self.state.sub = qIndex + 1;
+      self.toast('问题 ' + (qIndex + 1) + ' 回答正确。');
+
+      var next = self.nodes.qa.querySelector('[data-qa-block="' + (qIndex + 1) + '"]');
+      if (next) {
+        next.hidden = false;
+        self.focusQa();
+      } else {
+        self.later(function () { self.finishSub(true); }, self.dur(500));
+      }
+    };
+  };
+
+  BacteriaModel.prototype.focusQa = function () {
+    var all = this.nodes.qa.querySelectorAll('[data-target]');
+    for (var i = 0; i < all.length; i++) all[i].removeAttribute('data-target');
+
+    var block = this.nodes.qa.querySelector('.tx-bac-block:not([hidden])');
+    if (!block) return;
+    var first = block.querySelector('.tx-bac-opt');
+    if (!first) return;
+    var id = 'qa-answer';
+    first.setAttribute('data-target', id);
+    this.ctx.setTargets([{ id: id }]);
+    this.ctx.guide('click', id);
+  };
+
+  /* ------------------------------ 绘制 ------------------------------ */
+
+  BacteriaModel.prototype.drawPlate = function () {
+    var g = this.nodes.ctx2d;
+    if (!g) return;
+    var state = this.state;
+    g.clearRect(0, 0, 400, 400);
+
+    g.beginPath();
+    g.arc(200, 200, 190, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(254, 243, 199, 0.16)';
+    g.fill();
+
+    g.lineWidth = 4;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+
+    var alphas = { 1: 0.68, 2: 0.58, 3: 0.48 };
+    for (var zone = 1; zone <= 3; zone++) {
+      var progress = state.zoneProgress[zone] || 0;
+      if (progress <= 0) continue;
+      this.drawZone(g, zone, progress, alphas[zone]);
+    }
+
+    if (state.coloniesGrown) this.drawColonies(g);
+  };
+
+  BacteriaModel.prototype.drawZone = function (g, zone, progress, alpha) {
+    var lines = STREAKS[zone];
+    for (var i = 0; i < lines.length; i++) {
+      var local = clamp01(progress * lines.length - i);
+      if (local <= 0) continue;
+      var pts = densify(lines[i]);
+      var last = Math.max(1, Math.round(local * (pts.length - 1)));
+      g.strokeStyle = 'rgba(255, 255, 255, ' + alpha + ')';
+      g.shadowColor = 'rgba(255, 255, 255, 0.8)';
+      g.shadowBlur = zone === 1 ? 4 : 2.5;
+      g.beginPath();
+      for (var p = 0; p <= last; p++) {
+        if (p === 0) g.moveTo(pts[p].x, pts[p].y);
+        else g.lineTo(pts[p].x, pts[p].y);
+      }
+      g.stroke();
+    }
+    g.shadowBlur = 0;
+  };
+
+  BacteriaModel.prototype.drawColonies = function (g) {
+    var colonies = this.state.colonies;
+    for (var i = 0; i < colonies.length; i++) {
+      var col = colonies[i];
+      g.beginPath();
+      g.arc(col.x + 1, col.y + 2, col.r, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(0,0,0,0.18)';
+      g.fill();
+
+      var grad = g.createRadialGradient(col.x - col.r * 0.35, col.y - col.r * 0.35, 1, col.x, col.y, col.r);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.4, '#fefcf0');
+      grad.addColorStop(0.9, '#f6e7b0');
+      grad.addColorStop(1, 'rgba(200, 180, 140, 0.8)');
+      g.beginPath();
+      g.arc(col.x, col.y, col.r, 0, Math.PI * 2);
+      g.fillStyle = grad;
+      g.fill();
+
+      g.beginPath();
+      g.arc(col.x - col.r * 0.38, col.y - col.r * 0.38, col.r * 0.22, 0, Math.PI * 2);
+      g.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      g.fill();
+    }
+  };
+
+  /* ------------------------------ 杂项 ------------------------------ */
+
+  BacteriaModel.prototype.injectStyle = function () {
+    if (document.getElementById(STYLE_ID)) return;
+    var style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    document.head.appendChild(style);
+  };
+
+  BacteriaModel.prototype.toggleClass = function (node, name, on) {
+    if (!node) return;
+    if (on) node.classList.add(name);
+    else node.classList.remove(name);
+  };
+
+  BacteriaModel.prototype.toast = function (text, type) {
+    if (this.ctx) this.ctx.toast(text, type);
+  };
+
+  BacteriaModel.prototype.dur = function (ms) {
+    return this.ctx && this.ctx.prefersReducedMotion ? 0 : ms;
+  };
+
+  BacteriaModel.prototype.later = function (fn, ms) {
+    var self = this;
+    var id = global.setTimeout(function () {
+      var index = self.timers.indexOf(id);
+      if (index > -1) self.timers.splice(index, 1);
+      if (!self.root) return; // destroy 之后不再执行
+      fn();
+    }, ms);
+    this.timers.push(id);
+    return id;
+  };
+
+  /** 定时重复执行 count 次（培养计时用），可被 clearTimers 打断 */
+  BacteriaModel.prototype.repeat = function (fn, interval, count) {
+    var self = this;
+    var times = 0;
+    function tick() {
+      if (!self.root) return;
+      times += 1;
+      fn();
+      if (times >= count) return;
+      self.later(tick, interval);
+    }
+    this.later(tick, interval);
+  };
+
+  BacteriaModel.prototype.clearTimers = function () {
+    for (var i = 0; i < this.timers.length; i++) global.clearTimeout(this.timers[i]);
+    this.timers = [];
+    if (this.raf) {
+      global.cancelAnimationFrame(this.raf);
+      this.raf = null;
+    }
+    if (this.state) this.state.busy = false;
+  };
+
+  global.ExperimentModel = new BacteriaModel();
+})(window);
+  </script>
+  <script>
+    (function (TX) {
+      if (TX && typeof TX.boot === 'function') TX.boot();
+    })(window.TX);
+  </script>
+</body>
+</html>

@@ -1,5 +1,0 @@
-node_modules/
-dist/
-reports/*/shots/
-*.log
-.DS_Store
