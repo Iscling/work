@@ -19,8 +19,18 @@ function makeBaseContent() {
       id: 'unit-sample',
       title: '单元测试样板实验',
       resetMode: 'none',
+      visualMode: 'photorealistic',
       showBackButton: true
     },
+    equipmentAssets: [
+      {
+        id: 'beaker',
+        name: '250 mL 高硼硅玻璃烧杯',
+        spec: '透明硼硅玻璃带倾倒嘴与清晰刻度线',
+        asset: 'beaker.webp',
+        perspective: 'front'
+      }
+    ],
     tasks: [
       {
         id: 't1',
@@ -91,6 +101,19 @@ test('content-validator: 拦截缺失/非法 resetMode、混合层级、伪互�
     { title: '要点五', content: '超出四张上限' }
   );
   assert.equal(validateContent(tooManyCards).valid, false);
+
+  const noAssets = makeBaseContent();
+  delete noAssets.equipmentAssets;
+  const rNoAssets = validateContent(noAssets);
+  assert.equal(rNoAssets.valid, false);
+  assert.ok(rNoAssets.issues.some(i => i.code === 'EQUIPMENT_ASSETS_REQUIRED'));
+
+  const badSchematic = makeBaseContent();
+  delete badSchematic.equipmentAssets;
+  badSchematic.meta.visualMode = 'schematic-only';
+  const rBadSch = validateContent(badSchematic);
+  assert.equal(rBadSch.valid, false);
+  assert.ok(rBadSch.issues.some(i => i.code === 'SCHEMATIC_REASON_REQUIRED'));
 });
 
 test('stripJsComments & stripCssComments: 剥离注释同时保留行号与字符串字面量', () => {

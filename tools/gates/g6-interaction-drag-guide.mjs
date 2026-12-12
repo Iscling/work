@@ -165,6 +165,82 @@ export async function runG6(htmlPath, sharedBrowser) {
       issues.push(makeIssue(p.code, 'G6', p.field, p.msg, '检查 drag-and-guidance.md 与器材直操实现'));
     }
 
+    // 6. 真实触控端到端拖拽验证（通过 CDP 模拟真实平板触屏 touchStart/Move/End，防 lostpointercapture 误取消触控拖拽）
+    const touchCtx = await browser.newContext({ viewport: { width: 960, height: 600 }, hasTouch: true });
+    try {
+      const tPage = await touchCtx.newPage();
+      const cdp = await touchCtx.newCDPSession(tPage);
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      await tPage.goto(toFileUrl(htmlPath), { waitUntil: 'load' });
+      await tPage.waitForTimeout(60);
+
+      const boxCoords = await tPage.evaluate(() => {
+        const stageEl = document.getElementById('safeStage');
+        const box = document.createElement('div');
+        box.id = '__g6_touch_probe__';
+        box.style.cssText = 'position:absolute;left:24px;top:24px;width:56px;height:56px;z-index:99;';
+        stageEl.appendChild(box);
+        window.__G6_TOUCH_ACCEPTED__ = 0;
+        const sr = stageEl.getBoundingClientRect();
+        const mgr = window.TX.createDragManager({
+          stageEl,
+          isReducedMotion: () => true,
+          isModalOpen: () => false,
+          onDropAccepted: () => { window.__G6_TOUCH_ACCEPTED__++; }
+        });
+        mgr.registerDraggable({
+          id: '__touch_box',
+          el: box,
+          ariaLabel: '触控探针',
+          getVisibleRect: () => box.getBoundingClientRect()
+        });
+        mgr.setActiveDropTarget({
+          id: '__touch_tgt',
+          acceptDragIds: ['__touch_box'],
+          bleedPx: 8,
+          getVisibleRect: () => ({ left: sr.left + 210, top: sr.top + 110, right: sr.left + 270, bottom: sr.top + 170 }),
+          getSnapPose: () => ({ x: 215, y: 115 })
+        });
+        const br = box.getBoundingClientRect();
+        return {
+          sx: br.left + br.width / 2,
+          sy: br.top + br.height / 2,
+          tx: sr.left + 240,
+          ty: sr.top + 140
+        };
+      });
+
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: boxCoords.sx, y: boxCoords.sy, id: 1 }]
+      });
+      for (let i = 1; i <= 5; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{
+            x: boxCoords.sx + (boxCoords.tx - boxCoords.sx) * i / 5,
+            y: boxCoords.sy + (boxCoords.ty - boxCoords.sy) * i / 5,
+            id: 1
+          }]
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await tPage.waitForTimeout(100);
+
+      const touchAccepted = await tPage.evaluate(() => window.__G6_TOUCH_ACCEPTED__ || 0);
+      if (touchAccepted !== 1) {
+        issues.push(makeIssue(
+          'G6_TOUCH_DRAG_BROKEN',
+          'G6',
+          'tx-drag(touch)',
+          `真实触控拖拽投放未生效（accepted=${touchAccepted}，常见原因为误监听 lostpointercapture 在 touchend 前取消拖拽）`,
+          '检查 template/runtime/tx-drag.js 触控生命周期事件处理'
+        ));
+      }
+    } finally {
+      await touchCtx.close();
+    }
+
     await page.close();
   } catch (err) {
     issues.push(makeIssue('G6_CRASH', 'G6', 'runtime', `执行异常: ${err.message}`, '检查引导与拖拽脚本'));

@@ -66,7 +66,7 @@
   --radius-inner: 16px;              /* 内部模块（允许范围 14–18px） */
   --radius-btn-reset: 15px;          /* 顶栏重做实验胶囊 */
   --radius-step-card: 8px;           /* 步骤头部、卡片及嵌入块 */
-  --radius-badge: 4px;               /* 状态标签小圆角 */
+  --radius-badge: 2px 8px 2px 8px;   /* Figma 状态标签斜叶圆角（左上/右下2px，右上/左下8px） */
   --radius-pill: 9999px;             /* 胶囊标签 */
 
   /* === 排版 === */

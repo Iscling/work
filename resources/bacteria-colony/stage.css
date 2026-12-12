@@ -4,17 +4,11 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: linear-gradient(180deg, #FBFDFF 0%, #F4F8FC 74%, #E6EFF9 74%, #EDF3FA 100%);
+  background: transparent;
 }
 
 .bac-bench-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 74%;
-  height: 2px;
-  background: rgba(11, 18, 36, 0.06);
-  pointer-events: none;
+  display: none;
 }
 
 .bac-equip {

@@ -5,6 +5,8 @@
     "subtitle": "观察红墨水在芹菜茎中的上升与切面染色分布，探究运输水分的结构。",
     "resetMode": "experiment",
     "hierarchyMode": "multi-step",
+    "visualMode": "schematic-only",
+    "schematicReason": "工作流早期多步骤与时间滑块/开关交互机制验证样板；新正式实验须使用默认 photorealistic 棚拍素材",
     "showBackButton": true
   },
   "tasks": [

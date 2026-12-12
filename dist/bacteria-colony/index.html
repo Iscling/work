@@ -73,7 +73,7 @@
   --radius-inner: 16px;              /* 内部模块（允许范围 14–18px） */
   --radius-btn-reset: 15px;          /* 顶栏重做实验胶囊 */
   --radius-step-card: 8px;           /* 步骤头部、卡片及嵌入块 */
-  --radius-badge: 4px;               /* 状态标签小圆角 */
+  --radius-badge: 2px 8px 2px 8px;   /* Figma 状态标签斜叶圆角（左上/右下2px，右上/左下8px） */
   --radius-pill: 9999px;             /* 胶囊标签 */
 
   /* === 排版 === */
@@ -338,18 +338,19 @@ body.using-keyboard :focus {
   flex: 0 0 auto;
 }
 
-/* 顶栏重做实验胶囊（88×30 视觉，44px 触控热区） */
+/* 顶栏重做实验胶囊（严格 88×30 视觉，44px 触控热区，Figma 顺时针圆箭头+白底微影） */
 .btn-reset-exp {
   position: relative;
   width: var(--task-reset-button-width);
   height: var(--task-reset-button-height);
-  padding: 5px 12px;
+  padding: 5px 10px;
   border-radius: var(--radius-btn-reset);
-  border: 1px solid var(--system-gray-divider);
+  border: 1px solid rgba(11, 18, 36, 0.08);
   background: var(--surface);
-  color: var(--system-gray-2);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  color: var(--system-gray-3);
   font-size: var(--text-xs);
-  font-weight: var(--font-weight-bold);
+  font-weight: 600;
   line-height: var(--leading-tight);
   display: flex;
   align-items: center;
@@ -374,9 +375,10 @@ body.using-keyboard :focus {
 }
 
 .btn-reset-exp:disabled {
-  background: var(--system-gray-6);
-  border-color: var(--system-gray-divider);
-  color: var(--system-gray-disabled);
+  background: rgba(255, 255, 255, 0.72);
+  border-color: rgba(11, 18, 36, 0.06);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
+  color: rgba(11, 18, 36, 0.28);
 }
 
 .btn-reset-exp:not(:disabled):hover {
@@ -417,7 +419,7 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   border-radius: var(--radius-outer);
   background: var(--task-panel-bg);
   border: 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.04), inset 0 0 0 1px rgba(255, 255, 255, 0.85);
   overflow: hidden;
 }
 
@@ -433,11 +435,12 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   pointer-events: none;
 }
 
-/* 左侧步骤总览头部（宽242，高≥82，圆角8，内边距12） */
+/* 左侧步骤总览头部（宽242，高≥82，圆角8，内边距12，与卡片列表间距8；严禁放状态标签） */
 .task-header {
   flex: 0 0 auto;
   width: var(--task-list-width);
   min-height: var(--task-header-height);
+  margin-bottom: var(--task-card-gap);
   padding: 12px;
   border-radius: var(--radius-step-card);
   display: flex;
@@ -447,17 +450,22 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 .task-header-top {
   display: flex;
   align-items: center;
-  min-height: 20px;
+  min-height: 16px;
 }
 
-.task-header-title-wrap {
+.task-progress-label,
+.task-header-sep {
+  flex: 0 0 auto;
+  font-size: var(--task-header-progress-font-size);
+  line-height: 16px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-2);
+  white-space: nowrap;
+}
+
+.task-header-title {
   flex: 1 1 auto;
   min-width: 0;
-  display: flex;
-  align-items: center;
-}
-
-.task-progress-label {
   font-size: var(--task-header-progress-font-size);
   line-height: 16px;
   font-weight: var(--font-weight-bold);
@@ -465,10 +473,6 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.task-header-state {
-  margin-left: 6px;
 }
 
 /* 步骤重置图标按钮（仅 resetMode=step 渲染；干净态占位隐身不跳位） */
@@ -544,6 +548,7 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 .task-card.is-idle {
   min-height: var(--task-card-collapsed-height);
   border: 0;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
 }
 
 .task-card.is-current {
@@ -562,7 +567,7 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 }
 
 .task-card.is-current .task-card-head {
-  padding: 10px 10px 0 10px;
+  padding: 12px 12px 0 12px;
   min-height: 28px;
 }
 
@@ -572,8 +577,11 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   border-radius: 50%;
   margin-right: 8px;
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: var(--text-2xs);
-  line-height: 16px;
+  line-height: 1;
   font-weight: var(--font-weight-bold);
   text-align: center;
 }
@@ -614,11 +622,14 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   color: var(--system-gray-4);
 }
 
-/* 状态标签（已完成 / 进行中 / 未开始） */
+/* 状态标签（已完成 / 进行中 / 未开始：Figma 42×16 斜叶不对称圆角 2px 8px 2px 8px） */
 .state-tag {
   flex: 0 0 auto;
-  display: inline-block;
-  min-height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 16px;
   padding: 0 6px;
   border-radius: var(--radius-badge);
   font-size: var(--task-state-label-font-size);
@@ -641,16 +652,16 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 .state-tag.idle {
   background: transparent;
   color: var(--task-state-idle);
-  padding: 0 2px;
+  padding: 0 6px;
 }
 
-/* 进行中卡片内容区（支持全部 5 种合法组合） */
+/* 进行中卡片内容区（border 2 + padding 12 = 14px，净宽严格 214px，支持全部 5 种合法组合） */
 .task-card-body {
-  padding: 12px 10px 12px 10px;
+  padding: 12px;
 }
 
 .task-card-desc {
-  width: 214px;
+  width: 100%;
   margin: 0;
   font-size: var(--text-2xs);
   line-height: 15px;
@@ -667,9 +678,9 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   margin-top: 0;
 }
 
-/* 嵌入文字信息块（宽214，蓝灰底，圆角8，内边距12） */
+/* 嵌入文字信息块（净宽214，蓝灰底，圆角8，内边距12，18px紧密行距） */
 .task-info-block {
-  width: 214px;
+  width: 100%;
   padding: 12px;
   border-radius: var(--radius-step-card);
   background: var(--task-content-subtle-bg);
@@ -693,8 +704,8 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   font-size: var(--text-xs);
   line-height: 18px;
   font-weight: var(--font-weight-regular);
-  color: var(--system-gray-2);
-  margin-bottom: 4px;
+  color: var(--system-gray-3);
+  margin-bottom: 0;
 }
 
 .task-info-row:last-child {
@@ -739,9 +750,9 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   font-weight: var(--font-weight-bold);
 }
 
-/* 嵌入表格块（宽214，淡黄底，2-4列，行高26，横向可滚） */
+/* 嵌入表格块（净宽214，淡黄底，2-4列，行高26，首尾列齐边，横向可滚） */
 .task-table-block {
-  width: 214px;
+  width: 100%;
   padding: 12px;
   border-radius: var(--radius-step-card);
   background: var(--task-state-warning-bg);
@@ -749,7 +760,7 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 }
 
 .task-table-title {
-  margin: 0 0 8px 0;
+  margin: 0 0 6px 0;
   font-size: var(--text-xs);
   line-height: 16px;
   font-weight: var(--font-weight-bold);
@@ -770,7 +781,7 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   color: var(--system-gray-4);
   text-align: left;
   white-space: nowrap;
-  border-bottom: 1px solid var(--system-gray-divider);
+  border-bottom: 1px solid rgba(11, 18, 36, 0.08);
 }
 
 .task-table td {
@@ -782,7 +793,17 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   color: var(--system-gray-2);
   text-align: left;
   white-space: nowrap;
-  border-bottom: 1px solid var(--system-gray-divider);
+  border-bottom: 1px solid rgba(11, 18, 36, 0.08);
+}
+
+.task-table th:first-child,
+.task-table td:first-child {
+  padding-left: 0;
+}
+
+.task-table th:last-child,
+.task-table td:last-child {
+  padding-right: 0;
 }
 
 .task-table tbody tr:last-child td {
@@ -795,7 +816,9 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 /* 二级步骤条（严格隔离于 [data-task-hierarchy="multi-step"]） */
 [data-task-hierarchy="multi-step"] .substep-list {
   list-style: none;
-  margin: 0;
+  margin-right: 0;
+  margin-bottom: 0;
+  margin-left: 0;
   padding: 0;
 }
 
@@ -815,12 +838,10 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   content: '';
   position: absolute;
   left: 5.5px;
-  top: 15px;
-  bottom: -3px;
-  width: 1px;
-  background: var(--system-gray-divider);
-  transform: scaleX(0.5);
-  transform-origin: left center;
+  top: 16px;
+  bottom: -2px;
+  width: 0;
+  border-left: 1px dashed rgba(11, 18, 36, 0.16);
 }
 
 [data-task-hierarchy="multi-step"] .substep-node {
@@ -1110,10 +1131,11 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   padding: 0 20px;
   margin-left: 10px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--system-blue-fill) 0%, var(--system-blue) 100%);
+  background: linear-gradient(90deg, #46A0FF 0%, #2B87FF 52%, #146AFF 100%);
+  box-shadow: 0 4px 12px rgba(24, 112, 255, 0.28);
   color: #FFFFFF;
   font-size: var(--text-md);
-  font-weight: var(--font-weight-bold);
+  font-weight: 500;
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -1127,6 +1149,7 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 
 .btn-action.kind-secondary {
   background: var(--surface);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
   color: var(--system-gray-2);
   border: 1px solid var(--system-gray-divider);
 }
@@ -1139,28 +1162,42 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 
 .btn-action:disabled {
   background: var(--system-gray-6);
+  box-shadow: none;
   color: var(--system-gray-disabled);
   border: 1px solid var(--system-gray-divider);
 }
 
-/* 流程按钮（下一步 / 完成）：视觉 96×32，热区高 44 */
+/* 流程按钮（下一步 / 完成）：Figma Buttons_light 96×32，左浅亮蓝到右钴蓝渐变+蓝色微光投影，热区高 44 */
 .btn-flow {
   position: absolute;
   right: 32px;
   bottom: 32px;
-  width: var(--task-primary-button-width);
+  min-width: var(--task-primary-button-width);
+  width: auto;
   height: var(--task-primary-button-height);
   padding: 0 18px;
   border-radius: 16px;
-  background: linear-gradient(90deg, var(--system-blue-fill) 0%, var(--system-blue) 100%);
+  background: linear-gradient(90deg, #46A0FF 0%, #2B87FF 52%, #146AFF 100%);
+  box-shadow: 0 4px 12px rgba(24, 112, 255, 0.34);
   color: #FFFFFF;
   font-size: var(--text-md);
-  font-weight: var(--font-weight-bold);
+  font-weight: 500;
   line-height: var(--leading-tight);
+  letter-spacing: 0.2px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   white-space: nowrap;
+}
+
+.btn-flow:not(:disabled):hover {
+  background: linear-gradient(90deg, #56AAFF 0%, #3792FF 52%, #1E73FF 100%);
+  box-shadow: 0 5px 14px rgba(24, 112, 255, 0.40);
+}
+
+.btn-flow:not(:disabled):active {
+  background: linear-gradient(90deg, #328CF2 0%, #1668E8 100%);
+  box-shadow: 0 2px 8px rgba(24, 112, 255, 0.28);
 }
 
 .btn-flow::after {
@@ -1175,13 +1212,14 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
 .btn-flow-arrow {
   width: 12px;
   height: 12px;
-  margin-left: 2px;
+  margin-left: 4px;
   flex: 0 0 auto;
   display: block;
 }
 
 .btn-flow:disabled {
   background: var(--system-gray-divider);
+  box-shadow: none;
   color: var(--system-gray-disabled);
 }
 
@@ -1465,17 +1503,11 @@ html.is-reduced-motion *::after {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: linear-gradient(180deg, #FBFDFF 0%, #F4F8FC 74%, #E6EFF9 74%, #EDF3FA 100%);
+  background: transparent;
 }
 
 .bac-bench-line {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 74%;
-  height: 2px;
-  background: rgba(11, 18, 36, 0.06);
-  pointer-events: none;
+  display: none;
 }
 
 .bac-equip {
@@ -1634,7 +1666,7 @@ html.is-reduced-motion *::after {
         <button class="nav-back" id="btnBack" type="button" aria-label="返回">
           <span class="nav-back-circle" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M10.5 3L5.5 8L10.5 13" stroke="#0B1224" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M10.2 3.2L5.4 8L10.2 12.8" stroke="#0B1224" stroke-opacity="0.78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </span>
         </button>
@@ -1642,8 +1674,9 @@ html.is-reduced-motion *::after {
       <h1 class="nav-title" id="navTitle" title="培养并观察细菌菌落">培养并观察细菌菌落</h1>
       <div class="nav-right" id="navRight">
         <button class="btn-reset-exp is-hidden" id="btnResetExp" type="button" disabled aria-label="重做实验" title="重做实验">
-          <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-            <path d="M2.2 6A3.8 3.8 0 1 0 3.3 3.3L2 4.5M2 2.2V4.5H4.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M11.6 7a4.6 4.6 0 1 1-1.35-3.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M11.35 1.85L11.75 5.15L8.45 4.75Z" fill="currentColor"/>
           </svg>
           <span>重做实验</span>
         </button>
@@ -1654,11 +1687,10 @@ html.is-reduced-motion *::after {
       <aside class="task-panel" id="taskPanel" aria-label="实验任务板块">
         <div class="task-panel-inner" id="taskPanelInner">
           <div class="task-header" id="taskHeader">
-            <div class="task-header-top">
-              <div class="task-header-title-wrap">
-                <span class="task-progress-label" id="taskProgressLabel"></span>
-                <span class="state-tag task-header-state is-hidden" id="taskHeaderState"></span>
-              </div>
+            <div class="task-header-top" id="taskHeaderTop">
+              <span class="task-progress-label" id="taskProgressLabel"></span>
+              <span class="task-header-sep" id="taskHeaderSep" aria-hidden="true">：</span>
+              <span class="task-header-title" id="taskHeaderTitle"></span>
               <button class="btn-reset-step is-hidden is-invisible" id="btnResetStep" type="button" aria-label="重置当前步骤" title="重置当前步骤">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M5 12a7 7 0 1 0 2.1-5L5 9.1M5 5v4.1h4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1700,7 +1732,7 @@ html.is-reduced-motion *::after {
           <button class="btn-flow is-hidden" id="btnFlow" type="button">
             <span id="btnFlowText">下一步</span>
             <svg class="btn-flow-arrow" id="btnFlowArrow" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-              <path d="M4.5 2.5L8 6L4.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4.2 2.4L7.8 6L4.2 9.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
         </div>
@@ -1752,7 +1784,8 @@ html.is-reduced-motion *::after {
   </div>
   <!-- tx-task-experiment-shell-end -->
 
-  <script id="tx-content-data" type="application/json">{"meta":{"id":"bacteria-colony","title":"培养并观察细菌菌落","subtitle":"遵循无菌操作规范，依次完成标注、接种划线、倒置培养与菌落观察。","resetMode":"step","hierarchyMode":"single","showBackButton":true},"tasks":[{"id":"label-dish","title":"皿底标注日期","description":"用记号笔在培养皿皿底标注日期与组别，不能写在皿盖上。","infoBlock":{"title":"标注规范记录","mode":"kv","items":[{"label":"标注位置","value":"待标注","tone":"default"},{"label":"规范判定","value":"请点击培养皿皿底","tone":"blue"}]},"interaction":{"kind":"equipment-click","target":"petri-dish"}},{"id":"flame-loop","title":"灼烧冷却接种环","description":"将接种环移至酒精灯外焰灼烧至红热，再在火焰旁冷却避免烫死菌种。","infoBlock":{"title":"灭菌状态","mode":"kv","items":[{"label":"灼烧灭菌","value":"未灼烧","tone":"default"},{"label":"环温状态","value":"常温","tone":"default"}]},"interaction":{"kind":"equipment-drag","target":"alcohol-flame"}},{"id":"dip-broth","title":"开塞蘸取菌液","description":"点击拔开试管棉塞，将已冷却的接种环拖至试管口蘸取一环菌液。","interaction":{"kind":"equipment-drag","target":"test-tube"}},{"id":"streak-agar","title":"平板三区划线","description":"在琼脂平板上依次划出一区、二区、三区平行折线，逐区稀释菌体。","infoBlock":{"title":"划线分区进度","mode":"kv","items":[{"label":"一区（密集）","value":"待划线","tone":"blue"},{"label":"二区（稀释）","value":"未开始","tone":"default"},{"label":"三区（分离）","value":"未开始","tone":"default"}]},"interaction":{"kind":"equipment-draw","target":"agar-plate"}},{"id":"invert-incubate","title":"倒置恒温培养","description":"先开启右上角“培养皿倒置”开关，再将培养皿拖入 37℃ 培养箱培养 24 小时。","tableBlock":{"title":"三区菌落观察记录","columns":[{"key":"zone","label":"分区"},{"key":"density","label":"密度","align":"center"},{"key":"single","label":"单菌落","align":"right"}],"rows":[{"zone":"一区","density":"待培养","single":"待观察"},{"zone":"二区","density":"待培养","single":"待观察"},{"zone":"三区","density":"待培养","single":"待观察"}]},"interaction":{"kind":"equipment-drag","target":"incubator"}},{"id":"discuss-colony","title":"菌落观察与讨论","description":"观察培养 24 小时后的三区菌落分布，思考培养皿为何必须倒置培养。","tableBlock":{"title":"三区菌落观察记录","columns":[{"key":"zone","label":"分区"},{"key":"density","label":"密度","align":"center"},{"key":"single","label":"单菌落","align":"right"}],"rows":[{"zone":"一区","density":"连片密集","single":"无"},{"zone":"二区","density":"间距增大","single":"少量"},{"zone":"三区","density":"稀疏分散","single":"清晰独立"}]},"interaction":{"kind":"qa","reason":"基于亲手培养获得的三区菌落图像完成核心原理归纳"}}],"summary":{"title":"细菌培养与菌落观察完成","coreConclusion":"平板划线法通过多次灼烧冷却与逐区稀释分离出单个菌落，37℃ 倒置培养可防止皿盖冷凝水滴落污染培养基。","conclusionCards":[{"title":"无菌与冷却规范","content":"接种环每次划线前后都须外焰灼烧灭菌，且必须在火焰旁冷却后再蘸菌，防止高温杀死目标菌种。"},{"title":"逐区稀释得单菌落","content":"一区菌苔密集、二区逐渐分散、三区出现彼此分开的独立单菌落，便于观察菌落形态特征。"},{"title":"倒置培养防污染","content":"培养皿底朝上倒置培养可避免皿盖内壁凝结的水珠滴入琼脂冲散菌落，且标记写在皿底不易混淆。"}]}}</script>
+  <script id="tx-content-data" type="application/json">{"meta":{"id":"bacteria-colony","title":"培养并观察细菌菌落","subtitle":"遵循无菌操作规范，依次完成标注、接种划线、倒置培养与菌落观察。","resetMode":"step","hierarchyMode":"single","visualMode":"schematic-only","schematicReason":"工作流早期单层步骤交互与 Canvas 三区划线机制验证样板；新正式实验须使用默认 photorealistic 棚拍素材","showBackButton":true},"tasks":[{"id":"label-dish","title":"皿底标注日期","description":"用记号笔在培养皿皿底标注日期与组别，不能写在皿盖上。","infoBlock":{"title":"标注规范记录","mode":"kv","items":[{"label":"标注位置","value":"待标注","tone":"default"},{"label":"规范判定","value":"请点击培养皿皿底","tone":"blue"}]},"interaction":{"kind":"equipment-click","target":"petri-dish"}},{"id":"flame-loop","title":"灼烧冷却接种环","description":"将接种环移至酒精灯外焰灼烧至红热，再在火焰旁冷却避免烫死菌种。","infoBlock":{"title":"灭菌状态","mode":"kv","items":[{"label":"灼烧灭菌","value":"未灼烧","tone":"default"},{"label":"环温状态","value":"常温","tone":"default"}]},"interaction":{"kind":"equipment-drag","target":"alcohol-flame"}},{"id":"dip-broth","title":"开塞蘸取菌液","description":"点击拔开试管棉塞，将已冷却的接种环拖至试管口蘸取一环菌液。","interaction":{"kind":"equipment-drag","target":"test-tube"}},{"id":"streak-agar","title":"平板三区划线","description":"在琼脂平板上依次划出一区、二区、三区平行折线，逐区稀释菌体。","infoBlock":{"title":"划线分区进度","mode":"kv","items":[{"label":"一区（密集）","value":"待划线","tone":"blue"},{"label":"二区（稀释）","value":"未开始","tone":"default"},{"label":"三区（分离）","value":"未开始","tone":"default"}]},"interaction":{"kind":"equipment-draw","target":"agar-plate"}},{"id":"invert-incubate","title":"倒置恒温培养","description":"先开启右上角“培养皿倒置”开关，再将培养皿拖入 37℃ 培养箱培养 24 小时。","tableBlock":{"title":"三区菌落观察记录","columns":[{"key":"zone","label":"分区"},{"key":"density","label":"密度","align":"center"},{"key":"single","label":"单菌落","align":"right"}],"rows":[{"zone":"一区","density":"待培养","single":"待观察"},{"zone":"二区","density":"待培养","single":"待观察"},{"zone":"三区","density":"待培养","single":"待观察"}]},"interaction":{"kind":"equipment-drag","target":"incubator"}},{"id":"discuss-colony","title":"菌落观察与讨论","description":"观察培养 24 小时后的三区菌落分布，思考培养皿为何必须倒置培养。","tableBlock":{"title":"三区菌落观察记录","columns":[{"key":"zone","label":"分区"},{"key":"density","label":"密度","align":"center"},{"key":"single","label":"单菌落","align":"right"}],"rows":[{"zone":"一区","density":"连片密集","single":"无"},{"zone":"二区","density":"间距增大","single":"少量"},{"zone":"三区","density":"稀疏分散","single":"清晰独立"}]},"interaction":{"kind":"qa","reason":"基于亲手培养获得的三区菌落图像完成核心原理归纳"}}],"summary":{"title":"细菌培养与菌落观察完成","coreConclusion":"平板划线法通过多次灼烧冷却与逐区稀释分离出单个菌落，37℃ 倒置培养可防止皿盖冷凝水滴落污染培养基。","conclusionCards":[{"title":"无菌与冷却规范","content":"接种环每次划线前后都须外焰灼烧灭菌，且必须在火焰旁冷却后再蘸菌，防止高温杀死目标菌种。"},{"title":"逐区稀释得单菌落","content":"一区菌苔密集、二区逐渐分散、三区出现彼此分开的独立单菌落，便于观察菌落形态特征。"},{"title":"倒置培养防污染","content":"培养皿底朝上倒置培养可避免皿盖内壁凝结的水珠滴入琼脂冲散菌落，且标记写在皿底不易混淆。"}]}}</script>
+  <script id="tx-assets-data" type="application/json">{}</script>
   <script id="tx-runtime-clock">
 (function (global) {
   'use strict';
@@ -2178,7 +2211,6 @@ html.is-reduced-motion *::after {
       global.removeEventListener('touchend', onTouchEnd, true);
       global.removeEventListener('touchcancel', onTouchCancel, true);
       global.removeEventListener('pointercancel', onPointerCancel, true);
-      global.removeEventListener('lostpointercapture', onPointerCancel, true);
     }
 
     function finishDragCleanup(restoreOrigin) {
@@ -2225,6 +2257,11 @@ html.is-reduced-motion *::after {
       var d = finishDragCleanup(false);
       if (!d) return;
       if (!d.moved) {
+        if (typeof d.cfg.onTap === 'function') {
+          clearSelected();
+          d.cfg.onTap();
+          return;
+        }
         // 点选兜底：轻点选中源器材
         if (selectedId === d.id) {
           clearSelected();
@@ -2314,7 +2351,6 @@ html.is-reduced-motion *::after {
         global.addEventListener('touchcancel', onTouchCancel, true);
       }
       global.addEventListener('pointercancel', onPointerCancel, true);
-      global.addEventListener('lostpointercapture', onPointerCancel, true);
     }
 
     // 舞台点击兜底：已点选源器材 → 点有效目标区域即完成放置
@@ -2360,6 +2396,8 @@ html.is-reduced-motion *::after {
       function onTouchStart(e) {
         lastTouchTime = Date.now();
         if (e.touches && e.touches.length > 1) return;
+        if (activeDrag || activeMotion || isModalOpen()) return;
+        if (cfg.enabled === false || !isTargetEligible(cfg.id)) return;
         var t = e.changedTouches && e.changedTouches[0];
         if (!t) return;
         if (e.cancelable !== false) e.preventDefault();
@@ -2658,6 +2696,8 @@ html.is-reduced-motion *::after {
   function mount(manifest) {
     var contentNode = $('tx-content-data');
     var embedded = contentNode ? JSON.parse(contentNode.textContent) : null;
+    var assetsNode = $('tx-assets-data');
+    var embeddedAssets = assetsNode ? JSON.parse(assetsNode.textContent) : {};
     var cfg = manifest || {};
     var meta = cfg.meta || (embedded && embedded.meta) || {};
     var rawTasks = cfg.tasks || (embedded && embedded.tasks) || [];
@@ -2684,7 +2724,7 @@ html.is-reduced-motion *::after {
     var mainLayout = $('mainLayout');
     var taskPanel = $('taskPanel');
     var taskProgressLabel = $('taskProgressLabel');
-    var taskHeaderState = $('taskHeaderState');
+    var taskHeaderTitle = $('taskHeaderTitle');
     var taskHeaderDesc = $('taskHeaderDesc');
     var taskList = $('taskList');
     var btnCollapse = $('btnCollapse');
@@ -3053,7 +3093,10 @@ html.is-reduced-motion *::after {
           li.className = 'task-info-row is-kv';
           var lbl = document.createElement('span');
           lbl.className = 'task-info-label';
-          lbl.textContent = it.label;
+          var rawLbl = String(it.label);
+          lbl.textContent = (rawLbl.charAt(rawLbl.length - 1) === '：' || rawLbl.charAt(rawLbl.length - 1) === ':')
+            ? rawLbl
+            : (rawLbl + '：');
           var val = document.createElement('span');
           val.className = 'task-info-val' + (it.tone ? ' tone-' + it.tone : '');
           val.textContent = it.value;
@@ -3226,21 +3269,23 @@ html.is-reduced-motion *::after {
       if (!cur) return;
 
       if (isMultiStep) {
-        // 多步骤模式固定“任务 N / 总任务数” + 独立状态标签
+        // 多步骤模式：严格对齐 Figma 左侧顶部结构（无状态胶囊，单行呈现“任务 N / M：任务名称”）
+        var multiTitle = allCompleted ? '全部任务已完成' : cur.title;
         taskProgressLabel.textContent = '任务 ' + (currentTaskIdx + 1) + ' / ' + tasks.length;
-        taskHeaderState.classList.remove('is-hidden');
-        if (allCompleted || isTaskComplete(currentTaskIdx)) {
-          taskHeaderState.className = 'state-tag task-header-state complete';
-          taskHeaderState.textContent = '已完成';
-        } else {
-          taskHeaderState.className = 'state-tag task-header-state progress';
-          taskHeaderState.textContent = '进行中';
+        if (taskHeaderTitle) {
+          taskHeaderTitle.textContent = multiTitle;
+          taskHeaderTitle.setAttribute('title', multiTitle);
+          taskHeaderTitle.classList.remove('is-hidden');
         }
       } else {
-        taskHeaderState.classList.add('is-hidden');
-        taskProgressLabel.textContent = allCompleted
-          ? ('步骤 ' + tasks.length + '/' + tasks.length + ': 已完成')
-          : ('步骤' + (currentTaskIdx + 1) + '/' + tasks.length + ': ' + cur.title);
+        // 单层模式：严格对齐 Figma 骨架“步骤1/7：准备与标记”同行展示（无状态胶囊）
+        var singleTitle = allCompleted ? '已完成' : cur.title;
+        taskProgressLabel.textContent = '步骤' + (allCompleted ? tasks.length : (currentTaskIdx + 1)) + '/' + tasks.length;
+        if (taskHeaderTitle) {
+          taskHeaderTitle.textContent = singleTitle;
+          taskHeaderTitle.setAttribute('title', singleTitle);
+          taskHeaderTitle.classList.remove('is-hidden');
+        }
       }
       taskHeaderDesc.textContent = cur.headerDesc || meta.subtitle || cur.description || '';
 
@@ -3819,6 +3864,11 @@ html.is-reduced-motion *::after {
           observerSpecs[id] = spec;
         }
         renderObserverLabels();
+      },
+
+      asset: function (name) {
+        if (!name) return '';
+        return embeddedAssets && embeddedAssets[name] ? embeddedAssets[name] : '';
       },
 
       isReducedMotion: isReducedMotion,

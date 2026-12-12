@@ -5,6 +5,8 @@
     "subtitle": "遵循无菌操作规范，依次完成标注、接种划线、倒置培养与菌落观察。",
     "resetMode": "step",
     "hierarchyMode": "single",
+    "visualMode": "schematic-only",
+    "schematicReason": "工作流早期单层步骤交互与 Canvas 三区划线机制验证样板；新正式实验须使用默认 photorealistic 棚拍素材",
     "showBackButton": true
   },
   "tasks": [

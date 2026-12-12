@@ -51,9 +51,57 @@ export async function runG5(htmlPath, sharedBrowser) {
         }
       }
 
-      // 多步骤模式严格隔离校验
-      const progText = document.getElementById('taskProgressLabel').textContent.trim();
+      // 多步骤模式严格隔离校验 + Figma 左侧面板全量高保真校验（C11/C12）
+      const headerEl = document.getElementById('taskHeader');
+      const progEl = document.getElementById('taskProgressLabel');
+      const sepEl = document.getElementById('taskHeaderSep');
+      const headerTitleEl = document.getElementById('taskHeaderTitle');
+      const progText = progEl ? progEl.textContent.trim() : '';
+      const sepText = sepEl ? sepEl.textContent.trim() : '';
+      const headerTitleText = headerTitleEl ? headerTitleEl.textContent.trim() : '';
       const subNodes = document.querySelectorAll('.substep-list, .substep-item');
+
+      // 1) 左侧头部严禁出现状态标签胶囊（对齐 Figma 原稿，状态胶囊仅在步骤卡片上出现）
+      if (headerEl && headerEl.querySelector('.state-tag')) {
+        probs.push({ code: 'G5_HEADER_STATE_FORBIDDEN', field: '#taskHeader', msg: '左侧头部进度栏不得放置状态胶囊（进行中/已完成仅可出现在步骤卡片右侧）' });
+      }
+      // 2) 进度与标题必须存在且严格同一行
+      if (!headerTitleEl || !headerTitleText || headerTitleEl.classList.contains('is-hidden')) {
+        probs.push({ code: 'G5_HEADER_TITLE_MISSING', field: '#taskHeaderTitle', msg: '左侧头部缺少当前步骤/任务标题（按 C11 须与进度同行展示）' });
+      } else if (progEl) {
+        const pr = progEl.getBoundingClientRect();
+        const tr = headerTitleEl.getBoundingClientRect();
+        if (Math.abs(pr.top - tr.top) > 3 || pr.height > 22 || tr.height > 22) {
+          probs.push({
+            code: 'G5_HEADER_NOT_SINGLE_LINE',
+            field: '#taskHeaderTop',
+            msg: `左侧头部进度与标题未在同一行（progTop=${pr.top.toFixed(1)}, titleTop=${tr.top.toFixed(1)}, titleH=${tr.height.toFixed(1)}）`
+          });
+        }
+      }
+      // 3) 卡片状态标签必须为 Figma 斜叶不对称圆角（2px 8px 2px 8px）
+      const badgeEl = document.querySelector('#taskList .state-tag.progress, #taskList .state-tag.complete');
+      if (badgeEl) {
+        const bs = window.getComputedStyle(badgeEl);
+        if (bs.borderTopLeftRadius !== '2px' || bs.borderTopRightRadius !== '8px' ||
+            bs.borderBottomRightRadius !== '2px' || bs.borderBottomLeftRadius !== '8px') {
+          probs.push({
+            code: 'G5_STATE_TAG_RADIUS',
+            field: '.state-tag',
+            msg: `步骤状态标签圆角须为 Figma 斜叶形 2px 8px 2px 8px，实测 ${bs.borderTopLeftRadius} ${bs.borderTopRightRadius} ${bs.borderBottomRightRadius} ${bs.borderBottomLeftRadius}`
+          });
+        }
+      }
+      // 4) 进行中卡片内容区左右内边距 12px，净宽严格 214px 齐平
+      const curBody = document.querySelector('#taskList .task-card.is-current .task-card-body');
+      if (curBody) {
+        const bcs = window.getComputedStyle(curBody);
+        const innerW = curBody.clientWidth - parseFloat(bcs.paddingLeft) - parseFloat(bcs.paddingRight);
+        if (Math.abs(innerW - 214) > 1.5) {
+          probs.push({ code: 'G5_CURRENT_CARD_WIDTH', field: '.task-card-body', msg: `进行中卡片内容净宽应为 214px，实测 ${innerW.toFixed(1)}px` });
+        }
+      }
+
       if (st.hierarchyMode === 'multi-step') {
         if (panel.getAttribute('data-task-hierarchy') !== 'multi-step') {
           probs.push({ code: 'G5_MULTI_ATTR', field: '#taskPanel', msg: '多步骤模式缺少 data-task-hierarchy="multi-step"' });
@@ -63,6 +111,14 @@ export async function runG5(htmlPath, sharedBrowser) {
         }
         if (subNodes.length === 0) {
           probs.push({ code: 'G5_MULTI_SUBSTEPS', field: '.substep-list', msg: '多步骤模式当前卡未渲染二级步骤条' });
+        } else {
+          const firstSub = document.querySelector('.substep-item:not(:last-child)');
+          if (firstSub) {
+            const ls = window.getComputedStyle(firstSub, '::before');
+            if (ls.borderLeftStyle !== 'dashed') {
+              probs.push({ code: 'G5_SUBSTEP_LINE_STYLE', field: '.substep-item::before', msg: `二级步骤纵向连接线须为虚线（dashed），实测 "${ls.borderLeftStyle}"` });
+            }
+          }
         }
       } else {
         if (panel.hasAttribute('data-task-hierarchy')) {
@@ -73,6 +129,10 @@ export async function runG5(htmlPath, sharedBrowser) {
         }
         if (/^任务\s+\d+\s*\/\s*\d+/.test(progText)) {
           probs.push({ code: 'G5_SINGLE_LEAK_TEXT', field: '#taskProgressLabel', msg: `单层模式残留了多步骤文案 "${progText}"` });
+        }
+        const combinedSingle = `${progText}${sepText}${headerTitleText}`;
+        if (!/^步骤\d+\/\d+[：:]\s*\S+/.test(combinedSingle)) {
+          probs.push({ code: 'G5_HEADER_TITLE_MISSING', field: '#taskProgressLabel', msg: `单层模式左侧头部须同行展示“步骤N/M：步骤标题”，实测 "${combinedSingle}"` });
         }
       }
 

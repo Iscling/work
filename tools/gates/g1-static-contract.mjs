@@ -96,6 +96,16 @@ export function runG1(htmlPath) {
       if (/calc\(\s*50%\s*[+-]/.test(css)) {
         issues.push(makeIssue('G1_FAKE_CENTER', 'G1', s.id, '舞台样式发现 calc(50% ± 偏移) 假居中写法', '使用 Flex 或 left:50% + translateX(-50%) 真居中'));
       }
+      // 禁止在右侧纯白舞台内硬切全宽底部桌面渐变色带（如 72%, #E5EFF9 72%）
+      if (/linear-gradient\(\s*180deg[^)]*(\d{2})%\s*,[^)]*\1%/i.test(css)) {
+        issues.push(makeIssue(
+          'G1_STAGE_BENCH_BAND',
+          'G1',
+          s.id,
+          '舞台样式发现硬切分全宽桌面渐变色带（会破坏右侧纯白卡片视觉一致性）',
+          '将舞台背景设为 background: transparent 透出纯白底色，不要画全宽底部色带'
+        ));
+      }
     }
   }
 
@@ -146,6 +156,73 @@ export function runG1(htmlPath) {
       const contentEmoji = findDisallowedEmoji(JSON.stringify(parsed));
       if (contentEmoji.length) {
         issues.push(makeIssue('G1_EMOJI_CONTENT', 'G1', 'content.json', `实验文案含禁止 emoji: ${contentEmoji.join(', ')}`, '删除装饰性 emoji'));
+      }
+
+      // 5.1 核验真实专业实验器材写实素材已随产物内嵌或完整落盘（默认强制，杜绝卡通 SVG 偷工减料）
+      if (parsed.meta && parsed.meta.visualMode !== 'schematic-only') {
+        const assetsMatch = rawHtml.match(/<script\b[^>]*id\s*=\s*["']tx-assets-data["'][^>]*>([\s\S]*?)<\/script>/i);
+        let assetsMap = null;
+        if (!assetsMatch) {
+          issues.push(makeIssue(
+            'G1_REALISTIC_EQUIP_REQUIRED',
+            'G1',
+            'tx-assets-data',
+            '缺少写实器材素材块 #tx-assets-data（物理/生物/化学实验必须使用真实棚拍器材精灵图）',
+            '按 SKILL.md Stage 1.5 生成透明 .webp/.png 并经 build.mjs 构建'
+          ));
+        } else {
+          try {
+            assetsMap = JSON.parse(assetsMatch[1]);
+          } catch (e) {
+            issues.push(makeIssue('G1_ASSETS_PARSE', 'G1', 'tx-assets-data', `#tx-assets-data 解析失败: ${e.message}`, '重新执行 build.mjs'));
+          }
+        }
+        if (assetsMap && Array.isArray(parsed.equipmentAssets)) {
+          for (const ea of parsed.equipmentAssets) {
+            if (!ea || !ea.asset) continue;
+            const val = assetsMap[ea.asset];
+            if (!val || typeof val !== 'string') {
+              issues.push(makeIssue(
+                'G1_EQUIP_ASSET_MISSING',
+                'G1',
+                `equipmentAssets:${ea.id || ea.asset}`,
+                `声明的写实器材素材 "${ea.asset}" 未在 #tx-assets-data 中找到`,
+                `将 ${ea.asset} 放入 resources/<id>/assets/ 并重新构建`
+              ));
+            } else if (/^data:image\/(?:webp|png);base64,/i.test(val)) {
+              const b64 = val.replace(/^data:image\/(?:webp|png);base64,/i, '');
+              const byteLen = Buffer.from(b64, 'base64').length;
+              if (byteLen < 60) {
+                issues.push(makeIssue(
+                  'G1_EQUIP_ASSET_INVALID',
+                  'G1',
+                  `equipmentAssets:${ea.id || ea.asset}`,
+                  `器材素材 "${ea.asset}" 数据过小（${byteLen}B），疑似空图占位`,
+                  '替换为真实的棚拍透明写实器材图'
+                ));
+              }
+            } else if (/^\.?\/?assets\/.+\.(?:webp|png)$/i.test(val)) {
+              const fullAsset = resolve(dirname(htmlPath), val);
+              if (!existsSync(fullAsset)) {
+                issues.push(makeIssue(
+                  'G1_EQUIP_ASSET_404',
+                  'G1',
+                  `equipmentAssets:${ea.id || ea.asset}`,
+                  `外置写实器材素材不存在: ${val}`,
+                  '确保随包拷贝 dist/<id>/assets/'
+                ));
+              }
+            } else {
+              issues.push(makeIssue(
+                'G1_EQUIP_ASSET_INVALID',
+                'G1',
+                `equipmentAssets:${ea.id || ea.asset}`,
+                `器材素材 "${ea.asset}" 必须是有效 .webp/.png 棚拍写实图`,
+                '使用 tools/prepare-asset.py 导出透明 WebP/PNG'
+              ));
+            }
+          }
+        }
       }
     } catch (e) {
       issues.push(makeIssue('G1_CONTENT_PARSE', 'G1', 'tx-content-data', `内嵌 JSON 解析失败: ${e.message}`, '修复 content.json 语法'));

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync } from 'fs';
-import { resolve, join } from 'path';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, readdirSync, statSync } from 'fs';
+import { resolve, join, extname } from 'path';
 import { ROOT_DIR } from './lib/common.mjs';
 import { validateContent } from './lib/content-validator.mjs';
 
@@ -97,10 +97,33 @@ export function buildExperiment(expId, opts = {}) {
     guideHandUri = `data:image/png;base64,${b64}`;
   }
 
-  // 如果实验自带大素材目录 resources/<id>/assets，则原字节复制到 dist/<id>/assets
+  // 扫描实验自带的写实透明素材目录 resources/<id>/assets/（忽略 raw/ 原始高分辨率底图）
+  const MIME_BY_EXT = {
+    '.webp': 'image/webp',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.svg': 'image/svg+xml'
+  };
+  const assetsMap = {};
   const resAssetsDir = join(resDir, 'assets');
   if (existsSync(resAssetsDir)) {
-    cpSync(resAssetsDir, join(outDir, 'assets'), { recursive: true });
+    const entries = readdirSync(resAssetsDir).sort();
+    for (const name of entries) {
+      if (name === 'raw' || name.startsWith('.')) continue;
+      const fullPath = join(resAssetsDir, name);
+      if (!statSync(fullPath).isFile()) continue;
+      const mime = MIME_BY_EXT[extname(name).toLowerCase()];
+      if (!mime) continue;
+      if (opts.externalAssets) {
+        mkdirSync(join(outDir, 'assets'), { recursive: true });
+        cpSync(fullPath, join(outDir, 'assets', name));
+        assetsMap[name] = `./assets/${name}`;
+      } else {
+        const b64 = readFileSync(fullPath).toString('base64');
+        assetsMap[name] = `data:${mime};base64,${b64}`;
+      }
+    }
   }
 
   // 确定性替换（无时间戳、无随机值）
@@ -113,6 +136,7 @@ export function buildExperiment(expId, opts = {}) {
     .replace('{{STAGE_CSS}}', () => stageCss)
     .replace('{{GUIDE_HAND_URI}}', () => guideHandUri)
     .replace('{{CONTENT_JSON}}', () => serializeJsonForScript(content))
+    .replace('{{ASSETS_JSON}}', () => serializeJsonForScript(assetsMap))
     .replace('{{RUNTIME_CLOCK_JS}}', () => clockJs)
     .replace('{{RUNTIME_TOAST_JS}}', () => toastJs)
     .replace('{{RUNTIME_DRAG_JS}}', () => dragJs)

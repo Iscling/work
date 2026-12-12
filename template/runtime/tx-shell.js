@@ -53,6 +53,8 @@
   function mount(manifest) {
     var contentNode = $('tx-content-data');
     var embedded = contentNode ? JSON.parse(contentNode.textContent) : null;
+    var assetsNode = $('tx-assets-data');
+    var embeddedAssets = assetsNode ? JSON.parse(assetsNode.textContent) : {};
     var cfg = manifest || {};
     var meta = cfg.meta || (embedded && embedded.meta) || {};
     var rawTasks = cfg.tasks || (embedded && embedded.tasks) || [];
@@ -79,7 +81,7 @@
     var mainLayout = $('mainLayout');
     var taskPanel = $('taskPanel');
     var taskProgressLabel = $('taskProgressLabel');
-    var taskHeaderState = $('taskHeaderState');
+    var taskHeaderTitle = $('taskHeaderTitle');
     var taskHeaderDesc = $('taskHeaderDesc');
     var taskList = $('taskList');
     var btnCollapse = $('btnCollapse');
@@ -448,7 +450,10 @@
           li.className = 'task-info-row is-kv';
           var lbl = document.createElement('span');
           lbl.className = 'task-info-label';
-          lbl.textContent = it.label;
+          var rawLbl = String(it.label);
+          lbl.textContent = (rawLbl.charAt(rawLbl.length - 1) === '：' || rawLbl.charAt(rawLbl.length - 1) === ':')
+            ? rawLbl
+            : (rawLbl + '：');
           var val = document.createElement('span');
           val.className = 'task-info-val' + (it.tone ? ' tone-' + it.tone : '');
           val.textContent = it.value;
@@ -621,21 +626,23 @@
       if (!cur) return;
 
       if (isMultiStep) {
-        // 多步骤模式固定“任务 N / 总任务数” + 独立状态标签
+        // 多步骤模式：严格对齐 Figma 左侧顶部结构（无状态胶囊，单行呈现“任务 N / M：任务名称”）
+        var multiTitle = allCompleted ? '全部任务已完成' : cur.title;
         taskProgressLabel.textContent = '任务 ' + (currentTaskIdx + 1) + ' / ' + tasks.length;
-        taskHeaderState.classList.remove('is-hidden');
-        if (allCompleted || isTaskComplete(currentTaskIdx)) {
-          taskHeaderState.className = 'state-tag task-header-state complete';
-          taskHeaderState.textContent = '已完成';
-        } else {
-          taskHeaderState.className = 'state-tag task-header-state progress';
-          taskHeaderState.textContent = '进行中';
+        if (taskHeaderTitle) {
+          taskHeaderTitle.textContent = multiTitle;
+          taskHeaderTitle.setAttribute('title', multiTitle);
+          taskHeaderTitle.classList.remove('is-hidden');
         }
       } else {
-        taskHeaderState.classList.add('is-hidden');
-        taskProgressLabel.textContent = allCompleted
-          ? ('步骤 ' + tasks.length + '/' + tasks.length + ': 已完成')
-          : ('步骤' + (currentTaskIdx + 1) + '/' + tasks.length + ': ' + cur.title);
+        // 单层模式：严格对齐 Figma 骨架“步骤1/7：准备与标记”同行展示（无状态胶囊）
+        var singleTitle = allCompleted ? '已完成' : cur.title;
+        taskProgressLabel.textContent = '步骤' + (allCompleted ? tasks.length : (currentTaskIdx + 1)) + '/' + tasks.length;
+        if (taskHeaderTitle) {
+          taskHeaderTitle.textContent = singleTitle;
+          taskHeaderTitle.setAttribute('title', singleTitle);
+          taskHeaderTitle.classList.remove('is-hidden');
+        }
       }
       taskHeaderDesc.textContent = cur.headerDesc || meta.subtitle || cur.description || '';
 
@@ -1214,6 +1221,11 @@
           observerSpecs[id] = spec;
         }
         renderObserverLabels();
+      },
+
+      asset: function (name) {
+        if (!name) return '';
+        return embeddedAssets && embeddedAssets[name] ? embeddedAssets[name] : '';
       },
 
       isReducedMotion: isReducedMotion,

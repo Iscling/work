@@ -1,6 +1,8 @@
 import { makeIssue } from './common.mjs';
 
 const VALID_RESET_MODES = ['experiment', 'step', 'none'];
+const VALID_VISUAL_MODES = ['photorealistic', 'schematic-only'];
+const VALID_PERSPECTIVES = ['front', 'top-down', 'micro'];
 const VALID_INTERACTION_KINDS = [
   'equipment-click',
   'equipment-drag',
@@ -46,6 +48,18 @@ export function validateContent(content) {
     }
     if (meta.showBackButton !== undefined && typeof meta.showBackButton !== 'boolean') {
       issues.push(makeIssue('META_BACK_BOOL', 'S1', 'meta.showBackButton', 'showBackButton 必须为布尔值', '设为 true 或 false'));
+    }
+    if (meta.visualMode !== undefined && VALID_VISUAL_MODES.indexOf(meta.visualMode) === -1) {
+      issues.push(makeIssue('META_VISUAL_MODE', 'S1', 'meta.visualMode', `非法视觉模式 "${meta.visualMode}"`, `仅允许 ${VALID_VISUAL_MODES.join(' | ')}`));
+    }
+    if (meta.visualMode === 'schematic-only' && (!meta.schematicReason || String(meta.schematicReason).trim().length < 6)) {
+      issues.push(makeIssue(
+        'SCHEMATIC_REASON_REQUIRED',
+        'EQ-REALISM',
+        'meta.schematicReason',
+        '声明 visualMode="schematic-only" 时必须填写不少于 6 字的理由（物理/生物/化学实体器材实验严禁使用纯示意图模式）',
+        '改为默认写实模式并配置 equipmentAssets，或如实说明纯抽象示意图场景'
+      ));
     }
   }
 
@@ -186,7 +200,62 @@ export function validateContent(content) {
     }
   }
 
-  // 3. summary 完成总结校验（2-4 张结论卡 + teacherImage alt 成对）
+  // 3. 专业真实实验器材素材清单校验（默认强制 photorealistic，防止退化为简陋卡通 SVG）
+  const isSchematicOnly = meta && meta.visualMode === 'schematic-only';
+  const equipAssets = content.equipmentAssets;
+  if (!isSchematicOnly) {
+    if (!Array.isArray(equipAssets) || equipAssets.length === 0) {
+      issues.push(makeIssue(
+        'EQUIPMENT_ASSETS_REQUIRED',
+        'EQ-REALISM',
+        'equipmentAssets',
+        '实验器材必须模拟真实专业实验室器材：缺少必填的 equipmentAssets 写实器材清单',
+        '按 specs/equipment-realism-standard.md 补充真实器材清单并通过 tools/prepare-asset.py 生成透明 .webp/.png 精灵图'
+      ));
+    } else {
+      const assetIds = new Set();
+      equipAssets.forEach((ea, idx) => {
+        const ep = `equipmentAssets[${idx}]`;
+        if (!ea || typeof ea !== 'object') {
+          issues.push(makeIssue('EQUIPMENT_ASSET_OBJ', 'EQ-REALISM', ep, '器材声明项必须是对象', '填写 id、name、spec、asset、perspective'));
+          return;
+        }
+        if (!ea.id || typeof ea.id !== 'string') {
+          issues.push(makeIssue('EQUIPMENT_ASSET_ID', 'EQ-REALISM', `${ep}.id`, '缺少器材唯一 id', '例如 "beaker-250ml"'));
+        } else if (assetIds.has(ea.id)) {
+          issues.push(makeIssue('EQUIPMENT_ASSET_DUP', 'EQ-REALISM', `${ep}.id`, `器材 id "${ea.id}" 重复`, '保证唯一 id'));
+        } else {
+          assetIds.add(ea.id);
+        }
+        if (!ea.name || typeof ea.name !== 'string' || ea.name.trim().length < 2) {
+          issues.push(makeIssue('EQUIPMENT_ASSET_NAME', 'EQ-REALISM', `${ep}.name`, '缺少专业实验室器材名称', '如“250 mL 高硼硅玻璃烧杯”'));
+        }
+        if (!ea.spec || typeof ea.spec !== 'string' || ea.spec.trim().length < 6) {
+          issues.push(makeIssue('EQUIPMENT_ASSET_SPEC', 'EQ-REALISM', `${ep}.spec`, '缺少具体专业形制规格说明（不少于 6 字）', '写明材质与关键实验室结构特征（如倾倒嘴、刻度线、棉塞等）'));
+        }
+        if (!ea.asset || typeof ea.asset !== 'string' || !/\.(?:webp|png)$/i.test(ea.asset)) {
+          issues.push(makeIssue(
+            'EQUIPMENT_ASSET_RASTER',
+            'EQ-REALISM',
+            `${ep}.asset`,
+            `器材素材 "${ea.asset || ''}" 必须是棚拍写实透明栅格图（.webp 或 .png），禁止用简陋 .svg 冒充主器材`,
+            '通过 image-generator + tools/prepare-asset.py 产出 resources/<id>/assets/*.webp'
+          ));
+        }
+        if (!ea.perspective || VALID_PERSPECTIVES.indexOf(ea.perspective) === -1) {
+          issues.push(makeIssue(
+            'EQUIPMENT_ASSET_PERSPECTIVE',
+            'EQ-REALISM',
+            `${ep}.perspective`,
+            `器材视角 "${ea.perspective || ''}" 缺失或非法`,
+            `必须声明统一视角：${VALID_PERSPECTIVES.join(' | ')}`
+          ));
+        }
+      });
+    }
+  }
+
+  // 4. summary 完成总结校验（2-4 张结论卡 + teacherImage alt 成对）
   const summary = content.summary;
   if (!summary || typeof summary !== 'object') {
     issues.push(makeIssue('SUMMARY_MISSING', 'S4', 'summary', '缺少 summary 完成总结声明', '补充 title、coreConclusion、conclusionCards(2-4张)'));

@@ -8,6 +8,7 @@
 |---|---|
 | 视觉与交互总规范 | [specs/task-experiment-design/SKILL.md](specs/task-experiment-design/SKILL.md) 及 `references/*.md` |
 | 规范与 Figma 工程裁决 | [specs/spec-overrides.md](specs/spec-overrides.md)（C1–C10） |
+| 真实专业器材标准 | [specs/equipment-realism-standard.md](specs/equipment-realism-standard.md)（专业形制/视角/棚拍管线） |
 | AI 制作主技能（完整流程与 API） | [SKILL.md](SKILL.md) |
 | 老师上手与提示词模板 | [使用指南.md](使用指南.md) |
 | 锁定外壳与 Cr53 运行时 | [template/](template/)（`shell.html`、`styles/`、`runtime/`、`assets/guide-hand.png`） |
@@ -25,18 +26,20 @@ science-lab/
 │   ├── assets/guide-hand.png     # 官方小手原图（G1 SHA-256 校验）
 │   ├── styles/                   # tokens.css / tablet-guard.css / shell.css
 │   └── runtime/                  # tx-clock / tx-toast / tx-drag / tx-guide / tx-shell
-├── tools/                        # 初始化、契约校验、确定性构建、8 硬门验收与自测
+├── tools/                        # 初始化、契约校验、棚拍抠图、确定性构建、8 硬门验收与自测
 │   ├── init-experiment.mjs
 │   ├── validate.mjs
-│   ├── build.mjs
+│   ├── prepare-asset.py          # 写实棚拍白底素材透明抠图与 WebP 压缩（opaque/glass/rect）
+│   ├── build.mjs                 # 自动内嵌 resources/<id>/assets/*.webp 生成单文件 HTML
 │   ├── verify-all.mjs
 │   ├── capture-review.mjs
 │   ├── gates/                    # g1 ~ g8 8 道硬门
-│   ├── self-test/                # 12 项负向防放水回归测试
+│   ├── self-test/                # 14 项负向防放水回归测试
 │   └── __tests__/                # Node 内置单元测试与 resetMode=none 隔离测试
 ├── resources/                    # 各实验源工程（仅编辑此处）
-│   ├── bacteria-colony/          # 标杆 1：单层模式 + resetMode=step + 信息块/表格/划线
-│   └── plant-water-transport/    # 标杆 2：多步骤模式 + resetMode=experiment + 拖拽/滑块/开关
+│   ├── woodlouse-light/          # 写实棚拍标杆：纯白舞台 + 8 张棚拍 WebP + 多步骤 + 黄底统计表
+│   ├── bacteria-colony/          # 标杆：单层模式 + resetMode=step + 信息块/表格/Canvas 划线
+│   └── plant-water-transport/    # 标杆：多步骤模式 + resetMode=experiment + 拖拽/滑块/开关
 ├── dist/                         # 构建产物（自包含单文件 HTML，已 gitignore）
 └── reports/                      # 验收报告与多视口截图（已 gitignore）
 ```
@@ -44,7 +47,7 @@ science-lab/
 ## 常用命令
 
 ```bash
-# 1. 运行工作流自身单元测试 + 12 项负向门禁自测
+# 1. 运行工作流自身单元测试 + 14 项负向门禁自测
 npm test
 
 # 2. 初始化新实验脚手架（resetMode 必填：experiment | step | none）
@@ -64,7 +67,7 @@ npm run verify -- <experiment-id>
 
 | 门禁 | 覆盖范围 |
 |---|---|
-| **G1** | 离线零外链、外壳标记、禁止 emoji/`#FF00CC`/`@font-face`/软键盘输入、`guide-hand.png` SHA-256 原图校验 |
+| **G1** | 离线零外链、外壳标记、纯白无桌带、**真实专业器材 `equipmentAssets` 栅格精灵图核验**、禁 emoji/`#FF00CC`/`@font-face`、`guide-hand.png` SHA-256 |
 | **G2** | 成品直扫：Acorn ES2016 语法 + AST 18 项 Cr53 禁用 API + CSS53 13 项禁用属性 + 防 HTML5 DnD / 防动态 `<style>` |
 | **G3** | 5 视口（960/1280/1024/900/760）几何、16px 壳体约束、大屏不放大器材、窄屏自动收起左栏 |
 | **G4** | 中轴对齐 ≤ 2px、点击热区 ≥ 44px、顶/底信息栏与安全区零重叠、Toast 单槽抢占与 3 秒消失 |

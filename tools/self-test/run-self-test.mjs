@@ -15,7 +15,16 @@ const tmpDir = mkdtempSync(join(tmpdir(), 'science-lab-selftest-'));
 
 const guideB64 = readFileSync(resolve(ROOT_DIR, 'template', 'assets', 'guide-hand.png')).toString('base64');
 const validContent = {
-  meta: { id: 'probe-exp', title: '测试实验', resetMode: 'none', showBackButton: true },
+  meta: { id: 'probe-exp', title: '测试实验', resetMode: 'none', visualMode: 'photorealistic', showBackButton: true },
+  equipmentAssets: [
+    {
+      id: 'beaker',
+      name: '250 mL 高硼硅玻璃烧杯',
+      spec: '透明高硼硅玻璃带倾倒嘴与清晰刻度线',
+      asset: 'beaker.png',
+      perspective: 'front'
+    }
+  ],
   tasks: [
     { id: 't1', title: '准备器材', description: '点击烧杯准备溶液', interaction: { kind: 'equipment-click', target: 'beaker' } },
     { id: 't2', title: '观察记录', description: '拖拽滴管完成滴加', interaction: { kind: 'equipment-drag', target: 'beaker' } }
@@ -35,6 +44,7 @@ function makeMinimalHtml(overrides = {}) {
   const guard = overrides.guardCss || 'body { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; touch-action: manipulation; }';
   const stageCss = overrides.stageCss || '.box { width: 50px; touch-action: none; }';
   const contentJson = JSON.stringify(overrides.content || validContent);
+  const assetsJson = JSON.stringify(overrides.assetsMap !== undefined ? overrides.assetsMap : { 'beaker.png': `data:image/png;base64,${guideB64}` });
   const stageJs = overrides.stageJs || '(function(){ document.addEventListener("contextmenu",function(e){e.preventDefault();}); document.addEventListener("dragstart",function(e){e.preventDefault();}); document.addEventListener("gesturestart",function(e){e.preventDefault();}); var x = 1 < 2 ? 0.9 : 1; })();';
   const extraBody = overrides.extraBody || '';
   return `<!DOCTYPE html>
@@ -53,6 +63,7 @@ function makeMinimalHtml(overrides = {}) {
   ${extraBody}
   <!-- tx-task-experiment-shell-end -->
   <script id="tx-content-data" type="application/json">${contentJson}</script>
+  <script id="tx-assets-data" type="application/json">${assetsJson}</script>
   <script id="tx-stage-script">${stageJs}</script>
 </body>
 </html>`;
@@ -186,6 +197,37 @@ const cases = [
       const rOk = runG1(okFile);
       const rBad = runG1(badFile);
       return rOk.status === 'PASS' && rBad.status === 'FAIL' && rBad.issues.some(i => i.code === 'G1_NESTED_BUTTON');
+    }
+  },
+  {
+    name: '12. 缺失写实器材清单、用 .svg 充数或缺失 #tx-assets-data 栅格图必须被拦截',
+    run: () => {
+      const noEquip = JSON.parse(JSON.stringify(validContent));
+      delete noEquip.equipmentAssets;
+      const rNoEquip = validateContent(noEquip);
+
+      const svgEquip = JSON.parse(JSON.stringify(validContent));
+      svgEquip.equipmentAssets[0].asset = 'fake-beaker.svg';
+      const rSvg = validateContent(svgEquip);
+
+      const missingAssetHtml = join(tmpDir, 'missing-equip-asset.html');
+      writeFileSync(missingAssetHtml, makeMinimalHtml({ assetsMap: {} }));
+      const rG1Missing = runG1(missingAssetHtml);
+
+      return !rNoEquip.valid && rNoEquip.issues.some(i => i.code === 'EQUIPMENT_ASSETS_REQUIRED') &&
+        !rSvg.valid && rSvg.issues.some(i => i.code === 'EQUIPMENT_ASSET_RASTER') &&
+        rG1Missing.status === 'FAIL' && rG1Missing.issues.some(i => i.code === 'G1_EQUIP_ASSET_MISSING');
+    }
+  },
+  {
+    name: '13. 舞台底部硬切分全宽灰蓝桌面色带必须被 G1 拦截',
+    run: () => {
+      const f = join(tmpDir, 'bench-band.html');
+      writeFileSync(f, makeMinimalHtml({
+        stageCss: '.scene { background: linear-gradient(180deg, #FBFDFF 0%, #F4F9FE 72%, #E5EFF9 72%, #EDF4FC 100%); }'
+      }));
+      const r = runG1(f);
+      return r.status === 'FAIL' && r.issues.some(i => i.code === 'G1_STAGE_BENCH_BAND');
     }
   }
 ];

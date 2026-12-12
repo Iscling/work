@@ -174,7 +174,6 @@
       global.removeEventListener('touchend', onTouchEnd, true);
       global.removeEventListener('touchcancel', onTouchCancel, true);
       global.removeEventListener('pointercancel', onPointerCancel, true);
-      global.removeEventListener('lostpointercapture', onPointerCancel, true);
     }
 
     function finishDragCleanup(restoreOrigin) {
@@ -221,6 +220,11 @@
       var d = finishDragCleanup(false);
       if (!d) return;
       if (!d.moved) {
+        if (typeof d.cfg.onTap === 'function') {
+          clearSelected();
+          d.cfg.onTap();
+          return;
+        }
         // 点选兜底：轻点选中源器材
         if (selectedId === d.id) {
           clearSelected();
@@ -310,7 +314,6 @@
         global.addEventListener('touchcancel', onTouchCancel, true);
       }
       global.addEventListener('pointercancel', onPointerCancel, true);
-      global.addEventListener('lostpointercapture', onPointerCancel, true);
     }
 
     // 舞台点击兜底：已点选源器材 → 点有效目标区域即完成放置
@@ -356,6 +359,8 @@
       function onTouchStart(e) {
         lastTouchTime = Date.now();
         if (e.touches && e.touches.length > 1) return;
+        if (activeDrag || activeMotion || isModalOpen()) return;
+        if (cfg.enabled === false || !isTargetEligible(cfg.id)) return;
         var t = e.changedTouches && e.changedTouches[0];
         if (!t) return;
         if (e.cancelable !== false) e.preventDefault();

@@ -1,0 +1,216 @@
+{
+  "meta": {
+    "id": "woodlouse-light",
+    "title": "探究光对鼠妇分布的影响",
+    "subtitle": "设置明亮与阴暗单一变量对照，观察并统计 10 只鼠妇在不同光照区域的分布规律。",
+    "resetMode": "experiment",
+    "hierarchyMode": "multi-step",
+    "visualMode": "photorealistic",
+    "showBackButton": true
+  },
+  "equipmentAssets": [
+    {
+      "id": "exp-tray",
+      "name": "实验室矩形浅口观察托盘",
+      "spec": "白色哑光模压圆角实验观察盘，带真实倒角边框与内腔纵深",
+      "asset": "tray-empty.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "soil-layer",
+      "name": "潮湿有机腐殖土铺层",
+      "spec": "均匀铺设于观察盒底部的真实湿润深褐色土壤颗粒纹理",
+      "asset": "soil-layer.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "soil-bag",
+      "name": "湿土牛皮纸样袋与不锈钢实验铲",
+      "spec": "开口牛皮纸样本袋配不锈钢取样铲，盛有深色潮湿园土",
+      "asset": "soil-bag.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "black-board",
+      "name": "不透光哑光黑纸板",
+      "spec": "厚实炭黑无反光纸质遮光板，具细微纸纤维质感与利落切边",
+      "asset": "black-cardboard.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "glass-plate",
+      "name": "实验室透明光学玻璃盖板",
+      "spec": "矩形抛光透明玻璃板，带淡青绿光学切边折射与柔和反光",
+      "asset": "glass-plate.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "woodlouse-specimen",
+      "name": "鼠妇（球鼠妇）背视标本",
+      "spec": "青灰色光泽分节背甲、触角与腹足清晰可辨的真实生物标本",
+      "asset": "woodlouse.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "woodlice-dish",
+      "name": "装有鼠妇的玻璃培养皿",
+      "spec": "高透圆形玻璃培养皿，内盛 10 只待投放的鼠妇标本",
+      "asset": "petri-woodlice.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "nature-bed",
+      "name": "潮湿阴暗花坛落叶微生境",
+      "spec": "湿润深褐腐殖土配自然秋叶、绿色苔藓与湿润鹅卵石的放归环境",
+      "asset": "nature-bed.webp",
+      "perspective": "top-down"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "prepare-env",
+      "title": "设置明暗对照",
+      "description": "先在实验盒底铺匀湿土，再用黑纸板盖住右半侧、玻璃板盖住左半侧形成明暗对照。",
+      "substeps": [
+        {
+          "id": "spread-soil",
+          "title": "拖湿土至实验盒铺匀底层",
+          "shortDesc": "将湿土袋拖入实验盒中"
+        },
+        {
+          "id": "set-covers",
+          "title": "盖上右侧黑纸板与左侧玻璃板",
+          "shortDesc": "先拖黑纸板盖右侧，再点玻璃板盖左侧"
+        }
+      ],
+      "infoBlock": {
+        "title": "单一变量控制核查",
+        "mode": "kv",
+        "items": [
+          { "label": "底土湿度", "value": "待铺设湿土", "tone": "blue" },
+          { "label": "光照条件", "value": "待设置明暗对照", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "exp-tray"
+      }
+    },
+    {
+      "id": "place-woodlice",
+      "title": "放入鼠妇静置",
+      "description": "将 10 只鼠妇从培养皿放入实验盒中央分界线，静置适应 2 分钟避免受惊乱爬。",
+      "substeps": [
+        {
+          "id": "put-center",
+          "title": "拖培养皿将 10 只鼠妇放入盒中央",
+          "shortDesc": "将鼠妇培养皿拖至实验盒中线"
+        },
+        {
+          "id": "wait-calm",
+          "title": "点击“静置适应 2 分钟”等待稳定",
+          "shortDesc": "点击底部按钮让鼠妇适应环境"
+        }
+      ],
+      "infoBlock": {
+        "title": "实验对象状态",
+        "mode": "kv",
+        "items": [
+          { "label": "鼠妇数量", "value": "10 只（待放入中央）", "tone": "blue" },
+          { "label": "环境适应", "value": "未静置", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "exp-tray"
+      }
+    },
+    {
+      "id": "observe-record",
+      "title": "观察记录分布",
+      "description": "开启右上角“透视暗侧”观察鼠妇迁移，每 2 分钟统计一次三区数量，共记录 3 次。",
+      "substeps": [
+        {
+          "id": "enable-xray",
+          "title": "开启右上角“透视暗侧”观察迁移",
+          "shortDesc": "点击右上角透视暗侧开关"
+        },
+        {
+          "id": "record-three",
+          "title": "依次完成第 1、2、3 次分布计数",
+          "shortDesc": "点击底部记录按钮统计三次分布"
+        }
+      ],
+      "tableBlock": {
+        "title": "鼠妇分布统计表",
+        "columns": [
+          { "key": "trial", "label": "次数" },
+          { "key": "light", "label": "明亮一端", "align": "center" },
+          { "key": "mid", "label": "盒子中间", "align": "center" },
+          { "key": "dark", "label": "黑暗一端", "align": "right" }
+        ],
+        "rows": [
+          { "trial": "第1次", "light": "待测", "mid": "待测", "dark": "待测" },
+          { "trial": "第2次", "light": "待测", "mid": "待测", "dark": "待测" },
+          { "trial": "第3次", "light": "待测", "mid": "待测", "dark": "待测" }
+        ]
+      },
+      "interaction": {
+        "kind": "top-switch",
+        "target": "exp-tray"
+      }
+    },
+    {
+      "id": "analyze-release",
+      "title": "分析并放回",
+      "description": "结合 3 次统计均值回答探究问题，最后将鼠妇放回潮湿阴暗的花坛落叶堆。",
+      "substeps": [
+        {
+          "id": "answer-avg",
+          "title": "选择“计算多次实验平均值”的原因",
+          "shortDesc": "点击下方正确的科学解释选项"
+        },
+        {
+          "id": "release-bugs",
+          "title": "拖实验盒将鼠妇放回潮湿落叶堆",
+          "shortDesc": "将实验盒拖向右侧花坛落叶堆"
+        }
+      ],
+      "tableBlock": {
+        "title": "3 次实验均值汇总",
+        "columns": [
+          { "key": "zone", "label": "区域" },
+          { "key": "counts", "label": "3次计数", "align": "center" },
+          { "key": "avg", "label": "平均值", "align": "right" }
+        ],
+        "rows": [
+          { "zone": "明亮一端", "counts": "2、1、1", "avg": "1.3条" },
+          { "zone": "盒子中间", "counts": "1、1、0", "avg": "0.7条" },
+          { "zone": "黑暗一端", "counts": "7、8、9", "avg": "8.0条" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "nature-bed"
+      }
+    }
+  ],
+  "summary": {
+    "title": "光对鼠妇分布的影响探究完成",
+    "coreConclusion": "光会影响鼠妇的分布，鼠妇具有负趋光性，适于生活在阴暗潮湿的环境中。",
+    "conclusionCards": [
+      {
+        "title": "单一变量对照",
+        "content": "实验盒两侧均铺设湿土，仅用透明玻璃板与不透光黑纸板制造明暗差异，确保对照实验只有一个变量。"
+      },
+      {
+        "title": "多次统计取均值",
+        "content": "3 次观测黑暗一端平均 8.0 条、明亮一端仅 1.3 条，使用 10 只鼠妇并取均值可有效减小偶然误差。"
+      },
+      {
+        "title": "放回自然环境",
+        "content": "实验结束后及时将鼠妇放回潮湿阴暗的落叶土壤中，遵循尊重生命、爱护小动物的科学规范。"
+      }
+    ]
+  }
+}

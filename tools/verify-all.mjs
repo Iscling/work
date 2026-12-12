@@ -7,7 +7,7 @@
  *  3) 结构化判定（不靠搜索 stdout 文本放行）
  *  4) 明细先打，最后一行永远是六态机器锚点（★仅限真通过，△表示缺件/未验完）
  */
-import { existsSync, mkdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { resolve, basename, dirname } from 'path';
 import { ROOT_DIR, loadPlaywright, resolveDistHtml } from './lib/common.mjs';
 import { runG1 } from './gates/g1-static-contract.mjs';
@@ -107,6 +107,16 @@ for (const r of results) {
 }
 
 const reviewItems = [];
+try {
+  const rawHtmlForReview = readFileSync(htmlPath, 'utf8');
+  const cm = rawHtmlForReview.match(/<script\b[^>]*id\s*=\s*["']tx-content-data["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (cm) {
+    const cfgObj = JSON.parse(cm[1]);
+    if (cfgObj.meta && cfgObj.meta.visualMode === 'schematic-only') {
+      reviewItems.push(`视觉模式为 schematic-only（理由：${cfgObj.meta.schematicReason || '未填'}）— 请人工确认是否应改用真实专业棚拍器材`);
+    }
+  }
+} catch (e) {}
 if (reviewFailed) {
   unverifiedCount++;
   reviewItems.push(`截图人审脚本失败: ${reviewNotes.error}`);
@@ -128,6 +138,7 @@ console.log('  实机人工终核提醒（本地 Chromium 无法替代）：');
 console.log('  1. 真机 HYZhengYuan 字体实测宽度（确认顶栏/Toast单行无溢出）');
 console.log('  2. 学习机真机触控拖拽手感与边缘手势防误触');
 console.log('  3. 学科科学性与前置 resetMode 真实询问核对');
+console.log('  4. 专业器材形制与视角一致性终核（确认符合中学实验室规范、无卡通简笔画感）');
 console.log('--------------------------------------------------');
 
 // 保存结构化验收报告 JSON

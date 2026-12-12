@@ -8,7 +8,10 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--title' && argv[i + 1]) { args.title = argv[++i]; }
-    else if (a === '--reset' && argv[i + 1]) { args.resetMode = argv[++i]; }
+    else if (a.startsWith('--title=')) { args.title = a.slice('--title='.length); }
+    else if ((a === '--reset' || a === '--reset-mode') && argv[i + 1]) { args.resetMode = argv[++i]; }
+    else if (a.startsWith('--reset=')) { args.resetMode = a.slice('--reset='.length); }
+    else if (a.startsWith('--reset-mode=')) { args.resetMode = a.slice('--reset-mode='.length); }
     else if (!a.startsWith('--') && !args.id) { args.id = a; }
   }
   return args;
@@ -16,11 +19,11 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.id || !/^[a-z0-9-]+$/.test(args.id)) {
-  console.error('用法: node tools/init-experiment.mjs <experiment-id> --title "实验名称" --reset <experiment|step|none>');
+  console.error('用法: node tools/init-experiment.mjs <experiment-id> --title "实验名称" --reset-mode <experiment|step|none>');
   process.exit(2);
 }
 if (!args.resetMode || ['experiment', 'step', 'none'].indexOf(args.resetMode) === -1) {
-  console.error('错误: 必须显式传入 --reset <experiment|step|none>（遵循规范必问重置策略，严禁默认）');
+  console.error('错误: 必须显式传入 --reset-mode <experiment|step|none>（也兼容 --reset；遵循规范必问重置策略，严禁默认）');
   process.exit(2);
 }
 
@@ -31,15 +34,26 @@ if (existsSync(dir)) {
   process.exit(2);
 }
 
-mkdirSync(dir, { recursive: true });
+mkdirSync(resolve(dir, 'assets'), { recursive: true });
 
 const content = {
   meta: {
     id: args.id,
     title,
+    subtitle: '在此填写顶部实验总览简介（避免与步骤卡片说明逐字重复）。',
     resetMode: args.resetMode,
+    visualMode: 'photorealistic',
     showBackButton: true
   },
+  equipmentAssets: [
+    {
+      id: 'equip-main',
+      name: '请填写专业实验室主器材名称（如 250 mL 高硼硅玻璃烧杯）',
+      spec: '请填写专业物理材质与结构细节（如透明玻璃带倾倒嘴与白色清晰刻度）',
+      asset: 'equip-main.webp',
+      perspective: 'front'
+    }
+  ],
   tasks: [
     {
       id: 'step-1',
@@ -70,17 +84,25 @@ const content = {
   }
 };
 
-const stageCss = `/* ${args.id} 实验舞台专属样式（仅限 #stageMount 内部，严禁覆盖壳样式，严禁 Grid/gap/clamp/inset） */
+const stageCss = `/* ${args.id} 实验舞台专属样式（右侧保持纯白通透 background: transparent，严禁底部灰蓝桌带，严禁 Grid/gap/clamp/inset） */
 .exp-scene {
   position: relative;
   width: 100%;
   height: 100%;
+  overflow: hidden;
+  background: transparent;
 }
 .exp-equip {
   position: absolute;
   min-width: 44px;
   min-height: 44px;
   touch-action: none;
+}
+.exp-prop-img {
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 `;
 
@@ -162,3 +184,6 @@ writeFileSync(resolve(dir, 'stage.js'), stageJs, 'utf8');
 writeFileSync(resolve(dir, `verify_${args.id}.mjs`), verifyJs, 'utf8');
 
 console.log(`已初始化实验目录: ${dir}`);
+console.log('下一步请按 SKILL.md Stage 1.5：');
+console.log('  1. 在 content.json 的 equipmentAssets 中登记全部真实专业实验室器材及统一视角');
+console.log('  2. 生成纯白棚拍器材图并通过 tools/prepare-asset.py 导出透明 .webp 至 assets/ 目录');

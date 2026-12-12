@@ -43,7 +43,7 @@
         <button class="nav-back" id="btnBack" type="button" aria-label="返回">
           <span class="nav-back-circle" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M10.5 3L5.5 8L10.5 13" stroke="#0B1224" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M10.2 3.2L5.4 8L10.2 12.8" stroke="#0B1224" stroke-opacity="0.78" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </span>
         </button>
@@ -51,8 +51,9 @@
       <h1 class="nav-title" id="navTitle" title="{{TITLE}}">{{TITLE}}</h1>
       <div class="nav-right" id="navRight">
         <button class="btn-reset-exp is-hidden" id="btnResetExp" type="button" disabled aria-label="重做实验" title="重做实验">
-          <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-            <path d="M2.2 6A3.8 3.8 0 1 0 3.3 3.3L2 4.5M2 2.2V4.5H4.3" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+          <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M11.6 7a4.6 4.6 0 1 1-1.35-3.25" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            <path d="M11.35 1.85L11.75 5.15L8.45 4.75Z" fill="currentColor"/>
           </svg>
           <span>重做实验</span>
         </button>
@@ -63,11 +64,10 @@
       <aside class="task-panel" id="taskPanel" aria-label="实验任务板块">
         <div class="task-panel-inner" id="taskPanelInner">
           <div class="task-header" id="taskHeader">
-            <div class="task-header-top">
-              <div class="task-header-title-wrap">
-                <span class="task-progress-label" id="taskProgressLabel"></span>
-                <span class="state-tag task-header-state is-hidden" id="taskHeaderState"></span>
-              </div>
+            <div class="task-header-top" id="taskHeaderTop">
+              <span class="task-progress-label" id="taskProgressLabel"></span>
+              <span class="task-header-sep" id="taskHeaderSep" aria-hidden="true">：</span>
+              <span class="task-header-title" id="taskHeaderTitle"></span>
               <button class="btn-reset-step is-hidden is-invisible" id="btnResetStep" type="button" aria-label="重置当前步骤" title="重置当前步骤">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M5 12a7 7 0 1 0 2.1-5L5 9.1M5 5v4.1h4.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -109,7 +109,7 @@
           <button class="btn-flow is-hidden" id="btnFlow" type="button">
             <span id="btnFlowText">下一步</span>
             <svg class="btn-flow-arrow" id="btnFlowArrow" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-              <path d="M4.5 2.5L8 6L4.5 9.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4.2 2.4L7.8 6L4.2 9.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
         </div>
@@ -162,6 +162,7 @@
   <!-- tx-task-experiment-shell-end -->
 
   <script id="tx-content-data" type="application/json">{{CONTENT_JSON}}</script>
+  <script id="tx-assets-data" type="application/json">{{ASSETS_JSON}}</script>
   <script id="tx-runtime-clock">
 {{RUNTIME_CLOCK_JS}}
   </script>
