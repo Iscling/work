@@ -1,0 +1,198 @@
+import { readFileSync, existsSync } from 'fs';
+import { resolve, dirname } from 'path';
+import { pathToFileURL, fileURLToPath } from 'url';
+import { createHash } from 'crypto';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+export const ROOT_DIR = resolve(HERE, '..', '..');
+
+export function toFileUrl(filePath) {
+  return pathToFileURL(resolve(filePath)).href;
+}
+
+export function sha256File(filePath) {
+  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
+}
+
+export function sha256Text(text) {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+/**
+ * 保留行号的注释剥离工具（防止注释中示例标签/语法/emoji 造成误报或漏报）
+ */
+function blankKeepLines(match) {
+  return match.replace(/[^\n]/g, ' ');
+}
+
+export function stripCssComments(css) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, blankKeepLines);
+}
+
+export function stripHtmlComments(html) {
+  return html.replace(/<!--[\s\S]*?-->/g, blankKeepLines);
+}
+
+export function stripJsComments(js) {
+  // 跳过字符串与模板字面量，仅替换 // 和 /* */ 注释为空格并保持行号不变
+  let out = '';
+  let i = 0;
+  const len = js.length;
+  let state = 'code'; // code | sq | dq | tpl | line | block
+  while (i < len) {
+    const ch = js[i];
+    const next = i + 1 < len ? js[i + 1] : '';
+    if (state === 'code') {
+      if (ch === '/' && next === '/') {
+        out += '  ';
+        i += 2;
+        state = 'line';
+      } else if (ch === '/' && next === '*') {
+        out += '  ';
+        i += 2;
+        state = 'block';
+      } else if (ch === '\'') {
+        out += ch;
+        i++;
+        state = 'sq';
+      } else if (ch === '"') {
+        out += ch;
+        i++;
+        state = 'dq';
+      } else if (ch === '`') {
+        out += ch;
+        i++;
+        state = 'tpl';
+      } else {
+        out += ch;
+        i++;
+      }
+    } else if (state === 'line') {
+      if (ch === '\n') {
+        out += '\n';
+        state = 'code';
+      } else {
+        out += ' ';
+      }
+      i++;
+    } else if (state === 'block') {
+      if (ch === '*' && next === '/') {
+        out += '  ';
+        i += 2;
+        state = 'code';
+      } else {
+        out += ch === '\n' ? '\n' : ' ';
+        i++;
+      }
+    } else if (state === 'sq') {
+      if (ch === '\\' && i + 1 < len) {
+        out += ch + next;
+        i += 2;
+      } else {
+        out += ch;
+        i++;
+        if (ch === '\'') state = 'code';
+      }
+    } else if (state === 'dq') {
+      if (ch === '\\' && i + 1 < len) {
+        out += ch + next;
+        i += 2;
+      } else {
+        out += ch;
+        i++;
+        if (ch === '"') state = 'code';
+      }
+    } else if (state === 'tpl') {
+      if (ch === '\\' && i + 1 < len) {
+        out += ch + next;
+        i += 2;
+      } else {
+        out += ch;
+        i++;
+        if (ch === '`') state = 'code';
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * 提取构建产物 HTML 中所有内联 <style> 与 <script> 块，并换算为整份 HTML 起始行号
+ */
+export function extractInlineBlocks(html) {
+  const styles = [];
+  const scripts = [];
+
+  const styleRe = /<style\b([^>]*)>([\s\S]*?)<\/style>/gi;
+  let m;
+  while ((m = styleRe.exec(html)) !== null) {
+    const startLine = html.slice(0, m.index).split('\n').length;
+    const idMatch = m[1].match(/\bid\s*=\s*["']([^"']+)["']/i);
+    styles.push({
+      id: idMatch ? idMatch[1] : `style@${startLine}`,
+      attrs: m[1],
+      content: m[2],
+      startLine
+    });
+  }
+
+  const scriptRe = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+  while ((m = scriptRe.exec(html)) !== null) {
+    const attrs = m[1];
+    if (/\btype\s*=\s*["']application\/json["']/i.test(attrs)) continue;
+    if (/\bsrc\s*=/i.test(attrs)) continue;
+    const startLine = html.slice(0, m.index).split('\n').length;
+    const idMatch = attrs.match(/\bid\s*=\s*["']([^"']+)["']/i);
+    scripts.push({
+      id: idMatch ? idMatch[1] : `script@${startLine}`,
+      attrs,
+      content: m[2],
+      startLine
+    });
+  }
+
+  return { styles, scripts };
+}
+
+export function makeIssue(code, ruleId, field, message, fix) {
+  return { code, ruleId, field, message, fix };
+}
+
+export function printGateResult(result, asJson) {
+  if (asJson) {
+    console.log(JSON.stringify(result, null, 2));
+    return;
+  }
+  const badge = result.status === 'PASS' ? 'PASS'
+    : result.status === 'UNVERIFIED' ? 'UNVERIFIED'
+    : result.status === 'REPORT_ONLY' ? 'REPORT'
+    : 'FAIL';
+  console.log(`[${result.gate}] ${badge}${result.summary ? ' - ' + result.summary : ''}`);
+  if (Array.isArray(result.issues) && result.issues.length) {
+    for (const iss of result.issues) {
+      console.log(`  - [${iss.code || iss.ruleId}] (${iss.field || '-'}) ${iss.message}${iss.fix ? ' -> ' + iss.fix : ''}`);
+    }
+  }
+}
+
+export async function loadPlaywright() {
+  try {
+    return await import('playwright');
+  } catch (e) {}
+  if (process.env.PLAYWRIGHT_PKG) {
+    try {
+      return await import(process.env.PLAYWRIGHT_PKG);
+    } catch (e) {}
+  }
+  return null;
+}
+
+export function resolveDistHtml(targetArg) {
+  if (!targetArg) return null;
+  const p = resolve(targetArg);
+  if (existsSync(p) && p.endsWith('.html')) return p;
+  if (existsSync(resolve(p, 'index.html'))) return resolve(p, 'index.html');
+  const distPath = resolve(ROOT_DIR, 'dist', targetArg, 'index.html');
+  if (existsSync(distPath)) return distPath;
+  return null;
+}

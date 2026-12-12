@@ -1,0 +1,209 @@
+#!/usr/bin/env node
+/**
+ * 工作流自身负向回归测试（self-test）
+ * 故意制造 10 类典型破损产物，断言 G1/G2/validator 必须 100% 精准拦截，防止门禁退化放水。
+ */
+import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join, resolve } from 'path';
+import { ROOT_DIR } from '../lib/common.mjs';
+import { validateContent } from '../lib/content-validator.mjs';
+import { runG1 } from '../gates/g1-static-contract.mjs';
+import { runG2 } from '../gates/g2-cr53-baseline.mjs';
+
+const tmpDir = mkdtempSync(join(tmpdir(), 'science-lab-selftest-'));
+
+const guideB64 = readFileSync(resolve(ROOT_DIR, 'template', 'assets', 'guide-hand.png')).toString('base64');
+const validContent = {
+  meta: { id: 'probe-exp', title: '测试实验', resetMode: 'none', showBackButton: true },
+  tasks: [
+    { id: 't1', title: '准备器材', description: '点击烧杯准备溶液', interaction: { kind: 'equipment-click', target: 'beaker' } },
+    { id: 't2', title: '观察记录', description: '拖拽滴管完成滴加', interaction: { kind: 'equipment-drag', target: 'beaker' } }
+  ],
+  summary: {
+    title: '实验完成',
+    coreConclusion: '核心实验结论。',
+    conclusionCards: [
+      { title: '结论一', content: '要点一说明。' },
+      { title: '结论二', content: '要点二说明。' }
+    ]
+  }
+};
+
+function makeMinimalHtml(overrides = {}) {
+  const tokens = overrides.tokensCss || ':root { --canvas: #F2F9FE; }';
+  const guard = overrides.guardCss || 'body { -webkit-tap-highlight-color: transparent; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; touch-action: manipulation; }';
+  const stageCss = overrides.stageCss || '.box { width: 50px; touch-action: none; }';
+  const contentJson = JSON.stringify(overrides.content || validContent);
+  const stageJs = overrides.stageJs || '(function(){ document.addEventListener("contextmenu",function(e){e.preventDefault();}); document.addEventListener("dragstart",function(e){e.preventDefault();}); document.addEventListener("gesturestart",function(e){e.preventDefault();}); var x = 1 < 2 ? 0.9 : 1; })();';
+  const extraBody = overrides.extraBody || '';
+  return `<!DOCTYPE html>
+<html lang="zh-CN" data-reset-mode="${(overrides.content || validContent).meta.resetMode || 'none'}">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>测试</title>
+  <style id="tx-tokens-style">${tokens}</style>
+  <style id="tx-guard-style">${guard}</style>
+  <style id="tx-stage-style">${stageCss}</style>
+</head>
+<body>
+  <!-- tx-task-experiment-shell-start -->
+  <img id="guideHand" src="data:image/png;base64,${guideB64}" alt="">
+  ${extraBody}
+  <!-- tx-task-experiment-shell-end -->
+  <script id="tx-content-data" type="application/json">${contentJson}</script>
+  <script id="tx-stage-script">${stageJs}</script>
+</body>
+</html>`;
+}
+
+const cases = [
+  {
+    name: '0. 合法基线样本（含合法 ES5 三元 p<.88?.9:x，不得误报）',
+    run: () => {
+      const f = join(tmpDir, 'ok.html');
+      writeFileSync(f, makeMinimalHtml({
+        stageJs: '(function(){ document.addEventListener("contextmenu",function(){}); document.addEventListener("dragstart",function(){}); document.addEventListener("gesturestart",function(){}); var p = 0.5; var v = p<.88?.9:1; })();'
+      }));
+      const r1 = runG1(f);
+      const r2 = runG2(f);
+      return r1.status === 'PASS' && r2.status === 'PASS';
+    }
+  },
+  {
+    name: '1. 缺失 resetMode 必须被校验器拦截',
+    run: () => {
+      const bad = JSON.parse(JSON.stringify(validContent));
+      delete bad.meta.resetMode;
+      const r = validateContent(bad);
+      return !r.valid && r.issues.some(i => i.code === 'RESET_MODE_REQUIRED');
+    }
+  },
+  {
+    name: '2. 仅部分任务含 substeps（不满足全任务>=2步）必须被拦截',
+    run: () => {
+      const bad = JSON.parse(JSON.stringify(validContent));
+      bad.tasks[0].substeps = [{ id: 's1', title: '子步1' }, { id: 's2', title: '子步2' }];
+      const r = validateContent(bad);
+      return !r.valid && r.issues.some(i => i.code === 'MULTISTEP_PARTIAL');
+    }
+  },
+  {
+    name: '3. 全按钮伪互动（无器材直操 + blocking-button 无举证）必须被拦截',
+    run: () => {
+      const bad = JSON.parse(JSON.stringify(validContent));
+      bad.tasks[0].interaction = { kind: 'blocking-button' };
+      bad.tasks[1].interaction = { kind: 'blocking-button', reason: '无器材' };
+      const r = validateContent(bad);
+      return !r.valid && r.issues.some(i => i.code === 'BUTTON_NEEDS_REASON') && r.issues.some(i => i.code === 'NO_EQUIPMENT_INTERACTION');
+    }
+  },
+  {
+    name: '4. ES2020 可选链 ?. 必须被 G2 拦截',
+    run: () => {
+      const f = join(tmpDir, 'optchain.html');
+      writeFileSync(f, makeMinimalHtml({ stageJs: 'var a = window?.foo;' }));
+      const r = runG2(f);
+      return r.status === 'FAIL' && r.issues.some(i => i.code === 'G2_JS_SYNTAX');
+    }
+  },
+  {
+    name: '5. Chromium 53 不支持的 Object.values / ResizeObserver 必须被 G2 拦截',
+    run: () => {
+      const f = join(tmpDir, 'cr53api.html');
+      writeFileSync(f, makeMinimalHtml({ stageJs: 'var k = Object.values({}); var r = new ResizeObserver(function(){});' }));
+      const r = runG2(f);
+      return r.status === 'FAIL' && r.issues.some(i => i.code === 'G2_API_STATIC') && r.issues.some(i => i.code === 'G2_API_GLOBAL');
+    }
+  },
+  {
+    name: '6. CSS Grid / gap / clamp / inset 必须被 G2 拦截',
+    run: () => {
+      const f = join(tmpDir, 'css53.html');
+      writeFileSync(f, makeMinimalHtml({ stageCss: '.x { display: grid; gap: 8px; inset: 0; width: clamp(10px, 5vw, 20px); }' }));
+      const r = runG2(f);
+      const codes = new Set(r.issues.map(i => i.code));
+      return r.status === 'FAIL' && codes.has('CSS_GRID') && codes.has('CSS_GAP') && codes.has('CSS_INSET') && codes.has('CSS_CLAMP');
+    }
+  },
+  {
+    name: '7. 舞台脚本动态 createElement("style") 逃逸必须被 G2 拦截',
+    run: () => {
+      const f = join(tmpDir, 'dynstyle.html');
+      writeFileSync(f, makeMinimalHtml({ stageJs: 'var s = document.createElement("style");' }));
+      const r = runG2(f);
+      return r.status === 'FAIL' && r.issues.some(i => i.code === 'G2_DYNAMIC_STYLE');
+    }
+  },
+  {
+    name: '8. 设计稿标注色 #FF00CC 与高位 emoji（含 U+2B50 ⭐）必须被 G1 拦截',
+    run: () => {
+      const f = join(tmpDir, 'emoji.html');
+      writeFileSync(f, makeMinimalHtml({ stageCss: '.x { color: #FF00CC; }', extraBody: '<div>太棒了⭐</div>' }));
+      const r = runG1(f);
+      return r.status === 'FAIL' && r.issues.some(i => i.code === 'G1_MAGENTA_SPEC') && r.issues.some(i => i.code === 'G1_EMOJI_HTML');
+    }
+  },
+  {
+    name: '9. HTML5 拖放 draggable="true" 与 @font-face 随包字体必须被拦截',
+    run: () => {
+      const f = join(tmpDir, 'dnd.html');
+      writeFileSync(f, makeMinimalHtml({
+        tokensCss: '@font-face { font-family: X; src: url(x.woff); }',
+        stageJs: 'var el = document.body; el.innerHTML = "<div draggable=\\"true\\"></div>";'
+      }));
+      const r1 = runG1(f);
+      const r2 = runG2(f);
+      return r1.status === 'FAIL' && r1.issues.some(i => i.code === 'G1_FONT_FACE') &&
+        r2.status === 'FAIL' && r2.issues.some(i => i.code === 'G2_HTML5_DND');
+    }
+  },
+  {
+    name: '10. 注释中的禁用写法不得触发误报',
+    run: () => {
+      const f = join(tmpDir, 'comments.html');
+      writeFileSync(f, makeMinimalHtml({
+        stageCss: '/* display: grid; gap: 10px; color: #FF00CC; */ .ok { color: #3C94FF; }',
+        stageJs: '/* ⭐ ResizeObserver draggable="true" */ (function(){ document.addEventListener("contextmenu",function(){}); document.addEventListener("dragstart",function(){}); document.addEventListener("gesturestart",function(){}); })();'
+      }));
+      const r1 = runG1(f);
+      const r2 = runG2(f);
+      return r1.status === 'PASS' && r2.status === 'PASS';
+    }
+  },
+  {
+    name: '11. 并列兄弟 <button> 不得误报，真实嵌套 <button><button> 必须被拦截',
+    run: () => {
+      const okFile = join(tmpDir, 'sibling-btn.html');
+      writeFileSync(okFile, makeMinimalHtml({
+        extraBody: '<button type="button">返回</button><button type="button">下一步</button>'
+      }));
+      const badFile = join(tmpDir, 'nested-btn.html');
+      writeFileSync(badFile, makeMinimalHtml({
+        extraBody: '<button type="button"><span>外层</span><button type="button">内层</button></button>'
+      }));
+      const rOk = runG1(okFile);
+      const rBad = runG1(badFile);
+      return rOk.status === 'PASS' && rBad.status === 'FAIL' && rBad.issues.some(i => i.code === 'G1_NESTED_BUTTON');
+    }
+  }
+];
+
+let failed = 0;
+try {
+  for (const c of cases) {
+    const ok = c.run();
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}`);
+    if (!ok) failed++;
+  }
+} finally {
+  rmSync(tmpDir, { recursive: true, force: true });
+}
+
+if (failed > 0) {
+  console.error(`\n✗ 负向自测失败：${failed}/${cases.length} 项未达预期`);
+  process.exit(1);
+}
+console.log(`\n★ 负向自测全通过：${cases.length}/${cases.length}`);
+process.exit(0);

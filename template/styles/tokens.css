@@ -1,0 +1,119 @@
+/* 任务式实验设计规范 Design Tokens (唯一基准: 960×600, 1× CSS px)
+   真源同步自 specs/task-experiment-design/assets/tokens.css，工程裁决见 specs/spec-overrides.md */
+:root {
+  /* === 主色 === */
+  --system-blue: #3C94FF;            /* 选中态文字、链接、当前步骤、可交互强调 */
+  --system-blue-fill: #009EFB;       /* 重点色、填充主按钮、TabItem 选中背景 */
+  --system-blue-light: rgba(60, 148, 255, 0.10); /* 选中态浅底、信息提示区、悬停背景 */
+
+  /* === 辅助色（分类识别，同屏最多两种，不替代反馈色） === */
+  --system-red: #FC5155;             /* 警示、删除 */
+  --system-green: #0CCC8C;           /* 通用分类色与成功强调 */
+  --system-orange: #FFA100;          /* 操作提醒、进行中、温和强调 */
+  --system-purple: #8961CD;          /* 特殊工具、知识拓展或差异化分类 */
+
+  /* === 提示色（反馈状态，统一采用新 UI 规范色值） === */
+  --color-danger: #FC5155;           /* 错误、误操作、危险操作、不可继续 */
+  --color-warning: #FFC800;          /* 注意、风险提示、局部提示底 */
+  --color-success: #0CCC8C;          /* 操作反馈成功、完成状态 */
+
+  /* === 任务/步骤状态色（与提示色一致） === */
+  --task-state-complete: #0CCC8C;                    /* 完成节点、勾选与完成强调 */
+  --task-state-complete-bg: rgba(12, 204, 140, 0.12);/* 已完成状态标签浅底 */
+  --task-state-current: #3C94FF;                     /* 当前步骤、进行中描边与序号 */
+  --task-state-current-ring: rgba(60, 148, 255, 0.20);/* 当前子步骤外圈 */
+  --task-state-progress: #FFA100;                    /* 进行中状态标签 */
+  --task-state-progress-bg: rgba(255, 161, 0, 0.12); /* 进行中标签浅底 */
+  --task-state-idle: rgba(11, 18, 36, 0.30);         /* 未开始文字/状态 */
+  --task-state-idle-index: rgba(11, 18, 36, 0.40);   /* 未开始序号数字 (C8) */
+  --task-state-idle-node: rgba(11, 18, 36, 0.20);    /* 未开始节点 */
+  --task-state-idle-node-ring: rgba(11, 18, 36, 0.04); /* 未开始子步骤外圈 */
+  --task-state-idle-node-bg: rgba(225, 235, 248, 0.50);/* 未开始序号圆点 */
+  --task-state-warning: #FFC800;                     /* 表格/局部警示 */
+  --task-state-warning-bg: rgba(255, 200, 0, 0.08);  /* 局部警示浅底 */
+  --task-state-danger: #FC5155;                      /* 危险/错误状态 */
+
+  /* === 文字与中性色 === */
+  --system-gray-1: rgba(11, 18, 36, 0.90);       /* 标题、关键数据、主文字 */
+  --system-gray-2: rgba(11, 18, 36, 0.75);       /* 主要文字、任务描述、单元格 */
+  --system-gray-3: rgba(11, 18, 36, 0.60);       /* 正文、说明文字 */
+  --system-gray-4: rgba(11, 18, 36, 0.50);       /* 次级文字、已完成/未开始步骤标题、表头 */
+  --system-gray-5: rgba(11, 18, 36, 0.30);       /* 弱提示、「未开始」状态标签 */
+  --system-gray-divider: rgba(11, 18, 36, 0.10); /* 边框、分隔线、禁用背景（10% 透明度） */
+  --system-gray-disabled: rgba(11, 18, 36, 0.20);/* 置灰文字、置灰元素 */
+  --system-gray-6: #F4F7FA;                      /* 浅层背景、内嵌区域、卡片浅底 */
+  --module-bg: #EFF3F8;                          /* 模块背景色 */
+  --text-main: #333333;                          /* 兼容变量文字主色 */
+  --surface: #FFFFFF;                            /* 右侧内容区、步骤卡片、白底胶囊 */
+  --canvas: #F2F9FE;                             /* 页面底色（bg_details_top） */
+  --bg-top-band: #C3E0FD;                        /* 页面顶部 960×311 色块 */
+  --bg-decor-circle: #9DD0F5;                    /* 左侧装饰圆 */
+  --bg-decor-rect: #C1E0FB;                      /* 右上装饰圆角矩形 */
+  --task-panel-bg: rgba(247, 251, 255, 0.70);    /* 左侧操作面板 */
+  --task-content-subtle-bg: rgba(225, 235, 248, 0.50); /* 内嵌文字排版块 */
+
+  /* === 深色背景白色阶 === */
+  --dark-text-title: #FFFFFF;
+  --dark-text-body: rgba(255, 255, 255, 0.80);
+  --dark-text-hint: rgba(255, 255, 255, 0.50);
+  --dark-text-disabled: rgba(255, 255, 255, 0.30);
+  --dark-divider: rgba(255, 255, 255, 0.10);
+
+  /* === 阴影与圆角 === */
+  --shadow-card: 0 8px 24px rgba(11, 18, 36, 0.08);
+  --shadow-popover: 0 10px 28px rgba(11, 18, 36, 0.12);
+  --radius-outer: 16px;              /* 任务面板与实验操作区 */
+  --radius-inner: 16px;              /* 内部模块（允许范围 14–18px） */
+  --radius-btn-reset: 15px;          /* 顶栏重做实验胶囊 */
+  --radius-step-card: 8px;           /* 步骤头部、卡片及嵌入块 */
+  --radius-badge: 4px;               /* 状态标签小圆角 */
+  --radius-pill: 9999px;             /* 胶囊标签 */
+
+  /* === 排版 === */
+  --font-sans: "HYZhengYuan", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --font-weight-regular: 400;        /* Regular (55S) */
+  --font-weight-bold: 700;           /* Bold (75S) */
+
+  --text-2xl: 17px;                  /* 极个别强调 / 特大标题 */
+  --text-xl: 16px;                   /* 大标题（顶部导航栏实验名称） */
+  --text-lg: 15px;                   /* 主标题 / 通用重要弹窗标题 */
+  --text-md: 14px;                   /* 正文（按钮文字、主要操作说明） */
+  --text-sm: 13px;                   /* 正文（小）（步骤标题、补充说明） */
+  --text-xs: 12px;                   /* 辅助文字（二级步骤、嵌入块、状态/时间） */
+  --text-2xs: 10px;                  /* 辅助文字（小）（说明、标签、序号、表格） */
+
+  --leading-tight: 1;                /* 单行标题、标签、按钮 */
+  --leading-normal: 1.5;             /* 常规多行文字、任务描述、步骤说明 */
+  --leading-relaxed: 1.8;            /* 长段说明、知识补充 */
+
+  /* === 动效与尺寸（960×600 1× 基准） === */
+  --nav-top-inset: 24px;
+  --nav-height: 48px;
+  --touch-min: 44px;
+  --gutter: 12px;
+  --task-panel-width: 266px;
+  --task-panel-collapsed-width: 32px;
+  --task-panel-height: 512px;
+  --task-panel-padding: 12px;
+  --task-header-height: 82px;
+  --task-list-width: 242px;
+  --task-card-width: 242px;
+  --task-card-gap: 8px;
+  --task-card-collapsed-height: 40px;
+  --task-card-index-size: 16px;
+  --task-content-width: 660px;
+  --task-content-height: 512px;
+  --task-column-gap: 10px;           /* C1 裁决：12+266+10+660+12=960px 零溢出 */
+  --task-primary-button-width: 96px;
+  --task-primary-button-height: 32px;
+  --task-reset-button-width: 88px;
+  --task-reset-button-height: 30px;
+  --task-header-progress-font-size: 13px;
+  --task-header-title-font-size: 13px; /* C2 裁决：13px/16px Bold */
+  --task-header-description-font-size: 10px;
+  --task-card-title-font-size: 13px;
+  --task-state-label-font-size: 10px;
+  --task-substep-font-size: 12px;
+  --task-table-font-size: 10px;
+  --transition-panel-ms: 320;
+}

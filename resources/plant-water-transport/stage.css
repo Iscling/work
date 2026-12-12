@@ -1,0 +1,136 @@
+/* plant-water-transport 舞台专属样式（Chromium 53 兼容：零 Grid/gap/clamp/inset） */
+.pwt-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FBFDFF 0%, #F5F9FE 78%, #E6EFF9 78%, #EDF4FC 100%);
+}
+
+.pwt-equip {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.pwt-equip.is-dragging {
+  z-index: 20;
+  cursor: grabbing;
+}
+
+.pwt-equip.is-selected-drag {
+  outline: 2px dashed #3C94FF;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.pwt-beaker {
+  width: 156px;
+  height: 168px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.pwt-dye {
+  width: 68px;
+  height: 106px;
+  z-index: 6;
+  cursor: pointer;
+}
+
+.pwt-pipette {
+  width: 52px;
+  height: 128px;
+  z-index: 9;
+  cursor: grab;
+}
+
+.pwt-rod {
+  width: 48px;
+  height: 152px;
+  z-index: 9;
+  cursor: grab;
+}
+
+.pwt-celery {
+  width: 124px;
+  height: 248px;
+  z-index: 7;
+  cursor: grab;
+}
+
+.pwt-celery-before {
+  width: 124px;
+  height: 248px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.pwt-knife {
+  width: 144px;
+  height: 52px;
+  z-index: 10;
+  cursor: grab;
+}
+
+.pwt-section-wrap {
+  position: absolute;
+  width: 320px;
+  height: 276px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.pwt-section-canvas {
+  width: 320px;
+  height: 256px;
+  border-radius: 12px;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+  background: #FFFFFF;
+  cursor: pointer;
+  display: block;
+}
+
+/* 底部居中时间轴组件（挂入 #centerControls） */
+.pwt-timeline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  height: 44px;
+  border-radius: 9999px;
+  background: #F4F7FA;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+}
+
+.pwt-tl-btn {
+  min-width: 48px;
+  height: 44px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #3C94FF;
+  white-space: nowrap;
+}
+
+.pwt-tl-slider {
+  width: 148px;
+  height: 44px;
+  margin: 0 8px;
+}
+
+.pwt-tl-out {
+  min-width: 58px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.75);
+  text-align: center;
+  white-space: nowrap;
+}

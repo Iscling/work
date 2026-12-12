@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "id": "plant-water-transport",
+    "title": "探究植物茎的水分运输",
+    "subtitle": "观察红墨水在芹菜茎中的上升与切面染色分布，探究运输水分的结构。",
+    "resetMode": "experiment",
+    "hierarchyMode": "multi-step",
+    "showBackButton": true
+  },
+  "tasks": [
+    {
+      "id": "prepare-setup",
+      "title": "配制红墨水并插入芹菜",
+      "description": "打开色素瓶滴加红色素、搅拌均匀后插入芹菜，再点击开始实验。",
+      "substeps": [
+        { "id": "add-dye", "title": "开瓶并用滴管向烧杯滴加红色素", "shortDesc": "先点瓶盖，再拖滴管至烧杯口" },
+        { "id": "stir-mix", "title": "拖玻璃棒至烧杯搅拌均匀", "shortDesc": "将玻璃棒拖入烧杯" },
+        { "id": "place-celery", "title": "放入芹菜并点击开始实验", "shortDesc": "将芹菜拖入烧杯后点开始实验" }
+      ],
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "beaker"
+      }
+    },
+    {
+      "id": "observe-rise",
+      "title": "观察水分上升与前后对比",
+      "description": "拖动时间轴或点击播放观察 120 分钟内茎叶变红，再开启前后对比开关。",
+      "substeps": [
+        { "id": "play-timeline", "title": "将模拟时间推进至 120 分钟", "shortDesc": "拖动时间滑块或点击播放" },
+        { "id": "compare-before-after", "title": "开启右上角“前后对比”观察变化", "shortDesc": "点击右上角前后对比开关" }
+      ],
+      "interaction": {
+        "kind": "slider-control",
+        "target": "celery-plant"
+      }
+    },
+    {
+      "id": "cross-section",
+      "title": "横切观察染红导管",
+      "description": "拖动解剖刀横切芹菜茎，点击横切面中被染红的维管束导管点进行标记。",
+      "substeps": [
+        { "id": "cut-cross", "title": "拖动解剖刀横切芹菜茎", "shortDesc": "将解剖刀移至芹菜茎部" },
+        { "id": "mark-vessels", "title": "点击标记横切面上的红色导管点", "shortDesc": "点击弧形排列的红色小点" }
+      ],
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "celery-plant"
+      }
+    },
+    {
+      "id": "long-section",
+      "title": "纵切追踪水分运输路径",
+      "description": "纵切芹菜茎后开启局部放大，点击“描绘路径”观察水分自下而上运输方向。",
+      "substeps": [
+        { "id": "cut-long", "title": "拖动解剖刀纵切芹菜茎", "shortDesc": "将解剖刀移至芹菜茎部" },
+        { "id": "zoom-detail", "title": "开启右上角“局部放大”观察导管", "shortDesc": "点击右上角局部放大开关" },
+        { "id": "trace-path", "title": "点击“描绘路径”追踪运输方向", "shortDesc": "点击底部描绘路径按钮" }
+      ],
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "celery-plant"
+      }
+    }
+  ],
+  "summary": {
+    "title": "植物茎的水分运输探究完成",
+    "coreConclusion": "水分和溶解在水中的无机盐通过植物茎木质部中上下贯通的导管，自下而上运输至叶柄和叶片。",
+    "conclusionCards": [
+      {
+        "title": "整体现象证据",
+        "content": "浸泡 120 分钟后，芹菜叶柄纵纹和叶脉逐渐变红，说明红墨水随水分沿茎向上运输。"
+      },
+      {
+        "title": "横切面结构",
+        "content": "横切面上仅呈弧形分布的木质部导管点被染红，周围薄壁组织未被染色。"
+      },
+      {
+        "title": "纵切面与方向",
+        "content": "纵切面呈现贯穿上下、细长中空的红色管状结构，证实水分沿导管自下而上定向运输。"
+      }
+    ]
+  }
+}

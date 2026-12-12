@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync } from 'fs';
+import { resolve, join } from 'path';
+import { ROOT_DIR } from './lib/common.mjs';
+import { validateContent } from './lib/content-validator.mjs';
+
+function parseArgs(argv) {
+  const res = { id: null, outDir: null, externalAssets: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--out' && argv[i + 1]) res.outDir = argv[++i];
+    else if (a === '--external-assets') res.externalAssets = true;
+    else if (!a.startsWith('--') && !res.id) res.id = a;
+  }
+  return res;
+}
+
+function escapeHtmlAttr(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function serializeJsonForScript(obj) {
+  return JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function guardInlineTag(name, text, tag) {
+  const re = new RegExp(`</${tag}`, 'i');
+  if (re.test(text)) {
+    throw new Error(`${name} 包含非法闭合标签 </${tag}>，会导致内联 HTML 截断`);
+  }
+}
+
+export function buildExperiment(expId, opts = {}) {
+  const resDir = resolve(ROOT_DIR, 'resources', expId);
+  const contentPath = join(resDir, 'content.json');
+  const stageJsPath = join(resDir, 'stage.js');
+  const stageCssPath = join(resDir, 'stage.css');
+
+  if (!existsSync(contentPath)) {
+    throw new Error(`找不到实验配置: ${contentPath}`);
+  }
+  if (!existsSync(stageJsPath)) {
+    throw new Error(`找不到舞台实现脚本: ${stageJsPath}`);
+  }
+
+  const content = JSON.parse(readFileSync(contentPath, 'utf8'));
+  const validation = validateContent(content);
+  if (!validation.valid) {
+    const msg = validation.issues.map(i => `[${i.code}] (${i.field}) ${i.message}`).join('\n  ');
+    throw new Error(`content.json 校验失败，拒绝构建半成品:\n  ${msg}`);
+  }
+
+  const tplDir = resolve(ROOT_DIR, 'template');
+  const shellHtml = readFileSync(join(tplDir, 'shell.html'), 'utf8');
+  const tokensCss = readFileSync(join(tplDir, 'styles', 'tokens.css'), 'utf8');
+  const guardCss = readFileSync(join(tplDir, 'styles', 'tablet-guard.css'), 'utf8');
+  const shellCss = readFileSync(join(tplDir, 'styles', 'shell.css'), 'utf8');
+  const stageCss = existsSync(stageCssPath) ? readFileSync(stageCssPath, 'utf8') : '';
+
+  const clockJs = readFileSync(join(tplDir, 'runtime', 'tx-clock.js'), 'utf8');
+  const toastJs = readFileSync(join(tplDir, 'runtime', 'tx-toast.js'), 'utf8');
+  const dragJs = readFileSync(join(tplDir, 'runtime', 'tx-drag.js'), 'utf8');
+  const guideJs = readFileSync(join(tplDir, 'runtime', 'tx-guide.js'), 'utf8');
+  const shellJs = readFileSync(join(tplDir, 'runtime', 'tx-shell.js'), 'utf8');
+  const stageJs = readFileSync(stageJsPath, 'utf8');
+
+  // 防止动态 createElement('style') 绕过 CSS53 静态门禁
+  if (/createElement\s*\(\s*['"]style['"]\s*\)/i.test(stageJs)) {
+    throw new Error('stage.js 禁止使用 document.createElement("style") 动态注入样式；请将样式统一写入 stage.css');
+  }
+
+  guardInlineTag('tokens.css', tokensCss, 'style');
+  guardInlineTag('tablet-guard.css', guardCss, 'style');
+  guardInlineTag('shell.css', shellCss, 'style');
+  guardInlineTag('stage.css', stageCss, 'style');
+  guardInlineTag('stage.js', stageJs, 'script');
+
+  const outDir = opts.outDir ? resolve(opts.outDir) : resolve(ROOT_DIR, 'dist', expId);
+  mkdirSync(outDir, { recursive: true });
+
+  const guidePngPath = join(tplDir, 'assets', 'guide-hand.png');
+  let guideHandUri;
+  if (opts.externalAssets) {
+    mkdirSync(join(outDir, 'assets'), { recursive: true });
+    cpSync(guidePngPath, join(outDir, 'assets', 'guide-hand.png'));
+    guideHandUri = './assets/guide-hand.png';
+  } else {
+    const b64 = readFileSync(guidePngPath).toString('base64');
+    guideHandUri = `data:image/png;base64,${b64}`;
+  }
+
+  // 如果实验自带大素材目录 resources/<id>/assets，则原字节复制到 dist/<id>/assets
+  const resAssetsDir = join(resDir, 'assets');
+  if (existsSync(resAssetsDir)) {
+    cpSync(resAssetsDir, join(outDir, 'assets'), { recursive: true });
+  }
+
+  // 确定性替换（无时间戳、无随机值）
+  const finalHtml = shellHtml
+    .replace(/\{\{RESET_MODE\}\}/g, escapeHtmlAttr(content.meta.resetMode))
+    .replace(/\{\{TITLE\}\}/g, escapeHtmlAttr(content.meta.title))
+    .replace('{{TOKENS_CSS}}', () => tokensCss)
+    .replace('{{GUARD_CSS}}', () => guardCss)
+    .replace('{{SHELL_CSS}}', () => shellCss)
+    .replace('{{STAGE_CSS}}', () => stageCss)
+    .replace('{{GUIDE_HAND_URI}}', () => guideHandUri)
+    .replace('{{CONTENT_JSON}}', () => serializeJsonForScript(content))
+    .replace('{{RUNTIME_CLOCK_JS}}', () => clockJs)
+    .replace('{{RUNTIME_TOAST_JS}}', () => toastJs)
+    .replace('{{RUNTIME_DRAG_JS}}', () => dragJs)
+    .replace('{{RUNTIME_GUIDE_JS}}', () => guideJs)
+    .replace('{{RUNTIME_SHELL_JS}}', () => shellJs)
+    .replace('{{STAGE_JS}}', () => stageJs);
+
+  const outHtmlPath = join(outDir, 'index.html');
+  writeFileSync(outHtmlPath, finalHtml, 'utf8');
+
+  return {
+    outHtmlPath,
+    bytes: Buffer.byteLength(finalHtml, 'utf8'),
+    hierarchyMode: validation.computedHierarchy,
+    resetMode: content.meta.resetMode
+  };
+}
+
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('build.mjs')) {
+  const args = parseArgs(process.argv.slice(2));
+  if (!args.id) {
+    console.error('用法: node tools/build.mjs <experiment-id> [--out <目录>] [--external-assets]');
+    process.exit(2);
+  }
+  try {
+    const res = buildExperiment(args.id, args);
+    console.log(`构建完成: ${res.outHtmlPath} (${(res.bytes / 1024).toFixed(1)} KB, 层级: ${res.hierarchyMode}, resetMode: ${res.resetMode})`);
+    process.exit(0);
+  } catch (err) {
+    console.error('构建失败:', err.message);
+    process.exit(1);
+  }
+}

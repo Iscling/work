@@ -1,0 +1,146 @@
+/* bacteria-colony 舞台专属样式（Chromium 53 兼容：零 Grid/gap/clamp/inset） */
+.bac-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FBFDFF 0%, #F4F8FC 74%, #E6EFF9 74%, #EDF3FA 100%);
+}
+
+.bac-bench-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 74%;
+  height: 2px;
+  background: rgba(11, 18, 36, 0.06);
+  pointer-events: none;
+}
+
+.bac-equip {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.bac-equip.is-clickable {
+  cursor: pointer;
+}
+
+.bac-equip.is-dragging {
+  z-index: 18;
+  cursor: grabbing;
+}
+
+.bac-equip.is-selected-drag {
+  outline: 2px dashed #3C94FF;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.bac-dish-wrap {
+  width: 224px;
+  height: 224px;
+  z-index: 4;
+}
+
+.bac-dish-svg {
+  width: 224px;
+  height: 224px;
+  display: block;
+}
+
+.bac-marker {
+  width: 116px;
+  height: 64px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.bac-lid-zone {
+  position: absolute;
+  top: 8px;
+  left: 52px;
+  width: 120px;
+  height: 48px;
+  border-radius: 24px;
+  z-index: 6;
+}
+
+.bac-bottom-zone {
+  position: absolute;
+  top: 64px;
+  left: 42px;
+  width: 140px;
+  height: 120px;
+  border-radius: 50%;
+  z-index: 6;
+}
+
+.bac-lamp {
+  width: 92px;
+  height: 140px;
+  z-index: 5;
+}
+
+.bac-tube {
+  width: 84px;
+  height: 152px;
+  z-index: 5;
+}
+
+.bac-plug {
+  position: absolute;
+  top: 4px;
+  left: 18px;
+  width: 48px;
+  height: 44px;
+  z-index: 7;
+}
+
+.bac-loop {
+  width: 146px;
+  height: 52px;
+  z-index: 9;
+  cursor: grab;
+}
+
+.bac-incubator {
+  width: 168px;
+  height: 176px;
+  z-index: 3;
+}
+
+.bac-streak-canvas {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: 184px;
+  height: 184px;
+  border-radius: 50%;
+  z-index: 8;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.bac-qa-banner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgba(60, 148, 255, 0.10);
+  color: rgba(11, 18, 36, 0.90);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  z-index: 10;
+  white-space: nowrap;
+}

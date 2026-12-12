@@ -1,0 +1,135 @@
+{
+  "meta": {
+    "id": "bacteria-colony",
+    "title": "培养并观察细菌菌落",
+    "subtitle": "遵循无菌操作规范，依次完成标注、接种划线、倒置培养与菌落观察。",
+    "resetMode": "step",
+    "hierarchyMode": "single",
+    "showBackButton": true
+  },
+  "tasks": [
+    {
+      "id": "label-dish",
+      "title": "皿底标注日期",
+      "description": "用记号笔在培养皿皿底标注日期与组别，不能写在皿盖上。",
+      "infoBlock": {
+        "title": "标注规范记录",
+        "mode": "kv",
+        "items": [
+          { "label": "标注位置", "value": "待标注", "tone": "default" },
+          { "label": "规范判定", "value": "请点击培养皿皿底", "tone": "blue" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-click",
+        "target": "petri-dish"
+      }
+    },
+    {
+      "id": "flame-loop",
+      "title": "灼烧冷却接种环",
+      "description": "将接种环移至酒精灯外焰灼烧至红热，再在火焰旁冷却避免烫死菌种。",
+      "infoBlock": {
+        "title": "灭菌状态",
+        "mode": "kv",
+        "items": [
+          { "label": "灼烧灭菌", "value": "未灼烧", "tone": "default" },
+          { "label": "环温状态", "value": "常温", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "alcohol-flame"
+      }
+    },
+    {
+      "id": "dip-broth",
+      "title": "开塞蘸取菌液",
+      "description": "点击拔开试管棉塞，将已冷却的接种环拖至试管口蘸取一环菌液。",
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "test-tube"
+      }
+    },
+    {
+      "id": "streak-agar",
+      "title": "平板三区划线",
+      "description": "在琼脂平板上依次划出一区、二区、三区平行折线，逐区稀释菌体。",
+      "infoBlock": {
+        "title": "划线分区进度",
+        "mode": "kv",
+        "items": [
+          { "label": "一区（密集）", "value": "待划线", "tone": "blue" },
+          { "label": "二区（稀释）", "value": "未开始", "tone": "default" },
+          { "label": "三区（分离）", "value": "未开始", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-draw",
+        "target": "agar-plate"
+      }
+    },
+    {
+      "id": "invert-incubate",
+      "title": "倒置恒温培养",
+      "description": "先开启右上角“培养皿倒置”开关，再将培养皿拖入 37℃ 培养箱培养 24 小时。",
+      "tableBlock": {
+        "title": "三区菌落观察记录",
+        "columns": [
+          { "key": "zone", "label": "分区" },
+          { "key": "density", "label": "密度", "align": "center" },
+          { "key": "single", "label": "单菌落", "align": "right" }
+        ],
+        "rows": [
+          { "zone": "一区", "density": "待培养", "single": "待观察" },
+          { "zone": "二区", "density": "待培养", "single": "待观察" },
+          { "zone": "三区", "density": "待培养", "single": "待观察" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "incubator"
+      }
+    },
+    {
+      "id": "discuss-colony",
+      "title": "菌落观察与讨论",
+      "description": "观察培养 24 小时后的三区菌落分布，思考培养皿为何必须倒置培养。",
+      "tableBlock": {
+        "title": "三区菌落观察记录",
+        "columns": [
+          { "key": "zone", "label": "分区" },
+          { "key": "density", "label": "密度", "align": "center" },
+          { "key": "single", "label": "单菌落", "align": "right" }
+        ],
+        "rows": [
+          { "zone": "一区", "density": "连片密集", "single": "无" },
+          { "zone": "二区", "density": "间距增大", "single": "少量" },
+          { "zone": "三区", "density": "稀疏分散", "single": "清晰独立" }
+        ]
+      },
+      "interaction": {
+        "kind": "qa",
+        "reason": "基于亲手培养获得的三区菌落图像完成核心原理归纳"
+      }
+    }
+  ],
+  "summary": {
+    "title": "细菌培养与菌落观察完成",
+    "coreConclusion": "平板划线法通过多次灼烧冷却与逐区稀释分离出单个菌落，37℃ 倒置培养可防止皿盖冷凝水滴落污染培养基。",
+    "conclusionCards": [
+      {
+        "title": "无菌与冷却规范",
+        "content": "接种环每次划线前后都须外焰灼烧灭菌，且必须在火焰旁冷却后再蘸菌，防止高温杀死目标菌种。"
+      },
+      {
+        "title": "逐区稀释得单菌落",
+        "content": "一区菌苔密集、二区逐渐分散、三区出现彼此分开的独立单菌落，便于观察菌落形态特征。"
+      },
+      {
+        "title": "倒置培养防污染",
+        "content": "培养皿底朝上倒置培养可避免皿盖内壁凝结的水珠滴入琼脂冲散菌落，且标记写在皿底不易混淆。"
+      }
+    ]
+  }
+}

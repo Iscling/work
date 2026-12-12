@@ -1,0 +1,1239 @@
+/* 任务式互动实验锁定壳样式（严格对齐 task-experiment-design + Figma 骨架，100% Chromium 53 兼容）
+   严禁使用：display:grid / flex gap / clamp() / min() / max() / sticky / inset / backdrop-filter / aspect-ratio / :is() / :focus-visible / 100dvh */
+
+/* === 1. 浅蓝实验室斜光背景（零外链图片依赖，还原 Figma bg_details_top 观感） === */
+.page-bg {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  background: #F2F9FE;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.page-bg-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 311px;
+  background: linear-gradient(180deg, #B9DCFD 0%, #D9ECFE 52%, rgba(242, 249, 254, 0) 100%);
+}
+
+.page-bg-sheen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 320px;
+  display: block;
+}
+
+/* === 2. 页面主框架（唯一基准 960×600 1×；大屏不放大组件，右栏承接空间） === */
+.app-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding-top: var(--nav-top-inset);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* === 3. 唯一顶部导航栏（960×48 @ y=24，左右内边距 24px） === */
+.top-nav {
+  position: relative;
+  flex: 0 0 auto;
+  height: var(--nav-height);
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.nav-left {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex: 0 0 auto;
+}
+
+.nav-back {
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.nav-back-circle {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4F7FA 100%);
+  box-shadow: 0 2px 8px rgba(11, 18, 36, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-back:hover .nav-back-circle {
+  background: #FFFFFF;
+}
+
+.nav-back:active .nav-back-circle {
+  background: #EFF3F8;
+}
+
+.nav-title {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  transform: translateX(-50%);
+  margin: 0;
+  height: 40px;
+  max-width: calc(100% - 280px);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 40px;
+  color: var(--system-gray-2);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-right {
+  min-width: 88px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+}
+
+/* 顶栏重做实验胶囊（88×30 视觉，44px 触控热区） */
+.btn-reset-exp {
+  position: relative;
+  width: var(--task-reset-button-width);
+  height: var(--task-reset-button-height);
+  padding: 5px 12px;
+  border-radius: var(--radius-btn-reset);
+  border: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+  color: var(--system-gray-2);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.btn-reset-exp::after {
+  content: '';
+  position: absolute;
+  top: -7px;
+  right: 0;
+  bottom: -7px;
+  left: 0;
+}
+
+.btn-reset-exp svg {
+  width: 12px;
+  height: 12px;
+  margin-right: 4px;
+  flex: 0 0 auto;
+}
+
+.btn-reset-exp:disabled {
+  background: var(--system-gray-6);
+  border-color: var(--system-gray-divider);
+  color: var(--system-gray-disabled);
+}
+
+.btn-reset-exp:not(:disabled):hover {
+  background: var(--system-blue-light);
+  border-color: var(--system-blue);
+  color: var(--system-blue);
+}
+
+body.using-keyboard .btn-reset-exp:not(:disabled):focus {
+  background: var(--system-blue-light);
+  border-color: var(--system-blue);
+  color: var(--system-blue);
+}
+
+.btn-reset-exp:not(:disabled):active {
+  background: var(--system-gray-divider);
+}
+
+/* === 4. 主内容双栏（基准 x=12,y=76 左266×512 + 10px 间距 + 右660×512） === */
+.main-layout {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 4px 12px 12px 12px;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+}
+
+/* === 5. 左侧任务板块 === */
+.task-panel {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--task-panel-width);
+  height: 100%;
+  margin-right: var(--task-column-gap);
+  padding: var(--task-panel-padding);
+  border-radius: var(--radius-outer);
+  background: var(--task-panel-bg);
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+  overflow: hidden;
+}
+
+.task-panel-inner {
+  width: var(--task-list-width);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-layout.is-collapsed .task-panel-inner {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* 左侧步骤总览头部（宽242，高≥82，圆角8，内边距12） */
+.task-header {
+  flex: 0 0 auto;
+  width: var(--task-list-width);
+  min-height: var(--task-header-height);
+  padding: 12px;
+  border-radius: var(--radius-step-card);
+  display: flex;
+  flex-direction: column;
+}
+
+.task-header-top {
+  display: flex;
+  align-items: center;
+  min-height: 20px;
+}
+
+.task-header-title-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.task-progress-label {
+  font-size: var(--task-header-progress-font-size);
+  line-height: 16px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-header-state {
+  margin-left: 6px;
+}
+
+/* 步骤重置图标按钮（仅 resetMode=step 渲染；干净态占位隐身不跳位） */
+.btn-reset-step {
+  position: relative;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  border-radius: 50%;
+  color: var(--system-gray-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-reset-step::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  bottom: -10px;
+  left: -10px;
+}
+
+.btn-reset-step.is-invisible {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.btn-reset-step:hover {
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+}
+
+.btn-reset-step svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.task-header-desc {
+  margin: 12px 0 0 0;
+  font-size: var(--task-header-description-font-size);
+  line-height: 15px;
+  font-weight: var(--font-weight-regular);
+  color: var(--system-gray-3);
+  word-break: break-word;
+}
+
+/* 任务/步骤卡片列表 */
+.task-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 4px;
+}
+
+.task-card {
+  width: var(--task-card-width);
+  background: var(--surface);
+  border-radius: var(--radius-step-card);
+  margin-bottom: var(--task-card-gap);
+  overflow: hidden;
+}
+
+.task-card:last-child {
+  margin-bottom: 0;
+}
+
+.task-card.is-complete,
+.task-card.is-idle {
+  min-height: var(--task-card-collapsed-height);
+  border: 0;
+}
+
+.task-card.is-current {
+  border: 2px solid var(--task-state-current);
+}
+
+.task-card-head {
+  position: relative;
+  width: 100%;
+  min-height: var(--task-card-collapsed-height);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: default;
+}
+
+.task-card.is-current .task-card-head {
+  padding: 10px 10px 0 10px;
+  min-height: 28px;
+}
+
+.task-index {
+  width: var(--task-card-index-size);
+  height: var(--task-card-index-size);
+  border-radius: 50%;
+  margin-right: 8px;
+  flex: 0 0 auto;
+  font-size: var(--text-2xs);
+  line-height: 16px;
+  font-weight: var(--font-weight-bold);
+  text-align: center;
+}
+
+.task-card.is-complete .task-index {
+  background: var(--task-state-complete);
+  color: #FFFFFF;
+}
+
+.task-card.is-current .task-index {
+  background: var(--task-state-current);
+  color: #FFFFFF;
+}
+
+.task-card.is-idle .task-index {
+  background: var(--task-state-idle-node-bg);
+  color: var(--task-state-idle-index);
+}
+
+.task-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: 8px;
+  font-size: var(--task-card-title-font-size);
+  line-height: 16px;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.task-card.is-current .task-card-title {
+  color: var(--system-gray-1);
+}
+
+.task-card.is-complete .task-card-title,
+.task-card.is-idle .task-card-title {
+  color: var(--system-gray-4);
+}
+
+/* 状态标签（已完成 / 进行中 / 未开始） */
+.state-tag {
+  flex: 0 0 auto;
+  display: inline-block;
+  min-height: 16px;
+  padding: 0 6px;
+  border-radius: var(--radius-badge);
+  font-size: var(--task-state-label-font-size);
+  line-height: 16px;
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+  text-align: center;
+}
+
+.state-tag.complete {
+  background: var(--task-state-complete-bg);
+  color: var(--task-state-complete);
+}
+
+.state-tag.progress {
+  background: var(--task-state-progress-bg);
+  color: var(--task-state-progress);
+}
+
+.state-tag.idle {
+  background: transparent;
+  color: var(--task-state-idle);
+  padding: 0 2px;
+}
+
+/* 进行中卡片内容区（支持全部 5 种合法组合） */
+.task-card-body {
+  padding: 12px 10px 12px 10px;
+}
+
+.task-card-desc {
+  width: 214px;
+  margin: 0;
+  font-size: var(--text-2xs);
+  line-height: 15px;
+  font-weight: var(--font-weight-regular);
+  color: var(--system-gray-3);
+  word-break: break-word;
+}
+
+.task-card-section {
+  margin-top: 12px;
+}
+
+.task-card-section:first-child {
+  margin-top: 0;
+}
+
+/* 嵌入文字信息块（宽214，蓝灰底，圆角8，内边距12） */
+.task-info-block {
+  width: 214px;
+  padding: 12px;
+  border-radius: var(--radius-step-card);
+  background: var(--task-content-subtle-bg);
+}
+
+.task-info-title {
+  margin: 0 0 12px 0;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+}
+
+.task-info-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.task-info-row {
+  font-size: var(--text-xs);
+  line-height: 18px;
+  font-weight: var(--font-weight-regular);
+  color: var(--system-gray-2);
+  margin-bottom: 4px;
+}
+
+.task-info-row:last-child {
+  margin-bottom: 0;
+}
+
+.task-info-row.is-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.task-info-label {
+  color: var(--system-gray-3);
+  margin-right: 8px;
+  flex: 0 0 auto;
+}
+
+.task-info-val {
+  color: var(--system-gray-2);
+  text-align: right;
+  word-break: break-word;
+}
+
+.task-info-val.tone-success {
+  color: var(--color-success);
+  font-weight: var(--font-weight-bold);
+}
+
+.task-info-val.tone-warning {
+  color: var(--system-orange);
+  font-weight: var(--font-weight-bold);
+}
+
+.task-info-val.tone-danger {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-bold);
+}
+
+.task-info-val.tone-blue {
+  color: var(--system-blue);
+  font-weight: var(--font-weight-bold);
+}
+
+/* 嵌入表格块（宽214，淡黄底，2-4列，行高26，横向可滚） */
+.task-table-block {
+  width: 214px;
+  padding: 12px;
+  border-radius: var(--radius-step-card);
+  background: var(--task-state-warning-bg);
+  overflow-x: auto;
+}
+
+.task-table-title {
+  margin: 0 0 8px 0;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+}
+
+.task-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.task-table th {
+  height: 26px;
+  padding: 0 4px;
+  font-size: var(--task-table-font-size);
+  line-height: 18px;
+  font-weight: var(--font-weight-regular);
+  color: var(--system-gray-4);
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--system-gray-divider);
+}
+
+.task-table td {
+  height: 26px;
+  padding: 0 4px;
+  font-size: var(--task-table-font-size);
+  line-height: 18px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-2);
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--system-gray-divider);
+}
+
+.task-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.task-table .align-center { text-align: center; }
+.task-table .align-right { text-align: right; }
+
+/* 二级步骤条（严格隔离于 [data-task-hierarchy="multi-step"]） */
+[data-task-hierarchy="multi-step"] .substep-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+[data-task-hierarchy="multi-step"] .substep-item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  min-height: 18px;
+  padding-bottom: 8px;
+}
+
+[data-task-hierarchy="multi-step"] .substep-item:last-child {
+  padding-bottom: 0;
+}
+
+[data-task-hierarchy="multi-step"] .substep-item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 5.5px;
+  top: 15px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--system-gray-divider);
+  transform: scaleX(0.5);
+  transform-origin: left center;
+}
+
+[data-task-hierarchy="multi-step"] .substep-node {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  margin-right: 5px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+[data-task-hierarchy="multi-step"] .substep-item.is-done .substep-node {
+  background: var(--task-state-complete);
+}
+
+[data-task-hierarchy="multi-step"] .substep-item.is-active .substep-node {
+  background: var(--task-state-current-ring);
+}
+
+[data-task-hierarchy="multi-step"] .substep-item.is-active .substep-node::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--task-state-current);
+}
+
+[data-task-hierarchy="multi-step"] .substep-item.is-pending .substep-node {
+  background: var(--task-state-idle-node-ring);
+}
+
+[data-task-hierarchy="multi-step"] .substep-item.is-pending .substep-node::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--task-state-idle-node);
+}
+
+[data-task-hierarchy="multi-step"] .substep-text {
+  width: 197px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--task-substep-font-size);
+  line-height: 18px;
+  word-break: break-word;
+}
+
+[data-task-hierarchy="multi-step"] .substep-item.is-done .substep-text {
+  color: var(--system-gray-3);
+  font-weight: var(--font-weight-regular);
+}
+
+[data-task-hierarchy="multi-step"] .substep-item.is-active .substep-text {
+  color: var(--task-state-current);
+  font-weight: var(--font-weight-bold);
+}
+
+[data-task-hierarchy="multi-step"] .substep-item.is-pending .substep-text {
+  color: var(--system-gray-2);
+  font-weight: var(--font-weight-regular);
+}
+
+/* === 6. 两栏交界收起/展开控制柄（热区 ≥44×44） === */
+.collapse-toggle {
+  position: absolute;
+  z-index: 12;
+  top: 50%;
+  left: 261px;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.collapse-pill {
+  width: 20px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgba(11, 18, 36, 0.08);
+  color: var(--system-gray-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.collapse-toggle:hover .collapse-pill {
+  border-color: var(--system-blue);
+  color: var(--system-blue);
+}
+
+.collapse-icon {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+.main-layout.is-collapsed .collapse-icon {
+  transform: rotate(180deg);
+}
+
+/* === 7. 右侧实验操作区（严格三区：上方信息区 / 中间操作安全区 / 下方信息区） === */
+.stage-card {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  background: var(--surface);
+  border-radius: var(--radius-outer);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 上方信息区 */
+.stage-top-bar {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 4px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 6;
+}
+
+.context-chip {
+  max-width: calc(100% - 160px);
+  display: flex;
+  align-items: center;
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--system-gray-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.context-chip.is-collapsed-detail {
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--system-blue-light);
+  color: var(--system-gray-1);
+}
+
+.context-chip-badge {
+  font-weight: var(--font-weight-bold);
+  color: var(--system-blue);
+  margin-right: 6px;
+  flex: 0 0 auto;
+}
+
+.context-chip:not(.is-collapsed-detail) .context-chip-badge {
+  color: var(--system-gray-3);
+}
+
+.context-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-top-switches {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.switch-btn {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  margin-left: 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+  color: var(--system-gray-2);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.switch-btn:first-child {
+  margin-left: 0;
+}
+
+.switch-btn[aria-pressed="true"] {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+}
+
+.switch-btn:disabled {
+  color: var(--system-gray-disabled);
+  background: var(--system-gray-6);
+}
+
+/* 中间操作安全区（仅实验舞台对象可落于此区） */
+.safe-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.stage-mount {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.observer-labels {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.observer-label {
+  position: absolute;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid var(--system-gray-divider);
+  color: var(--system-gray-2);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.observer-label.kind-note {
+  background: var(--system-gray-6);
+  color: var(--system-gray-3);
+}
+
+/* 小手引导图（固定 96px 等比原图，不拦截事件） */
+.guide-hand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 96px;
+  height: auto;
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-999px, -999px);
+}
+
+/* 下方信息区（高度由可见控件动态计算，不为隐藏控件占位） */
+.stage-bottom-bar {
+  position: relative;
+  flex: 0 0 auto;
+  height: 24px;
+  z-index: 10;
+}
+
+.center-controls {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.btn-action {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 20px;
+  margin-left: 10px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, var(--system-blue-fill) 0%, var(--system-blue) 100%);
+  color: #FFFFFF;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.btn-action:first-child {
+  margin-left: 0;
+}
+
+.btn-action.kind-secondary {
+  background: var(--surface);
+  color: var(--system-gray-2);
+  border: 1px solid var(--system-gray-divider);
+}
+
+.btn-action.kind-secondary.is-selected {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+}
+
+.btn-action:disabled {
+  background: var(--system-gray-6);
+  color: var(--system-gray-disabled);
+  border: 1px solid var(--system-gray-divider);
+}
+
+/* 流程按钮（下一步 / 完成）：视觉 96×32，热区高 44 */
+.btn-flow {
+  position: absolute;
+  right: 32px;
+  bottom: 32px;
+  width: var(--task-primary-button-width);
+  height: var(--task-primary-button-height);
+  padding: 0 18px;
+  border-radius: 16px;
+  background: linear-gradient(90deg, var(--system-blue-fill) 0%, var(--system-blue) 100%);
+  color: #FFFFFF;
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--leading-tight);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.btn-flow::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: 0;
+  bottom: -6px;
+  left: 0;
+}
+
+.btn-flow-arrow {
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.btn-flow:disabled {
+  background: var(--system-gray-divider);
+  color: var(--system-gray-disabled);
+}
+
+/* 单行 Toast（严禁折行、严禁省略号截断、自动避让底部按钮） */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--system-gray-6);
+  border: 1px solid var(--system-gray-divider);
+  box-shadow: 0 6px 18px rgba(11, 18, 36, 0.10);
+  color: var(--system-gray-1);
+  font-size: var(--text-xs);
+  line-height: 18px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.toast-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  flex: 0 0 auto;
+}
+
+.toast.tone-danger .toast-icon {
+  color: var(--color-danger);
+}
+
+.toast.tone-success .toast-icon {
+  color: var(--color-success);
+}
+
+.toast.tone-warning .toast-icon {
+  color: var(--system-orange);
+}
+
+.toast.tone-info .toast-icon {
+  color: var(--system-blue);
+}
+
+/* === 8. 顶层弹窗（重置确认弹窗 & 实验完成总结弹窗） === */
+.modal-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  padding: 20px;
+  background: rgba(11, 18, 36, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-card {
+  width: 380px;
+  max-width: calc(100% - 40px);
+  max-height: calc(100% - 40px);
+  border-radius: var(--radius-outer);
+  background: var(--surface);
+  box-shadow: var(--shadow-popover);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-body {
+  padding: 24px 24px 16px 24px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.modal-title {
+  margin: 0 0 10px 0;
+  font-size: var(--text-lg);
+  line-height: 22px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+}
+
+.modal-desc {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 20px;
+  color: var(--system-gray-3);
+}
+
+.modal-actions {
+  flex: 0 0 auto;
+  padding: 12px 24px 20px 24px;
+  border-top: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.btn-modal {
+  height: 44px;
+  min-width: 88px;
+  padding: 0 20px;
+  margin-left: 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+  color: var(--system-gray-2);
+  font-size: var(--text-md);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+
+.btn-modal:first-child {
+  margin-left: 0;
+}
+
+.btn-modal.danger {
+  border-color: var(--color-danger);
+  background: var(--color-danger);
+  color: #FFFFFF;
+}
+
+.btn-modal.primary {
+  border-color: var(--system-blue);
+  background: linear-gradient(90deg, var(--system-blue-fill) 0%, var(--system-blue) 100%);
+  color: #FFFFFF;
+}
+
+/* 实验完成总结弹窗 */
+.summary-card {
+  width: 620px;
+  max-width: calc(100% - 40px);
+}
+
+.summary-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.summary-badge {
+  width: 36px;
+  height: 36px;
+  margin-right: 12px;
+  border-radius: 50%;
+  background: var(--task-state-complete-bg);
+  color: var(--color-success);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.summary-head .modal-title {
+  margin: 0;
+}
+
+.summary-layout {
+  display: flex;
+  flex-direction: column;
+}
+
+.summary-layout.has-teacher-img {
+  flex-direction: row;
+  align-items: flex-start;
+}
+
+.summary-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.summary-visual {
+  flex: 0 0 210px;
+  width: 210px;
+  margin-right: 16px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--system-gray-6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.summary-visual img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.summary-core {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--system-blue-light);
+  font-size: var(--text-sm);
+  line-height: 20px;
+  color: var(--system-gray-1);
+}
+
+.summary-cards {
+  display: flex;
+  flex-wrap: wrap;
+  margin: -5px;
+}
+
+.summary-item {
+  width: calc(50% - 10px);
+  margin: 5px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--system-gray-6);
+}
+
+.summary-cards.count-3 .summary-item {
+  width: calc(33.333% - 10px);
+}
+
+.summary-item-title {
+  margin: 0 0 6px 0;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+}
+
+.summary-item-body {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 18px;
+  color: var(--system-gray-3);
+}
+
+/* 响应式窄屏适配（900-959px / 760-899px） */
+@media (max-width: 959px) {
+  .main-layout {
+    padding: 4px 8px 12px 8px;
+  }
+}
+
+@media (max-width: 899px) {
+  .summary-layout.has-teacher-img {
+    flex-direction: column;
+  }
+  .summary-visual {
+    flex: 0 0 auto;
+    width: 100%;
+    margin-right: 0;
+    margin-bottom: 12px;
+  }
+  .summary-cards .summary-item,
+  .summary-cards.count-3 .summary-item {
+    width: calc(100% - 10px);
+  }
+}
+
+/* 减少动态效果双轨支持 */
+html.is-reduced-motion *,
+html.is-reduced-motion *::before,
+html.is-reduced-motion *::after {
+  transition-duration: 1ms !important;
+  animation-duration: 1ms !important;
+}
