@@ -82,14 +82,36 @@ export async function runG7(htmlPath, sharedBrowser) {
       }
     }
 
-    // 校验完成总结弹窗结构契约（含 2-4 结论卡、无图片时不留空白占位）
+    // 校验完成总结弹窗结构契约（兼容 cards 结论卡模式与 report 四段式实验报告单模式）
     const summaryStruct = await page.evaluate(() => {
       const probs = [];
       const content = JSON.parse(document.getElementById('tx-content-data').textContent);
-      const cards = content.summary && content.summary.conclusionCards ? content.summary.conclusionCards : [];
-      if (cards.length < 2 || cards.length > 4) {
-        probs.push({ code: 'G7_SUMMARY_CARDS', field: 'summary.conclusionCards', msg: `完成总结需含 2–4 张结论卡，实测 ${cards.length}` });
+      const summary = content.summary || {};
+      const hasText = v => typeof v === 'string' && v.trim().length > 0;
+
+      if (summary.mode === 'report') {
+        const reportEl = document.getElementById('summaryReport');
+        if (!reportEl) {
+          probs.push({ code: 'G7_SUMMARY_REPORT_DOM', field: '#summaryReport', msg: 'summary.mode="report" 缺少四段式实验报告单容器 #summaryReport' });
+        }
+        if (!hasText(summary.purpose) && !hasText(summary.phenomenon)) {
+          probs.push({ code: 'G7_SUMMARY_REPORT_PURPOSE', field: 'summary.purpose', msg: '四段式报告单缺少实验目的 purpose 或实验现象 phenomenon' });
+        }
+        if (!hasText(summary.conclusion) && !hasText(summary.coreConclusion)) {
+          probs.push({ code: 'G7_SUMMARY_REPORT_CONCLUSION', field: 'summary.conclusion', msg: '四段式报告单缺少实验结论 conclusion（或 coreConclusion）' });
+        }
+        const notesOk = hasText(summary.notes) ||
+          (Array.isArray(summary.notes) && summary.notes.length > 0 && summary.notes.every(hasText));
+        if (!notesOk) {
+          probs.push({ code: 'G7_SUMMARY_REPORT_NOTES', field: 'summary.notes', msg: '四段式报告单缺少有效的注意事项 notes' });
+        }
+      } else {
+        const cards = summary.conclusionCards ? summary.conclusionCards : [];
+        if (cards.length < 2 || cards.length > 4) {
+          probs.push({ code: 'G7_SUMMARY_CARDS', field: 'summary.conclusionCards', msg: `完成总结需含 2–4 张结论卡，实测 ${cards.length}` });
+        }
       }
+
       const modal = document.getElementById('summaryModal');
       if (!modal || modal.getAttribute('role') !== 'dialog' || modal.getAttribute('aria-modal') !== 'true') {
         probs.push({ code: 'G7_SUMMARY_ARIA', field: '#summaryModal', msg: '完成总结弹窗缺少 role="dialog" / aria-modal="true"' });
@@ -98,7 +120,7 @@ export async function runG7(htmlPath, sharedBrowser) {
     });
 
     for (const p of summaryStruct) {
-      issues.push(makeIssue(p.code, 'G7', p.field, p.msg, '核对 reset-and-summary.md §2'));
+      issues.push(makeIssue(p.code, 'G7', p.field, p.msg, '核对 reset-and-summary.md §2 与 specs/pedagogical-standards.md §6'));
     }
 
     await page.close();

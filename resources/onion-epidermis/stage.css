@@ -1,0 +1,937 @@
+/* onion-epidermis 舞台与显微镜引擎样式（纯白通透底，Chromium 94+ 兼容，零 emoji，字号 >= 12px） */
+
+.oe-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.oe-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: transparent;
+}
+
+.oe-layer.is-hidden {
+  display: none;
+}
+
+/* === 任务 1–2：制片与染色实验台（纯白通透，无底部色带） === */
+.oe-equip {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+}
+
+.oe-equip.is-draggable {
+  cursor: grab;
+  z-index: 10;
+}
+
+.oe-equip.is-dragging {
+  z-index: 30;
+  cursor: grabbing;
+}
+
+.oe-equip.is-selected-drag {
+  outline: 2px dashed #3C94FF;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.oe-equip.is-done-prop {
+  opacity: 0.72;
+}
+
+.oe-prop-img {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.oe-prop-tag {
+  margin-top: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(247, 251, 255, 0.96);
+  border: 1px solid rgba(11, 18, 36, 0.12);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.80);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.oe-prop-tag.is-amber {
+  background: rgba(255, 245, 224, 0.96);
+  border-color: rgba(180, 102, 14, 0.34);
+  color: #8C4A08;
+}
+
+/* 载玻片核心操作区（固定像素尺寸，侧栏收起不变形） */
+.oe-slide-workspace {
+  width: 272px;
+  height: 136px;
+  z-index: 6;
+}
+
+.oe-slide-frame {
+  position: relative;
+  width: 264px;
+  height: 104px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+
+.oe-slide-frame.is-drop-highlight {
+  box-shadow: 0 0 0 2px rgba(60, 148, 255, 0.52), 0 8px 20px rgba(60, 148, 255, 0.12);
+}
+
+.oe-slide-frame.is-overflow-warn {
+  box-shadow: 0 0 0 2px rgba(252, 81, 85, 0.55);
+}
+
+.oe-slide-img {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 256px;
+  height: 96px;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.oe-slide-canvas {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 256px;
+  height: 96px;
+  pointer-events: none;
+  display: block;
+}
+
+.oe-slide-badge {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  background: rgba(255, 242, 242, 0.96);
+  border: 1px solid rgba(252, 81, 85, 0.38);
+  color: #D93036;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 洋葱鳞片叶（区分内侧凹面 vs 外侧凸面） */
+.oe-onion-scale {
+  width: 184px;
+  height: 162px;
+  z-index: 7;
+}
+
+.oe-onion-frame {
+  position: relative;
+  width: 176px;
+  height: 132px;
+}
+
+.oe-onion-img {
+  width: 166px;
+  height: 132px;
+  margin: 0 auto;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.oe-onion-zone {
+  position: absolute;
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1.5px dashed rgba(60, 148, 255, 0.72);
+  background: rgba(255, 255, 255, 0.86);
+  color: rgba(11, 18, 36, 0.85);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.oe-onion-zone:hover {
+  background: #EAF4FF;
+  border-color: #3C94FF;
+  color: #0077D9;
+}
+
+.oe-onion-zone.is-inner {
+  top: 24px;
+  left: 34px;
+}
+
+.oe-onion-zone.is-outer {
+  top: 78px;
+  left: 112px;
+  border-color: rgba(160, 56, 114, 0.65);
+  color: #7D2658;
+}
+
+.oe-onion-zone.is-outer:hover {
+  background: #FDF2F7;
+  border-color: #B8327A;
+}
+
+.oe-onion-zone.is-peeled {
+  border-style: solid;
+  border-color: #0CCC8C;
+  background: rgba(232, 251, 244, 0.95);
+  color: #098A5E;
+}
+
+/* 清水滴瓶 / 稀碘液棕色滴瓶 / 镊子 / 盖玻片 / 吸水纸 */
+.oe-water-dropper {
+  width: 92px;
+  height: 126px;
+}
+
+.oe-water-dropper .oe-prop-img {
+  width: 44px;
+  height: 96px;
+}
+
+.oe-iodine-dropper {
+  width: 118px;
+  height: 128px;
+}
+
+.oe-iodine-dropper .oe-prop-img {
+  width: 46px;
+  height: 98px;
+}
+
+.oe-forceps {
+  width: 126px;
+  height: 100px;
+}
+
+.oe-forceps .oe-prop-img {
+  width: 112px;
+  height: 68px;
+}
+
+.oe-coverslip {
+  width: 108px;
+  height: 106px;
+}
+
+.oe-coverslip-visual {
+  width: 68px;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.oe-coverslip-glass {
+  width: 54px;
+  height: 54px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, rgba(210, 238, 250, 0.62) 0%, rgba(255, 255, 255, 0.45) 45%, rgba(173, 224, 244, 0.52) 100%);
+  border: 1.5px solid rgba(90, 172, 206, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 4px 10px rgba(30, 80, 110, 0.14);
+  transform: rotate(-14deg) skewX(-10deg);
+}
+
+.oe-absorbent-paper {
+  width: 112px;
+  height: 106px;
+}
+
+.oe-paper-visual {
+  width: 82px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.oe-paper-strip {
+  width: 72px;
+  height: 44px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #FBF9F4 0%, #F1ECE1 100%);
+  border: 1px solid rgba(140, 128, 108, 0.42);
+  box-shadow: 3px 3px 0 #EFECE4, 3px 3px 0 1px rgba(140, 128, 108, 0.25), 0 4px 10px rgba(15, 23, 42, 0.08);
+  position: relative;
+}
+
+.oe-paper-strip.is-stained::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 24px;
+  border-radius: 3px 0 0 3px;
+  background: linear-gradient(90deg, rgba(196, 134, 34, 0.58) 0%, rgba(196, 134, 34, 0) 100%);
+}
+
+/* 阶段提示轻量标签 */
+.oe-step-hint-bar {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: rgba(240, 247, 255, 0.94);
+  border: 1px solid rgba(60, 148, 255, 0.22);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+  color: rgba(11, 18, 36, 0.78);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* === 任务 3–4：显微镜光学引擎样式（.tx-scope-*） === */
+.oe-microscope-host {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+
+.tx-scope-root {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4px 8px;
+  background: transparent;
+}
+
+.tx-scope-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+/* 左栏：真实显微镜与转换器 */
+.tx-scope-body-col {
+  width: 156px;
+  gap: 6px;
+}
+
+.tx-scope-body-visual {
+  position: relative;
+  width: 156px;
+  height: 204px;
+  padding: 6px 6px 8px 6px;
+  border-radius: 12px;
+  background: #FAFBFD;
+  border: 1px solid rgba(11, 18, 36, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.tx-scope-photo {
+  width: 130px;
+  height: 132px;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  flex: 0 0 auto;
+}
+
+/* 物镜直触试错热区（透明覆盖在物镜筒区域，>=44x44） */
+.tx-scope-barrel-hotspot {
+  position: absolute;
+  top: 46px;
+  left: 44px;
+  width: 48px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.tx-scope-barrel-hotspot:hover {
+  background: rgba(252, 81, 85, 0.12);
+}
+
+.tx-scope-turret-badge {
+  width: 156px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tx-scope-turret-badge.is-low {
+  background: rgba(60, 148, 255, 0.14);
+  color: #1A6FD6;
+  border: 1px solid rgba(60, 148, 255, 0.28);
+}
+
+.tx-scope-turret-badge.is-high {
+  background: rgba(255, 161, 0, 0.16);
+  color: #A66000;
+  border: 1px solid rgba(255, 161, 0, 0.34);
+}
+
+/* 载物台装片位置微缩联动视窗（带标题与充裕内边距，防白框裁切） */
+.tx-scope-mini-label {
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 600;
+  color: rgba(11, 18, 36, 0.62);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tx-scope-mini-stage {
+  position: relative;
+  width: 132px;
+  height: 36px;
+  padding: 4px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+  flex: 0 0 auto;
+}
+
+.tx-scope-mini-aperture {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFF5CF 0%, #E7CA78 100%);
+  box-shadow: 0 0 6px rgba(255, 235, 160, 0.85);
+}
+
+.tx-scope-mini-slide {
+  position: absolute;
+  width: 56px;
+  height: 14px;
+  border-radius: 2px;
+  background: rgba(190, 232, 252, 0.42);
+  border: 1px solid rgba(224, 245, 255, 0.92);
+  transition: transform 0.12s ease-out;
+}
+
+/* 通用引擎按键（强保 >= 44x44 触控热区） */
+.tx-scope-btn {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid rgba(11, 18, 36, 0.14);
+  background: #FFFFFF;
+  color: rgba(11, 18, 36, 0.84);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.tx-scope-btn:hover {
+  background: #EFF6FF;
+  border-color: #3C94FF;
+  color: #1672DC;
+}
+
+.tx-scope-btn:active {
+  background: #DCEBFF;
+}
+
+.tx-scope-turret-btn {
+  width: 156px;
+  height: 44px;
+  padding: 0 10px;
+  background: #F4F9FF;
+  border-color: rgba(60, 148, 255, 0.40);
+  color: #176AD0;
+}
+
+/* 中栏：光学目镜圆形视野（严格固定 232x232 尺寸，G5 零形变） */
+.tx-scope-fov-col {
+  width: 236px;
+  gap: 8px;
+}
+
+.tx-scope-fov-ring {
+  position: relative;
+  width: 232px;
+  height: 232px;
+  border-radius: 50%;
+  padding: 8px;
+  background: linear-gradient(145deg, #2D394C 0%, #161F2E 100%);
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.22), inset 0 2px 4px rgba(255, 255, 255, 0.18);
+  flex: 0 0 auto;
+}
+
+.tx-scope-fov-viewport {
+  position: relative;
+  width: 216px;
+  height: 216px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #F4E6BE;
+}
+
+.tx-scope-fov-canvas {
+  display: block;
+  width: 216px;
+  height: 216px;
+  border-radius: 50%;
+}
+
+.tx-scope-fov-overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.tx-scope-center-zone {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px dashed rgba(60, 148, 255, 0.65);
+}
+
+.tx-scope-center-zone.is-locked {
+  border-color: rgba(12, 204, 140, 0.90);
+  box-shadow: 0 0 0 2px rgba(12, 204, 140, 0.16);
+}
+
+.tx-scope-cross-h {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: rgba(15, 23, 42, 0.18);
+}
+
+.tx-scope-cross-v {
+  position: absolute;
+  left: 50%;
+  top: 16px;
+  bottom: 16px;
+  width: 1px;
+  background: rgba(15, 23, 42, 0.18);
+}
+
+/* 学生自主观察标注层 */
+.tx-scope-mark-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  cursor: crosshair;
+  z-index: 6;
+}
+
+.tx-scope-mark-layer.is-hidden {
+  display: none;
+}
+
+/* 零偏移精准锚点圆点 + 避让外置标注胶囊（杜绝遮挡细胞核等生物结构） */
+.tx-scope-mark-pin {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.tx-scope-mark-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #0CCC8C;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 5px rgba(11, 18, 36, 0.42);
+  z-index: 2;
+}
+
+.tx-scope-mark-stem {
+  position: absolute;
+  background: rgba(15, 23, 42, 0.78);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.75);
+  z-index: 1;
+}
+
+.tx-scope-mark-tag {
+  position: absolute;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #FFFFFF;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(11, 18, 36, 0.24);
+  z-index: 3;
+}
+
+.tx-scope-mark-pin.pos-right .tx-scope-mark-stem {
+  top: -1px;
+  left: 4px;
+  width: 10px;
+  height: 2px;
+}
+
+.tx-scope-mark-pin.pos-right .tx-scope-mark-tag {
+  top: -10px;
+  left: 12px;
+}
+
+.tx-scope-mark-pin.pos-left .tx-scope-mark-stem {
+  top: -1px;
+  right: 4px;
+  width: 10px;
+  height: 2px;
+}
+
+.tx-scope-mark-pin.pos-left .tx-scope-mark-tag {
+  top: -10px;
+  right: 12px;
+}
+
+.tx-scope-mark-pin.pos-top-right .tx-scope-mark-stem {
+  left: 0;
+  bottom: 4px;
+  width: 2px;
+  height: 16px;
+  transform: rotate(22deg);
+  transform-origin: bottom center;
+}
+
+.tx-scope-mark-pin.pos-top-right .tx-scope-mark-tag {
+  left: 6px;
+  bottom: 18px;
+}
+
+.tx-scope-mark-pin.pos-bottom-right .tx-scope-mark-stem {
+  left: 0;
+  top: 4px;
+  width: 2px;
+  height: 12px;
+  transform: rotate(-22deg);
+  transform-origin: top center;
+}
+
+.tx-scope-mark-pin.pos-bottom-right .tx-scope-mark-tag {
+  left: 6px;
+  top: 13px;
+}
+
+/* 压碎玻片裂纹告警层 */
+.tx-scope-crack-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 12;
+}
+
+.tx-scope-crack-layer.is-hidden {
+  display: none;
+}
+
+.tx-scope-crack-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tx-scope-recover-btn {
+  position: relative;
+  z-index: 2;
+  min-width: 132px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 2px solid #FFFFFF;
+  background: #FC5155;
+  color: #FFFFFF;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(252, 81, 85, 0.42);
+}
+
+.tx-scope-status-pill {
+  max-width: 256px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #F4F7FA;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+  color: rgba(11, 18, 36, 0.78);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tx-scope-status-pill.is-warn {
+  background: rgba(255, 200, 0, 0.14);
+  border-color: rgba(255, 161, 0, 0.36);
+  color: #9A5C00;
+}
+
+.tx-scope-status-pill.is-ok {
+  background: rgba(12, 204, 140, 0.12);
+  border-color: rgba(12, 204, 140, 0.34);
+  color: #087F56;
+}
+
+.tx-scope-status-pill.is-danger {
+  background: rgba(252, 81, 85, 0.12);
+  border-color: rgba(252, 81, 85, 0.36);
+  color: #D63036;
+}
+
+/* 右栏：移片方向键 + 准焦螺旋控制台 */
+.tx-scope-ctrl-col {
+  width: 212px;
+  gap: 8px;
+}
+
+.tx-scope-panel-card {
+  width: 100%;
+  padding: 8px 8px;
+  border-radius: 12px;
+  background: #F8FAFD;
+  border: 1px solid rgba(11, 18, 36, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tx-scope-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tx-scope-panel-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.86);
+}
+
+.tx-scope-panel-meta {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: #1E75DB;
+  white-space: nowrap;
+}
+
+.tx-scope-dpad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tx-scope-dpad-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tx-scope-dir-btn {
+  width: 52px;
+  height: 44px;
+  padding: 0 4px;
+}
+
+.tx-scope-dir-lbl {
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.tx-scope-focus-meter {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(11, 18, 36, 0.10);
+  overflow: hidden;
+}
+
+.tx-scope-focus-fill {
+  height: 100%;
+  width: 30%;
+  border-radius: 999px;
+  background: #3C94FF;
+  transition: width 0.12s ease-out;
+}
+
+.tx-scope-focus-fill.is-sharp {
+  background: #0CCC8C;
+}
+
+.tx-scope-focus-fill.is-danger {
+  background: #FC5155;
+}
+
+.tx-scope-focus-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.tx-scope-focus-row.is-caution .tx-scope-focus-name {
+  color: #D64545;
+}
+
+.tx-scope-focus-row.is-recommended .tx-scope-focus-name {
+  color: #08885C;
+}
+
+.tx-scope-focus-name {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.78);
+  white-space: nowrap;
+}
+
+.tx-scope-focus-btns {
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+}
+
+.tx-scope-knob-btn {
+  width: 72px;
+  height: 44px;
+  padding: 0 4px;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* 任务 4 自主观察标注引导胶囊栏（挂载至底部 centerControls） */
+.oe-mark-widget {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.oe-mark-pill {
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(11, 18, 36, 0.14);
+  background: #FFFFFF;
+  color: rgba(11, 18, 36, 0.80);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.oe-mark-pill.is-active {
+  border-color: #3C94FF;
+  background: #EDF6FF;
+  color: #116AD1;
+}
+
+.oe-mark-pill.is-done {
+  border-color: #0CCC8C;
+  background: rgba(12, 204, 140, 0.12);
+  color: #088057;
+}

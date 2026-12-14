@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, existsSync } from 'fs';
+import { readFileSync, existsSync, statSync } from 'fs';
 import { dirname, resolve, join } from 'path';
 import {
   ROOT_DIR,
@@ -67,11 +67,20 @@ export function runG1(htmlPath) {
     issues.push(makeIssue('G1_EXT_URL', 'G1', 'html', `发现外部网络资源引用: ${extRefs[0]}`, '移除全部外链，保证学习机离线直开'));
   }
   if (/<script\b[^>]*\btype\s*=\s*["']module["']/i.test(cleanHtml)) {
-    issues.push(makeIssue('G1_ESM', 'G1', 'script', '禁止使用 <script type="module">（file:// CORS + Cr53 不可用）', '采用经典 IIFE 内联脚本'));
+    issues.push(makeIssue('G1_ESM', 'G1', 'script', '禁止使用 <script type="module">（file:// 离线协议触发 CORS 阻断）', '采用经典 IIFE 内联脚本或本地非 module 的 ./assets/vendor/*.js'));
   }
-  const externalScripts = cleanHtml.match(/<script\b[^>]*\bsrc\s*=/gi) || [];
-  if (externalScripts.length) {
-    issues.push(makeIssue('G1_UNINLINED_JS', 'G1', 'script', '存在未内联的外链 <script src>', '通过 build.mjs 统一内联'));
+  const scriptSrcRe = /<script\b[^>]*\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>/gi;
+  let scriptSrcMatch;
+  while ((scriptSrcMatch = scriptSrcRe.exec(cleanHtml)) !== null) {
+    const srcVal = scriptSrcMatch[1] ?? scriptSrcMatch[2] ?? scriptSrcMatch[3] ?? '';
+    if (/^\.\/assets\/vendor\/[A-Za-z0-9_./-]+\.js$/i.test(srcVal) && !srcVal.includes('..')) {
+      const vendorPath = resolve(dirname(htmlPath), srcVal);
+      if (!existsSync(vendorPath) || !statSync(vendorPath).isFile()) {
+        issues.push(makeIssue('G1_VENDOR_JS_404', 'G1', 'script', `外置本地 vendor 脚本不存在: ${srcVal}`, '确保随离线包拷贝 dist/<id>/assets/vendor/'));
+      }
+    } else {
+      issues.push(makeIssue('G1_UNINLINED_JS', 'G1', 'script', `存在未内联的外链 <script src="${srcVal}">`, '通过 build.mjs 统一内联（外置脚本仅允许本地存在的 ./assets/vendor/*.js）'));
+    }
   }
 
   // 3. 禁 @font-face 随包字体、禁 #FF00CC 设计标注色、禁非法 button 嵌套、禁文本输入框唤软键盘
@@ -201,24 +210,47 @@ export function runG1(htmlPath) {
                   '替换为真实的棚拍透明写实器材图'
                 ));
               }
-            } else if (/^\.?\/?assets\/.+\.(?:webp|png)$/i.test(val)) {
+            } else if (/^data:model\/gltf(?:-binary|\+json);base64,/i.test(val)) {
+              const b64 = val.replace(/^data:model\/gltf(?:-binary|\+json);base64,/i, '');
+              const byteLen = Buffer.from(b64, 'base64').length;
+              if (byteLen < 60) {
+                issues.push(makeIssue(
+                  'G1_EQUIP_ASSET_INVALID',
+                  'G1',
+                  `equipmentAssets:${ea.id || ea.asset}`,
+                  `3D 模型素材 "${ea.asset}" 数据过小（${byteLen}B），疑似空占位`,
+                  '替换为真实有效的 .glb/.gltf 模型文件'
+                ));
+              }
+            } else if (/^\.?\/?assets\/.+\.(?:webp|png|glb|gltf)$/i.test(val) && !val.includes('..')) {
               const fullAsset = resolve(dirname(htmlPath), val);
-              if (!existsSync(fullAsset)) {
+              if (!existsSync(fullAsset) || !statSync(fullAsset).isFile()) {
                 issues.push(makeIssue(
                   'G1_EQUIP_ASSET_404',
                   'G1',
                   `equipmentAssets:${ea.id || ea.asset}`,
-                  `外置写实器材素材不存在: ${val}`,
-                  '确保随包拷贝 dist/<id>/assets/'
+                  `外置写实器材/模型素材不存在: ${val}`,
+                  '确保随离线目录包完整拷贝 dist/<id>/assets/（含 assets/shared/）'
                 ));
+              } else {
+                const fileSize = statSync(fullAsset).size;
+                if (fileSize < 60) {
+                  issues.push(makeIssue(
+                    'G1_EQUIP_ASSET_INVALID',
+                    'G1',
+                    `equipmentAssets:${ea.id || ea.asset}`,
+                    `外置素材 "${val}" 文件过小（${fileSize}B），疑似空占位`,
+                    '替换为真实的棚拍透明写实器材图或有效 3D 模型'
+                  ));
+                }
               }
             } else {
               issues.push(makeIssue(
                 'G1_EQUIP_ASSET_INVALID',
                 'G1',
                 `equipmentAssets:${ea.id || ea.asset}`,
-                `器材素材 "${ea.asset}" 必须是有效 .webp/.png 棚拍写实图`,
-                '使用 tools/prepare-asset.py 导出透明 WebP/PNG'
+                `器材素材 "${ea.asset}" 必须是有效 .webp/.png/.glb/.gltf 离线写实资源`,
+                '使用 tools/prepare-asset.py 导出透明 WebP/PNG 或放入 ./assets/ 目录包'
               ));
             }
           }

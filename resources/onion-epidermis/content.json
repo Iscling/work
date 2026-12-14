@@ -1,0 +1,239 @@
+{
+  "meta": {
+    "id": "onion-epidermis",
+    "title": "制作并观察洋葱鳞片叶内表皮临时装片",
+    "subtitle": "规范完成滴清水、撕取内表皮、盖片染色与显微镜调焦观察，认识植物细胞基本结构。",
+    "gradeBand": "middle-7-9",
+    "paradigm": "immersive",
+    "archetype": "microscope",
+    "engine": "microscope",
+    "resetMode": "experiment",
+    "hierarchyMode": "multi-step",
+    "visualMode": "photorealistic",
+    "showBackButton": true,
+    "learningGoal": "掌握洋葱鳞片叶内表皮临时装片制作规范，理解显微镜倒像移动与低倍居中换高倍的观察规律",
+    "spoilerKeywords": [
+      "近似长方形",
+      "细胞壁与细胞核"
+    ],
+    "textbookRefs": [
+      {
+        "version": "人教版",
+        "grade": "七年级",
+        "term": "上册",
+        "unit": "第二单元",
+        "chapter": "第一章"
+      }
+    ]
+  },
+  "equipmentAssets": [
+    {
+      "id": "onion-scale",
+      "name": "新鲜洋葱鳞片叶",
+      "spec": "切取的紫皮白肉洋葱肥厚鳞片叶，内侧凹面光滑半透明、外侧凸面带紫红纵纹",
+      "asset": "onion-scale.webp",
+      "perspective": "front",
+      "physicalMm": 65,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "slide-glass",
+      "name": "光学玻璃载玻片",
+      "spec": "75 mm × 25 mm 洁净高透硼硅玻璃载玻片，磨砂倒角边缘带淡青光学折射",
+      "asset": "slide-glass.webp",
+      "perspective": "front",
+      "physicalMm": 75,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "dropper-water",
+      "name": "清水透明滴瓶",
+      "spec": "30 mL 无色透明磨口玻璃滴瓶，内盛洁净清水并配橡胶吸头玻璃滴管",
+      "asset": "dropper-water.webp",
+      "perspective": "front",
+      "physicalMm": 92,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "dropper-iodine",
+      "name": "稀碘液棕色滴瓶",
+      "spec": "30 mL 避光棕色磨口玻璃滴瓶，盛放见光易分解的稀碘液，配橡胶吸头滴管",
+      "asset": "dropper-iodine.webp",
+      "perspective": "front",
+      "physicalMm": 92,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "forceps",
+      "name": "不锈钢实验室镊子",
+      "spec": "直头尖嘴医用级不锈钢镊子，中段带防滑横纹便于撕取薄层植物表皮",
+      "asset": "forceps.webp",
+      "perspective": "front",
+      "physicalMm": 125,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "microscope",
+      "name": "单目普通光学显微镜",
+      "spec": "教学用单目光学显微镜，具备转换器、10×/40×物镜、载物台压片夹与粗/细准焦螺旋",
+      "asset": "microscope.webp",
+      "perspective": "front",
+      "physicalMm": 310,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "onion-fov-low",
+      "name": "洋葱内表皮低倍显微视野（100×）",
+      "spec": "稀碘液染色后的 100× 明场光学显微实景，完整呈现多层紧密排列的植物表皮组织",
+      "asset": "onion-fov-low.webp",
+      "perspective": "micro",
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "onion-fov-high",
+      "name": "洋葱内表皮高倍显微视野（400×）",
+      "spec": "与低倍镜同源的 400× 明场高倍显微实景，清晰呈现细胞外层轮廓、深染圆核与中央透明区",
+      "asset": "onion-fov-high.webp",
+      "perspective": "micro",
+      "reviewStatus": "pending"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "prepare-slide",
+      "title": "滴清水与取材",
+      "description": "在洁净载玻片中央滴加 1 滴清水（避免滴水过多外溢），再用镊子从洋葱鳞片叶内侧撕取薄层内表皮并展平于水滴中。",
+      "substeps": [
+        {
+          "id": "drop-water",
+          "title": "拖清水滴瓶在载玻片中央滴 1 滴清水",
+          "shortDesc": "将清水滴瓶拖至载玻片中央滴液"
+        },
+        {
+          "id": "peel-inner",
+          "title": "用镊子从鳞片叶内侧撕取内表皮展平",
+          "shortDesc": "拖镊子对准洋葱鳞片叶内侧取材"
+        }
+      ],
+      "infoBlock": {
+        "title": "制片规范核查",
+        "mode": "kv",
+        "items": [
+          { "label": "滴加清水", "value": "待滴加（建议 1 滴）", "tone": "blue" },
+          { "label": "取材部位", "value": "待撕取（鳞片叶内侧）", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "slide-glass"
+      }
+    },
+    {
+      "id": "cover-stain",
+      "title": "盖片与染色",
+      "description": "用镊子夹起盖玻片使其一侧先接触水滴边缘并呈 45° 角缓缓放下，随后用棕色滴瓶在盖玻片一侧滴稀碘液，对侧用吸水纸吸引染色。",
+      "substeps": [
+        {
+          "id": "place-coverslip",
+          "title": "45° 角一侧先触水滴轻放盖玻片",
+          "shortDesc": "拖盖玻片至水滴边缘缓缓盖下"
+        },
+        {
+          "id": "stain-iodine",
+          "title": "一侧滴稀碘液、对侧用吸水纸吸引",
+          "shortDesc": "先拖棕色碘液滴瓶，再拖吸水纸"
+        }
+      ],
+      "infoBlock": {
+        "title": "盖片与染色状态",
+        "mode": "kv",
+        "items": [
+          { "label": "盖片角度", "value": "待 45° 角缓缓盖片", "tone": "blue" },
+          { "label": "碘液染色", "value": "待一侧滴加、对侧吸引", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "slide-glass"
+      }
+    },
+    {
+      "id": "low-to-high",
+      "title": "低倍寻靶与换高倍",
+      "description": "先在 10× 低倍镜下调清物像，按倒像规律将偏边缘目标移至视野中央，再转动转换器切换 40× 高倍物镜并用细准焦螺旋微调至清晰。",
+      "substeps": [
+        {
+          "id": "low-center",
+          "title": "低倍镜调清并将边缘目标移至视野中央",
+          "shortDesc": "调焦清晰后按倒像规律移动装片"
+        },
+        {
+          "id": "high-focus",
+          "title": "转动转换器换 40× 高倍镜并细调清晰",
+          "shortDesc": "高倍镜下仅用细准焦螺旋微调"
+        }
+      ],
+      "infoBlock": {
+        "title": "光学视野监测",
+        "mode": "kv",
+        "items": [
+          { "label": "当前物镜", "value": "10× 低倍镜（100×）", "tone": "blue" },
+          { "label": "目标位置", "value": "视野右上方边缘", "tone": "warning" },
+          { "label": "成像清晰度", "value": "待调节准焦螺旋", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "microscope-view",
+        "target": "microscope-fov"
+      }
+    },
+    {
+      "id": "identify-cells",
+      "title": "自主观察与结构标注",
+      "description": "在高倍清晰视野中自主观察单个完整细胞形态，依次点击标注外层边界、染色最深的圆状部位与中央大片透亮区域，记录观察结果。",
+      "substeps": [
+        {
+          "id": "mark-structures",
+          "title": "在清晰高倍视野中依次点击标注 3 处结构",
+          "shortDesc": "按提示点击细胞外层边界、深染圆状部位与中央透亮区"
+        },
+        {
+          "id": "confirm-record",
+          "title": "核对结构名称并保存本次显微观察记录",
+          "shortDesc": "完成标注后点击“记录观察结果”"
+        }
+      ],
+      "infoBlock": {
+        "title": "自主标注进度",
+        "mode": "kv",
+        "items": [
+          { "label": "待标结构", "value": "请先点击最外层规则边界", "tone": "blue" },
+          { "label": "已标数量", "value": "0 / 3 处", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "observe-mark",
+        "target": "microscope-fov"
+      }
+    }
+  ],
+  "summary": {
+    "mode": "report",
+    "title": "实验报告单",
+    "experimentName": "制作并观察洋葱鳞片叶内表皮临时装片",
+    "phenomenon": "稀碘液染色后，100× 低倍镜下可见紧密排列的近似长方形表皮细胞；将边缘目标移至中央换 400× 高倍镜细调后，清晰可见细胞壁与细胞核及大片透亮液泡。",
+    "includeTrialTable": {
+      "title": "",
+      "columns": [
+        { "key": "label", "label": "环节" },
+        { "key": "conditions", "label": "规范操作要点" },
+        { "key": "result", "label": "观察记录" }
+      ]
+    },
+    "conclusion": "洋葱鳞片叶内表皮细胞呈近似长方形并紧密排列，可见细胞壁、细胞核、细胞质与液泡（不含叶绿体）；显微镜成倒立虚像，换高倍镜前须先在低倍镜下将目标移至视野中央。",
+    "notes": [
+      "滴 1 滴清水防溢水，取内侧表皮展平，45° 盖片并用棕色瓶稀碘液对侧吸引染色。",
+      "换物镜须转动转换器（禁掰物镜），高倍镜下仅用细准焦螺旋微调以免压碎玻片。"
+    ]
+  }
+}

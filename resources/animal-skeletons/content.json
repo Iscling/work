@@ -1,0 +1,225 @@
+{
+  "meta": {
+    "id": "animal-skeletons",
+    "title": "观察鱼、鸡、兔的骨骼",
+    "subtitle": "借助透视镜与多角度视图观察鱼、鸡、兔的骨骼结构，描绘背部骨骼并比较共同特征。",
+    "gradeBand": "primary-3-6",
+    "paradigm": "immersive",
+    "archetype": "turntable-anatomy",
+    "engine": ["turntable-anatomy", "lens"],
+    "resetMode": "experiment",
+    "hierarchyMode": "single",
+    "visualMode": "photorealistic",
+    "showBackButton": true,
+    "learningGoal": "通过透视、多角度观察、描绘脊柱与点击脊椎骨，认识鱼、鸡、兔都具有由多节脊椎骨组成的脊柱，并能依据有无脊柱对动物进行分类",
+    "spoilerKeywords": ["脊椎动物", "无脊椎动物"],
+    "textbookRefs": [
+      {
+        "version": "教科版",
+        "grade": "三年级",
+        "term": "下册",
+        "unit": "第二单元 动物的一生",
+        "chapter": "1.不同种类的动物"
+      }
+    ]
+  },
+  "equipmentAssets": [
+    {
+      "id": "fish-body",
+      "name": "鲫鱼侧视标本",
+      "spec": "自然银灰橄榄色鳞片、鳃盖与背鳍尾鳍完整的写实左侧面鲫鱼标本",
+      "asset": "fish-body.webp",
+      "perspective": "front",
+      "physicalMm": 220,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "fish-skeleton",
+      "name": "鲫鱼骨骼侧视标本",
+      "spec": "与鲫鱼外形对齐的象牙白写实鱼骨骼标本，含头骨、分节脊柱、肋骨与鳍条",
+      "asset": "fish-skeleton.webp",
+      "perspective": "front",
+      "physicalMm": 220,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "fish-skeleton-oblique",
+      "name": "鲫鱼骨骼斜侧视标本",
+      "spec": "3/4 前斜视立体鱼骨骼标本，清晰展示头骨与逐节相连的脊椎骨和肋骨层次",
+      "asset": "fish-skeleton-oblique.webp",
+      "perspective": "front",
+      "physicalMm": 220,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "chicken-body",
+      "name": "家鸡侧视标本",
+      "spec": "自然站立左侧面写实家鸡标本，具清晰头部、颈部、羽翼、尾羽与双腿轮廓",
+      "asset": "chicken-body.webp",
+      "perspective": "front",
+      "physicalMm": 360,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "chicken-skeleton",
+      "name": "家鸡骨骼侧视标本",
+      "spec": "与家鸡外形对齐的象牙白写实鸟类骨骼标本，清晰呈现分节颈椎、背脊柱、龙骨突与四肢骨",
+      "asset": "chicken-skeleton.webp",
+      "perspective": "front",
+      "physicalMm": 360,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "rabbit-body",
+      "name": "家兔侧视标本",
+      "spec": "自然左侧面写实家兔标本，具直立双耳、拱形背部与前后肢自然姿态",
+      "asset": "rabbit-body.webp",
+      "perspective": "front",
+      "physicalMm": 380,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "rabbit-skeleton",
+      "name": "家兔骨骼侧视标本",
+      "spec": "与家兔外形对齐的象牙白写实哺乳动物骨骼标本，清晰展现拱形分节脊柱、胸廓与四肢骨",
+      "asset": "rabbit-skeleton.webp",
+      "perspective": "front",
+      "physicalMm": 380,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "earthworm-specimen",
+      "name": "蚯蚓标本",
+      "spec": "湿润红褐色分节圆筒形身体与环带清晰可见的写实蚯蚓标本",
+      "asset": "earthworm-specimen.webp",
+      "perspective": "front",
+      "physicalMm": 120,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "butterfly-specimen",
+      "name": "蝴蝶标本",
+      "spec": "展翅对称、翅脉鳞片与触角分节清晰的写实凤蝶生物标本",
+      "asset": "butterfly-specimen.webp",
+      "perspective": "front",
+      "physicalMm": 85,
+      "reviewStatus": "pending"
+    },
+    {
+      "id": "snail-specimen",
+      "name": "蜗牛标本",
+      "spec": "具暖褐色螺旋外壳、柔软腹足与两对伸缩触角的写实蜗牛标本",
+      "asset": "snail-specimen.webp",
+      "perspective": "front",
+      "physicalMm": 55,
+      "reviewStatus": "pending"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "observe-fish",
+      "title": "观察鱼的骨骼",
+      "description": "先拖动透视镜依次观察鱼的头部、躯干和尾部，再旋转多角度并放大细看，最后沿背部描画长骨骼并点选代表性骨节。",
+      "infoBlock": {
+        "title": "鱼的骨骼观察进度",
+        "mode": "kv",
+        "items": [
+          { "label": "透视观察", "value": "待观察 0/3 部位", "tone": "blue" },
+          { "label": "多角与放大", "value": "待切换观察", "tone": "default" },
+          { "label": "描画背部骨骼", "value": "待沿背部描画", "tone": "default" },
+          { "label": "点选骨节", "value": "待点选代表性骨节", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "3d-inspect",
+        "target": "fish-viewer"
+      }
+    },
+    {
+      "id": "observe-chicken",
+      "title": "观察鸡的骨骼",
+      "description": "用透视镜依次观察鸡的头部、躯干和尾部骨骼，切换多角度视图与放大镜细看，再描画背部骨骼并点选代表性骨节。",
+      "infoBlock": {
+        "title": "鸡的骨骼观察进度",
+        "mode": "kv",
+        "items": [
+          { "label": "透视观察", "value": "待观察 0/3 部位", "tone": "blue" },
+          { "label": "多角与放大", "value": "待切换观察", "tone": "default" },
+          { "label": "描画背部骨骼", "value": "待沿背部描画", "tone": "default" },
+          { "label": "点选骨节", "value": "待点选代表性骨节", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "3d-inspect",
+        "target": "chicken-viewer"
+      }
+    },
+    {
+      "id": "observe-rabbit",
+      "title": "观察兔的骨骼",
+      "description": "用透视镜依次观察兔的头部、躯干和尾部骨骼，旋转多角度并用放大镜查看细节，沿背部描画长骨骼并点选代表性骨节。",
+      "infoBlock": {
+        "title": "兔的骨骼观察进度",
+        "mode": "kv",
+        "items": [
+          { "label": "透视观察", "value": "待观察 0/3 部位", "tone": "blue" },
+          { "label": "多角与放大", "value": "待切换观察", "tone": "default" },
+          { "label": "描画背部骨骼", "value": "待沿背部描画", "tone": "default" },
+          { "label": "点选骨节", "value": "待点选代表性骨节", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "3d-inspect",
+        "target": "rabbit-viewer"
+      }
+    },
+    {
+      "id": "compare-spines",
+      "title": "综合比较与认识脊柱",
+      "description": "并列观察鱼、鸡、兔三种动物的骨骼，对比它们背部的长骨骼形态，选出三者最核心的共同特征。",
+      "infoBlock": {
+        "title": "三种动物观察状态",
+        "mode": "kv",
+        "items": [
+          { "label": "鱼的骨骼", "value": "已完成透视与骨骼描绘", "tone": "success" },
+          { "label": "鸡的骨骼", "value": "已完成透视与骨骼描绘", "tone": "success" },
+          { "label": "兔的骨骼", "value": "已完成透视与骨骼描绘", "tone": "success" }
+        ]
+      },
+      "interaction": {
+        "kind": "evidence-judge"
+      }
+    },
+    {
+      "id": "classify-animals",
+      "title": "动物分类与验证认识",
+      "description": "根据体内是否有脊柱，将下方 6 种动物标本分别拖入“脊椎动物”或“无脊椎动物”标本箱中完成归类。",
+      "infoBlock": {
+        "title": "标本归类记录",
+        "mode": "kv",
+        "items": [
+          { "label": "归类进度", "value": "0 / 6 种动物", "tone": "blue" },
+          { "label": "脊椎动物箱", "value": "0 种", "tone": "default" },
+          { "label": "无脊椎动物箱", "value": "0 种", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "classify-sort",
+        "target": "classify-bins"
+      }
+    }
+  ],
+  "summary": {
+    "mode": "report",
+    "title": "实验报告单",
+    "experimentName": "观察鱼、鸡、兔的骨骼",
+    "purpose": "通过观察鱼、鸡、兔的骨骼结构，认识脊柱及其组成，并学会根据有无脊柱给动物分类。",
+    "process": "依次用透视镜、多角度视图、描画与点选观察鱼、鸡、兔骨骼，对比发现共同特征后完成 6 种动物分类归箱。",
+    "includeTrialTable": true,
+    "conclusion": "鱼、鸡、兔的身体里都有脊柱，脊柱由一节一节的骨骼连接而成。身体里有脊柱的动物叫脊椎动物，没有脊柱的动物叫无脊椎动物。",
+    "notes": [
+      "观察骨骼时按头部、躯干、尾部有序对比，真实脊柱由许多节脊椎骨相连组成。",
+      "判断动物是否属于脊椎动物，应以体内是否具有脊柱为依据。"
+    ]
+  }
+}

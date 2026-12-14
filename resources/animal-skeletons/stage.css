@@ -1,0 +1,537 @@
+/* 观察鱼、鸡、兔的骨骼 —— 舞台专属样式（纯白通透底，Chromium 94 零禁区，全控件热区 >= 44px，字号 >= 12px） */
+.as-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 4px 8px;
+}
+
+/* 顶部观察阶段切换条（步骤1-3内部4阶段：透视 -> 多角 -> 描画 -> 点选） */
+.as-phase-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.as-phase-btn {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  margin-left: 8px;
+  border-radius: 9999px;
+  border: 1px solid rgba(11, 18, 36, 0.12);
+  background: #FFFFFF;
+  color: rgba(11, 18, 36, 0.72);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+.as-phase-btn:first-child {
+  margin-left: 0;
+}
+
+.as-phase-btn .as-phase-idx {
+  width: 18px;
+  height: 18px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: rgba(11, 18, 36, 0.08);
+  color: rgba(11, 18, 36, 0.65);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.as-phase-btn.is-active {
+  border-color: #3C94FF;
+  background: rgba(60, 148, 255, 0.10);
+  color: #1A73E8;
+  box-shadow: 0 3px 10px rgba(60, 148, 255, 0.16);
+}
+
+.as-phase-btn.is-active .as-phase-idx {
+  background: #3C94FF;
+  color: #FFFFFF;
+}
+
+.as-phase-btn.is-done {
+  border-color: rgba(12, 204, 140, 0.48);
+  background: rgba(12, 204, 140, 0.08);
+  color: #067D55;
+}
+
+.as-phase-btn.is-done .as-phase-idx {
+  background: #0CCC8C;
+  color: #FFFFFF;
+}
+
+.as-phase-btn:disabled {
+  background: #F4F7FA;
+  border-color: rgba(11, 18, 36, 0.08);
+  color: rgba(11, 18, 36, 0.34);
+  box-shadow: none;
+}
+
+/* 固定几何主观察区（防止侧栏 320ms 收起动画引发缩放形变，严格通过 G5） */
+.as-workspace {
+  position: relative;
+  flex: 0 0 auto;
+  width: 556px;
+  height: 274px;
+  border-radius: 14px;
+  border: 1px solid rgba(11, 18, 36, 0.08);
+  background: #FFFFFF;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.as-workspace.is-turntable {
+  height: 280px;
+}
+
+.as-workspace.is-wide-panel {
+  width: 580px;
+  height: 316px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  overflow: visible;
+}
+
+/* 左上角精简提示胶囊 */
+.as-stage-hint {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 7;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(244, 247, 250, 0.94);
+  border: 1px solid rgba(11, 18, 36, 0.08);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.72);
+  pointer-events: none;
+}
+
+/* 转盘控制器样式（挂载于 engine-turntable-anatomy.js） */
+.tx-tt-controls {
+  padding: 2px 12px 4px 12px;
+  background: #FFFFFF;
+  border-top: 1px solid rgba(11, 18, 36, 0.06);
+}
+
+.tx-tt-step-btn {
+  height: 44px;
+  min-width: 78px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(11, 18, 36, 0.12);
+  background: #FFFFFF;
+  color: rgba(11, 18, 36, 0.80);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.tx-tt-step-btn:hover {
+  border-color: #3C94FF;
+  background: rgba(60, 148, 255, 0.08);
+  color: #1A73E8;
+}
+
+.tx-tt-step-btn svg {
+  margin: 0 4px;
+  flex: 0 0 auto;
+}
+
+.tx-tt-slider-wrap {
+  flex: 1 1 auto;
+  max-width: 240px;
+  margin: 0 12px;
+  display: flex;
+  align-items: center;
+}
+
+.tx-tt-slider {
+  width: 100%;
+  height: 28px;
+  accent-color: #3C94FF;
+  cursor: pointer;
+}
+
+/* 脊椎骨点选节点样式（热区严格 44×44，多模态选中态） */
+.tx-seg-node {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.tx-seg-dot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px dashed #3C94FF;
+  background: rgba(60, 148, 255, 0.16);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(60, 148, 255, 0.22);
+}
+
+.tx-seg-node:not(.is-checked):hover .tx-seg-dot {
+  background: rgba(60, 148, 255, 0.30);
+}
+
+.tx-seg-node.is-checked .tx-seg-dot,
+.tx-seg-node.is-checked:hover .tx-seg-dot,
+.tx-seg-dot.is-checked {
+  border: 2px solid #FFFFFF;
+  background: #0CCC8C;
+  box-shadow: 0 3px 10px rgba(12, 204, 140, 0.36);
+}
+
+/* 底部透视部位快捷观察控件（兼具状态显示与点击无障碍兜底，每个按钮 >= 44px 高） */
+.as-zone-bar {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 4px 2px 12px;
+  border-radius: 9999px;
+  background: #F4F7FA;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+}
+
+.as-zone-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.72);
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.as-zone-btn {
+  height: 44px;
+  min-width: 64px;
+  padding: 0 12px;
+  margin-left: 6px;
+  border-radius: 9999px;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+  background: #FFFFFF;
+  color: rgba(11, 18, 36, 0.78);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.as-zone-btn:first-of-type {
+  margin-left: 0;
+}
+
+.as-zone-btn.is-done {
+  border-color: rgba(12, 204, 140, 0.50);
+  background: rgba(12, 204, 140, 0.12);
+  color: #067D55;
+}
+
+.as-zone-btn svg {
+  width: 13px;
+  height: 13px;
+  margin-right: 4px;
+  flex: 0 0 auto;
+}
+
+/* 步骤 4：三种动物骨骼并列比较网格 */
+.as-compare-wrap {
+  width: 580px;
+  height: 274px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.as-compare-grid {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.as-compare-card {
+  width: 186px;
+  border-radius: 14px;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+  background: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+  padding: 8px 10px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-height: 44px;
+}
+
+.as-compare-card:hover {
+  border-color: #3C94FF;
+}
+
+.as-compare-card.is-selected {
+  border: 2px solid #3C94FF;
+  background: rgba(60, 148, 255, 0.04);
+}
+
+.as-compare-visual {
+  position: relative;
+  width: 164px;
+  height: 140px;
+  border-radius: 10px;
+  background: #F7FAFE;
+  border: 1px solid rgba(11, 18, 36, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.as-compare-canvas {
+  width: 164px;
+  height: 140px;
+  display: block;
+  pointer-events: none;
+}
+
+.as-compare-name {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.90);
+  margin-bottom: 3px;
+}
+
+.as-compare-note {
+  font-size: 12px;
+  line-height: 17px;
+  color: rgba(11, 18, 36, 0.62);
+  min-height: 17px;
+}
+
+.as-compare-banner {
+  margin-top: 10px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: rgba(60, 148, 255, 0.08);
+  border: 1px solid rgba(60, 148, 255, 0.22);
+  color: #1A56DB;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* 步骤 5：动物分类标本箱与标本卡样式 */
+.tx-clf-bins {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  height: 172px;
+}
+
+.tx-clf-bin {
+  width: 282px;
+  height: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 2px dashed rgba(60, 148, 255, 0.34);
+  background: #F8FBFF;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+}
+
+.tx-clf-bin[data-bin-id="invertebrate"] {
+  border-color: rgba(255, 161, 0, 0.42);
+  background: #FFFDF7;
+}
+
+.tx-clf-bin.is-over {
+  border-style: solid;
+  border-color: #3C94FF;
+  background: rgba(60, 148, 255, 0.10);
+  box-shadow: 0 6px 18px rgba(60, 148, 255, 0.16);
+}
+
+.tx-clf-bin.is-wrong {
+  border-style: solid;
+  border-color: #FC5155;
+  background: rgba(252, 81, 85, 0.08);
+}
+
+.tx-clf-bin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.tx-clf-bin-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.90);
+}
+
+.tx-clf-bin-count {
+  min-width: 24px;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: rgba(11, 18, 36, 0.08);
+  color: rgba(11, 18, 36, 0.72);
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.tx-clf-bin-sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: rgba(11, 18, 36, 0.54);
+  margin-bottom: 8px;
+}
+
+.tx-clf-bin-list {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow-y: auto;
+}
+
+.tx-clf-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 2px 10px 2px 6px;
+  margin: 0 6px 6px 0;
+  border-radius: 9999px;
+  background: #FFFFFF;
+  border: 1px solid rgba(12, 204, 140, 0.45);
+  color: #067D55;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+
+.tx-clf-chip-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  margin-right: 4px;
+  display: block;
+}
+
+.tx-clf-tray {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 14px;
+  background: #F4F7FA;
+  border: 1px solid rgba(11, 18, 36, 0.08);
+}
+
+.tx-clf-card {
+  width: 88px;
+  height: 102px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+  background: #FFFFFF;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  cursor: grab;
+  touch-action: none;
+}
+
+.tx-clf-card:hover {
+  border-color: #3C94FF;
+}
+
+.tx-clf-card.is-selected {
+  border: 2px solid #3C94FF;
+  background: rgba(60, 148, 255, 0.08);
+}
+
+.tx-clf-card.is-dragging {
+  opacity: 0.35;
+}
+
+.tx-clf-card.is-placed {
+  opacity: 0.28;
+  cursor: default;
+  pointer-events: none;
+}
+
+.tx-clf-ghost {
+  border: 2px solid #3C94FF;
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.22);
+  opacity: 0.96;
+}
+
+.tx-clf-card-img {
+  width: 72px;
+  height: 64px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.tx-clf-card-name {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.86);
+  white-space: nowrap;
+  pointer-events: none;
+}

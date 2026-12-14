@@ -1,22 +1,80 @@
 import { makeIssue } from './common.mjs';
 
-const VALID_RESET_MODES = ['experiment', 'step', 'none'];
-const VALID_VISUAL_MODES = ['photorealistic', 'schematic-only'];
-const VALID_PERSPECTIVES = ['front', 'top-down', 'micro'];
-const VALID_INTERACTION_KINDS = [
+export const VALID_RESET_MODES = ['experiment', 'step', 'none'];
+export const VALID_VISUAL_MODES = ['photorealistic', 'schematic-only'];
+export const VALID_GRADE_BANDS = ['primary-3-6', 'middle-7-9', 'high-10-12'];
+export const VALID_PARADIGMS = ['task-standard', 'task-semi-open', 'immersive'];
+export const VALID_ARCHETYPES = [
+  'microscope',
+  'variable-lab',
+  'turntable-anatomy',
+  'webgl-3d',
+  'circuit-bench',
+  'reagent-bench',
+  'classify-sort',
+  'custom'
+];
+export const VALID_ENGINES = [
+  'microscope',
+  'variable-lab',
+  'turntable-anatomy',
+  'webgl-3d',
+  'circuit-bench',
+  'reagent-bench',
+  'classify-sort',
+  'lens',
+  'audio'
+];
+export const VALID_PERSPECTIVES = ['front', 'top-down', 'micro', '3d'];
+export const VALID_REVIEW_STATUSES = ['approved', 'pending'];
+export const VALID_SUMMARY_MODES = ['cards', 'report'];
+export const VALID_INTERACTION_KINDS = [
   'equipment-click',
   'equipment-drag',
   'equipment-draw',
   'top-switch',
   'blocking-button',
   'slider-control',
-  'qa'
+  'qa',
+  'predict',
+  'observe-mark',
+  'variable-config',
+  'microscope-view',
+  '3d-inspect',
+  'classify-sort',
+  'evidence-judge'
 ];
+export const EQUIP_DIRECT_KINDS = new Set([
+  'equipment-click',
+  'equipment-drag',
+  'equipment-draw',
+  'observe-mark',
+  'microscope-view',
+  '3d-inspect',
+  'classify-sort'
+]);
+const TARGET_REQUIRED_KINDS = new Set([
+  'equipment-click',
+  'equipment-drag',
+  'equipment-draw'
+]);
 const VALID_TONES = ['default', 'success', 'warning', 'danger', 'blue'];
 
+function isNonEmptyString(val) {
+  return typeof val === 'string' && val.trim().length > 0;
+}
+
+function isValidEquipAssetPath(asset) {
+  if (!isNonEmptyString(asset)) return false;
+  if (/^https?:\/\//i.test(asset) || asset.startsWith('/') || asset.includes('..')) return false;
+  const rel = asset.startsWith('@shared/') ? asset.slice('@shared/'.length) : asset;
+  if (!rel || rel.startsWith('/')) return false;
+  return /\.(?:webp|png|glb|gltf)$/i.test(rel);
+}
+
 /**
- * 零依赖 content.json 结构与语义校验器
- * 严格落实 task-experiment-design 规范红线与 Q5 器材直操保真契约
+ * 零依赖 content.json 结构与语义校验器（兼容 v1.1 与 v2.0 教研/范式/报告单契约）
+ * 严格落实 task-experiment-design 规范红线、pedagogical-standards 与 Q5 器材直操保真契约
  */
 export function validateContent(content) {
   const issues = [];
@@ -60,6 +118,49 @@ export function validateContent(content) {
         '声明 visualMode="schematic-only" 时必须填写不少于 6 字的理由（物理/生物/化学实体器材实验严禁使用纯示意图模式）',
         '改为默认写实模式并配置 equipmentAssets，或如实说明纯抽象示意图场景'
       ));
+    }
+
+    // v2.0 可选教研与范式字段（缺省向后兼容 v1.1，填写时必须合法）
+    if (meta.gradeBand !== undefined && (typeof meta.gradeBand !== 'string' || VALID_GRADE_BANDS.indexOf(meta.gradeBand) === -1)) {
+      issues.push(makeIssue('META_GRADE_BAND', 'S1-V2', 'meta.gradeBand', `非法学段标识 "${meta.gradeBand}"`, `仅允许 ${VALID_GRADE_BANDS.join(' | ')}`));
+    }
+    if (meta.paradigm !== undefined && (typeof meta.paradigm !== 'string' || VALID_PARADIGMS.indexOf(meta.paradigm) === -1)) {
+      issues.push(makeIssue('META_PARADIGM', 'S1-V2', 'meta.paradigm', `非法实验范式 "${meta.paradigm}"`, `仅允许 ${VALID_PARADIGMS.join(' | ')}`));
+    }
+    if (meta.archetype !== undefined && (typeof meta.archetype !== 'string' || VALID_ARCHETYPES.indexOf(meta.archetype) === -1)) {
+      issues.push(makeIssue('META_ARCHETYPE', 'S1-V2', 'meta.archetype', `非法实验原型 "${meta.archetype}"`, `仅允许 ${VALID_ARCHETYPES.join(' | ')}`));
+    }
+    if (meta.engine !== undefined) {
+      if (typeof meta.engine === 'string') {
+        if (VALID_ENGINES.indexOf(meta.engine) === -1) {
+          issues.push(makeIssue('META_ENGINE', 'S1-V2', 'meta.engine', `非法引擎标识 "${meta.engine}"`, `仅允许 ${VALID_ENGINES.join(' | ')}`));
+        }
+      } else if (Array.isArray(meta.engine)) {
+        const badEngines = meta.engine.filter(e => typeof e !== 'string' || VALID_ENGINES.indexOf(e) === -1);
+        if (badEngines.length > 0) {
+          issues.push(makeIssue('META_ENGINE', 'S1-V2', 'meta.engine', `meta.engine 含非法项: ${badEngines.join(', ')}`, `数组每项仅允许 ${VALID_ENGINES.join(' | ')}`));
+        }
+      } else {
+        issues.push(makeIssue('META_ENGINE', 'S1-V2', 'meta.engine', 'meta.engine 必须为引擎名字符串或字符串数组', `可选值: ${VALID_ENGINES.join(' | ')}`));
+      }
+    }
+    if (meta.spoilerKeywords !== undefined) {
+      if (!Array.isArray(meta.spoilerKeywords) || !meta.spoilerKeywords.every(isNonEmptyString)) {
+        issues.push(makeIssue('META_SPOILER_KEYWORDS', 'S1-V2', 'meta.spoilerKeywords', 'meta.spoilerKeywords 必须为非空字符串数组', '填写需防范答案前置的结论关键词数组'));
+      }
+    }
+    if (meta.textbookRefs !== undefined) {
+      if (!Array.isArray(meta.textbookRefs)) {
+        issues.push(makeIssue('META_TEXTBOOK_REFS', 'S1-V2', 'meta.textbookRefs', 'meta.textbookRefs 必须是教材对照对象数组', '每项需含 version、grade、term 字符串字段'));
+      } else {
+        meta.textbookRefs.forEach((ref, idx) => {
+          const rp = `meta.textbookRefs[${idx}]`;
+          if (!ref || typeof ref !== 'object' || Array.isArray(ref) ||
+              !isNonEmptyString(ref.version) || !isNonEmptyString(ref.grade) || !isNonEmptyString(ref.term)) {
+            issues.push(makeIssue('META_TEXTBOOK_REF_ITEM', 'S1-V2', rp, '教材对照项必须包含非空字符串 version、grade、term', '例如 { version: "人教版", grade: "七年级", term: "上册" }'));
+          }
+        });
+      }
     }
   }
 
@@ -171,10 +272,12 @@ export function validateContent(content) {
         if (VALID_INTERACTION_KINDS.indexOf(k) === -1) {
           issues.push(makeIssue('INTERACTION_KIND', 'Q5-FIDELITY', `${path}.interaction.kind`, `非法交互类型 "${k}"`, `允许值：${VALID_INTERACTION_KINDS.join(', ')}`));
         }
-        if (k === 'equipment-click' || k === 'equipment-drag' || k === 'equipment-draw') {
+        if (EQUIP_DIRECT_KINDS.has(k)) {
           equipDirectCount++;
-          if (!t.interaction.target || typeof t.interaction.target !== 'string') {
+          if (TARGET_REQUIRED_KINDS.has(k) && (!t.interaction.target || typeof t.interaction.target !== 'string')) {
             issues.push(makeIssue('INTERACTION_TARGET', 'Q5-FIDELITY', `${path}.interaction.target`, '器材直操步骤必须指明目标器材标识 target', '填写器材元素 data-tx-equip 标识'));
+          } else if (t.interaction.target !== undefined && !isNonEmptyString(t.interaction.target)) {
+            issues.push(makeIssue('INTERACTION_TARGET', 'Q5-FIDELITY', `${path}.interaction.target`, 'interaction.target 如填写必须为非空字符串', '填写合法目标标识或省略'));
           }
         }
         if (k === 'blocking-button' && (!t.interaction.reason || t.interaction.reason.trim().length < 4)) {
@@ -194,8 +297,8 @@ export function validateContent(content) {
         'NO_EQUIPMENT_INTERACTION',
         'Q5-FIDELITY',
         'tasks',
-        '整个实验没有任何一步属于器材直操（equipment-click / drag / draw），存在退化为“全按钮伪互动课件”风险',
-        '至少将核心实验动作设计为直接点击/拖拽/绘制右侧安全区器材'
+        '整个实验没有任何一步属于器材直操（equipment-click / drag / draw / observe-mark / microscope-view / 3d-inspect / classify-sort），存在退化为“全按钮伪互动课件”风险',
+        '至少将核心实验动作设计为直接操作右侧安全区器材或实验对象'
       ));
     }
   }
@@ -210,7 +313,7 @@ export function validateContent(content) {
         'EQ-REALISM',
         'equipmentAssets',
         '实验器材必须模拟真实专业实验室器材：缺少必填的 equipmentAssets 写实器材清单',
-        '按 specs/equipment-realism-standard.md 补充真实器材清单并通过 tools/prepare-asset.py 生成透明 .webp/.png 精灵图'
+        '按 specs/equipment-realism-standard.md 补充真实器材清单并通过 tools/prepare-asset.py 生成透明 .webp/.png 精灵图（或 .glb/.gltf 模型）'
       ));
     } else {
       const assetIds = new Set();
@@ -233,13 +336,13 @@ export function validateContent(content) {
         if (!ea.spec || typeof ea.spec !== 'string' || ea.spec.trim().length < 6) {
           issues.push(makeIssue('EQUIPMENT_ASSET_SPEC', 'EQ-REALISM', `${ep}.spec`, '缺少具体专业形制规格说明（不少于 6 字）', '写明材质与关键实验室结构特征（如倾倒嘴、刻度线、棉塞等）'));
         }
-        if (!ea.asset || typeof ea.asset !== 'string' || !/\.(?:webp|png)$/i.test(ea.asset)) {
+        if (!isValidEquipAssetPath(ea.asset)) {
           issues.push(makeIssue(
             'EQUIPMENT_ASSET_RASTER',
             'EQ-REALISM',
             `${ep}.asset`,
-            `器材素材 "${ea.asset || ''}" 必须是棚拍写实透明栅格图（.webp 或 .png），禁止用简陋 .svg 冒充主器材`,
-            '通过 image-generator + tools/prepare-asset.py 产出 resources/<id>/assets/*.webp'
+            `器材素材 "${ea.asset || ''}" 必须是写实透明栅格图（.webp/.png）或 3D 模型（.glb/.gltf，支持 @shared/ 前缀），禁止用简陋 .svg 或非法路径冒充主器材`,
+            '通过 image-generator + tools/prepare-asset.py 产出 resources/<id>/assets/*.webp 或引用 @shared/... 公共写实资产'
           ));
         }
         if (!ea.perspective || VALID_PERSPECTIVES.indexOf(ea.perspective) === -1) {
@@ -251,30 +354,68 @@ export function validateContent(content) {
             `必须声明统一视角：${VALID_PERSPECTIVES.join(' | ')}`
           ));
         }
+        if (ea.physicalMm !== undefined && (typeof ea.physicalMm !== 'number' || !Number.isFinite(ea.physicalMm) || ea.physicalMm <= 0)) {
+          issues.push(makeIssue(
+            'EQUIPMENT_ASSET_PHYSICAL_MM',
+            'EQ-REALISM',
+            `${ep}.physicalMm`,
+            `器材物理基准尺寸 physicalMm="${ea.physicalMm}" 非法`,
+            '请填写大于 0 的有限数值（单位 mm）或省略'
+          ));
+        }
+        if (ea.reviewStatus !== undefined && (typeof ea.reviewStatus !== 'string' || VALID_REVIEW_STATUSES.indexOf(ea.reviewStatus) === -1)) {
+          issues.push(makeIssue(
+            'EQUIPMENT_ASSET_REVIEW_STATUS',
+            'EQ-REALISM',
+            `${ep}.reviewStatus`,
+            `器材复核状态 reviewStatus="${ea.reviewStatus}" 非法`,
+            `仅允许 ${VALID_REVIEW_STATUSES.join(' | ')}`
+          ));
+        }
       });
     }
   }
 
-  // 4. summary 完成总结校验（2-4 张结论卡 + teacherImage alt 成对）
+  // 4. summary 完成总结校验（兼容 cards 结论卡模式与教研标准四段式 report 报告单模式）
   const summary = content.summary;
   if (!summary || typeof summary !== 'object') {
-    issues.push(makeIssue('SUMMARY_MISSING', 'S4', 'summary', '缺少 summary 完成总结声明', '补充 title、coreConclusion、conclusionCards(2-4张)'));
+    issues.push(makeIssue('SUMMARY_MISSING', 'S4', 'summary', '缺少 summary 完成总结声明', '补充 title 及 report 报告单字段或 conclusionCards(2-4张)'));
   } else {
-    if (!summary.title || typeof summary.title !== 'string') {
+    if (summary.mode !== undefined && VALID_SUMMARY_MODES.indexOf(summary.mode) === -1) {
+      issues.push(makeIssue('SUMMARY_MODE', 'S4', 'summary.mode', `非法总结模式 "${summary.mode}"`, `仅允许 ${VALID_SUMMARY_MODES.join(' | ')}`));
+    }
+
+    if (!isNonEmptyString(summary.title)) {
       issues.push(makeIssue('SUMMARY_TITLE', 'S4', 'summary.title', '缺少完成总结弹窗标题', '填写实验完成标题'));
     }
-    if (!summary.coreConclusion || typeof summary.coreConclusion !== 'string') {
-      issues.push(makeIssue('SUMMARY_CORE', 'S4', 'summary.coreConclusion', '缺少核心结论 coreConclusion', '补充一句话核心实验结论'));
-    }
-    if (!Array.isArray(summary.conclusionCards) || summary.conclusionCards.length < 2 || summary.conclusionCards.length > 4) {
-      issues.push(makeIssue('SUMMARY_CARDS', 'S4', 'summary.conclusionCards', '规范要求完成总结包含 2–4 个结论卡片', '调整 conclusionCards 为 2–4 项'));
+
+    if (summary.mode === 'report') {
+      if (!isNonEmptyString(summary.purpose) && !isNonEmptyString(summary.phenomenon)) {
+        issues.push(makeIssue('SUMMARY_REPORT_PURPOSE', 'S4-REPORT', 'summary.purpose', '四段式报告单缺少实验目的 purpose 或实验现象 phenomenon', '补充 summary.purpose 或 summary.phenomenon'));
+      }
+      if (!isNonEmptyString(summary.conclusion) && !isNonEmptyString(summary.coreConclusion)) {
+        issues.push(makeIssue('SUMMARY_REPORT_CONCLUSION', 'S4-REPORT', 'summary.conclusion', '四段式报告单缺少实验结论 conclusion（或 coreConclusion）', '补充严谨的科学实验结论'));
+      }
+      const notesValid = isNonEmptyString(summary.notes) ||
+        (Array.isArray(summary.notes) && summary.notes.length > 0 && summary.notes.every(isNonEmptyString));
+      if (!notesValid) {
+        issues.push(makeIssue('SUMMARY_REPORT_NOTES', 'S4-REPORT', 'summary.notes', '四段式报告单缺少有效的注意事项 notes（需为非空字符串或非空字符串数组）', '补充实验操作规范与安全注意事项'));
+      }
     } else {
-      summary.conclusionCards.forEach((c, idx) => {
-        if (!c || !c.title || !c.content) {
-          issues.push(makeIssue('SUMMARY_CARD_FIELDS', 'S4', `summary.conclusionCards[${idx}]`, '每张结论卡片必须含 title 与 content', '补全卡片标题和正文'));
-        }
-      });
+      if (!isNonEmptyString(summary.coreConclusion)) {
+        issues.push(makeIssue('SUMMARY_CORE', 'S4', 'summary.coreConclusion', '缺少核心结论 coreConclusion', '补充一句话核心实验结论'));
+      }
+      if (!Array.isArray(summary.conclusionCards) || summary.conclusionCards.length < 2 || summary.conclusionCards.length > 4) {
+        issues.push(makeIssue('SUMMARY_CARDS', 'S4', 'summary.conclusionCards', '规范要求完成总结包含 2–4 个结论卡片', '调整 conclusionCards 为 2–4 项'));
+      } else {
+        summary.conclusionCards.forEach((c, idx) => {
+          if (!c || !c.title || !c.content) {
+            issues.push(makeIssue('SUMMARY_CARD_FIELDS', 'S4', `summary.conclusionCards[${idx}]`, '每张结论卡片必须含 title 与 content', '补全卡片标题和正文'));
+          }
+        });
+      }
     }
+
     if (summary.teacherImage) {
       if (!summary.teacherImage.src || !summary.teacherImage.alt) {
         issues.push(makeIssue('SUMMARY_IMG_PAIR', 'S4', 'summary.teacherImage', 'teacherImage 必须成对提供 src 与 alt', '补全图片路径和替代文本'));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * 工作流自身负向回归测试（self-test）
- * 故意制造 10 类典型破损产物，断言 G1/G2/validator 必须 100% 精准拦截，防止门禁退化放水。
+ * 工作流自身负向回归测试（self-test v2.0）
+ * 故意制造典型破损与违规产物，断言 G1/G2(Cr94)/G9/validator 必须 100% 精准拦截，防止门禁退化放水。
  */
 import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'fs';
 import { tmpdir } from 'os';
@@ -9,7 +9,8 @@ import { join, resolve } from 'path';
 import { ROOT_DIR } from '../lib/common.mjs';
 import { validateContent } from '../lib/content-validator.mjs';
 import { runG1 } from '../gates/g1-static-contract.mjs';
-import { runG2 } from '../gates/g2-cr53-baseline.mjs';
+import { runG2 } from '../gates/g2-cr94-baseline.mjs';
+import { runG9 } from '../gates/g9-pedagogical-compliance.mjs';
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'science-lab-selftest-'));
 
@@ -111,31 +112,39 @@ const cases = [
     }
   },
   {
-    name: '4. ES2020 可选链 ?. 必须被 G2 拦截',
+    name: '4. Chromium 94 合法现代语法（?. / ?? / async-await / Grid / gap / ResizeObserver）不得误报',
     run: () => {
-      const f = join(tmpDir, 'optchain.html');
-      writeFileSync(f, makeMinimalHtml({ stageJs: 'var a = window?.foo;' }));
+      const f = join(tmpDir, 'cr94-ok.html');
+      writeFileSync(f, makeMinimalHtml({
+        stageCss: '.grid { display: grid; gap: 8px; inset: 0; width: clamp(10px, 5vw, 20px); aspect-ratio: 4/3; }',
+        stageJs: '(async function(){ document.addEventListener("contextmenu",function(){}); document.addEventListener("dragstart",function(){}); document.addEventListener("gesturestart",function(){}); var a = window?.foo ?? 1; var v = Object.values({x:1}); var ro = typeof ResizeObserver; })();'
+      }));
       const r = runG2(f);
-      return r.status === 'FAIL' && r.issues.some(i => i.code === 'G2_JS_SYNTAX');
+      return r.status === 'PASS';
     }
   },
   {
-    name: '5. Chromium 53 不支持的 Object.values / ResizeObserver 必须被 G2 拦截',
+    name: '5. Chromium 95+ 禁用 JS API（structuredClone / .inert / .toSorted / Object.groupBy）必须被 G2 拦截',
     run: () => {
-      const f = join(tmpDir, 'cr53api.html');
-      writeFileSync(f, makeMinimalHtml({ stageJs: 'var k = Object.values({}); var r = new ResizeObserver(function(){});' }));
-      const r = runG2(f);
-      return r.status === 'FAIL' && r.issues.some(i => i.code === 'G2_API_STATIC') && r.issues.some(i => i.code === 'G2_API_GLOBAL');
-    }
-  },
-  {
-    name: '6. CSS Grid / gap / clamp / inset 必须被 G2 拦截',
-    run: () => {
-      const f = join(tmpDir, 'css53.html');
-      writeFileSync(f, makeMinimalHtml({ stageCss: '.x { display: grid; gap: 8px; inset: 0; width: clamp(10px, 5vw, 20px); }' }));
+      const f = join(tmpDir, 'cr95api.html');
+      writeFileSync(f, makeMinimalHtml({
+        stageJs: '(function(){ var c = structuredClone({}); document.body.inert = true; var s = [3,1].toSorted(); var g = Object.groupBy([], function(x){return x;}); })();'
+      }));
       const r = runG2(f);
       const codes = new Set(r.issues.map(i => i.code));
-      return r.status === 'FAIL' && codes.has('CSS_GRID') && codes.has('CSS_GAP') && codes.has('CSS_INSET') && codes.has('CSS_CLAMP');
+      return r.status === 'FAIL' && codes.has('G2_API_GLOBAL') && codes.has('G2_API_INERT') && codes.has('G2_API_METHOD') && codes.has('G2_API_STATIC');
+    }
+  },
+  {
+    name: '6. Chromium 95+ 禁用 CSS（:has / dvh / color-mix / @container / @layer / 原生嵌套 &）必须被 G2 拦截',
+    run: () => {
+      const f = join(tmpDir, 'css95.html');
+      writeFileSync(f, makeMinimalHtml({
+        stageCss: '@layer base { .x:has(.y) { height: 100dvh; color: color-mix(in srgb, red 50%, blue); container-type: inline-size; & .child { width: 10px; } } }'
+      }));
+      const r = runG2(f);
+      const codes = new Set(r.issues.map(i => i.code));
+      return r.status === 'FAIL' && codes.has('CSS_HAS') && codes.has('CSS_DVH') && codes.has('CSS_COLOR_MIX') && codes.has('CSS_CONTAINER') && codes.has('CSS_AT_LAYER');
     }
   },
   {
@@ -229,13 +238,35 @@ const cases = [
       const r = runG1(f);
       return r.status === 'FAIL' && r.issues.some(i => i.code === 'G1_STAGE_BENCH_BAND');
     }
+  },
+  {
+    name: '14. G9 教研红线：模拟实验冒充“实测数据”、绝对化表述与非规范单位 ml 必须被拦截',
+    run: async () => {
+      const badContent = JSON.parse(JSON.stringify(validContent));
+      badContent.tasks[0].description = '加入 10 ml 清水，实测数据表明它绝对会变色。';
+      const f = join(tmpDir, 'g9-redline.html');
+      writeFileSync(f, makeMinimalHtml({ content: badContent }));
+      const r = await runG9(f, null, { release: false });
+      const codes = new Set(r.issues.map(i => i.code));
+      return r.status === 'FAIL' && codes.has('G9_SIMULATION_AS_REAL') && codes.has('G9_ABSOLUTE_CLAIM') && codes.has('G9_UNIT_FORMAT');
+    }
+  },
+  {
+    name: '15. G9 红线 10：--release 模式下未经科学性复核的 AI 素材必须阻断上线',
+    run: async () => {
+      const f = join(tmpDir, 'g9-release.html');
+      writeFileSync(f, makeMinimalHtml());
+      const rDev = await runG9(f, null, { release: false });
+      const rRel = await runG9(f, null, { release: true });
+      return rDev.status === 'PASS' && rRel.status === 'FAIL' && rRel.issues.some(i => i.code === 'G9_ASSET_UNREVIEWED');
+    }
   }
 ];
 
 let failed = 0;
 try {
   for (const c of cases) {
-    const ok = c.run();
+    const ok = await c.run();
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${c.name}`);
     if (!ok) failed++;
   }

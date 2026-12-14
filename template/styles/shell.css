@@ -1245,6 +1245,376 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   color: var(--system-gray-3);
 }
 
+/* 教研标准四段式实验报告单（mode: "report"） */
+.summary-card.is-report {
+  width: 720px;
+  max-width: calc(100% - 32px);
+  max-height: calc(100% - 24px);
+}
+
+.summary-card.is-report .modal-body {
+  padding: 12px 18px 8px 18px;
+}
+
+.summary-card.is-report .summary-head {
+  margin-bottom: 6px;
+}
+
+.summary-card.is-report .summary-badge {
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+}
+
+.summary-card.is-report .modal-actions {
+  padding: 8px 18px 10px 18px;
+}
+
+.summary-report {
+  display: flex;
+  flex-direction: column;
+}
+
+.report-section {
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: var(--radius-step-card);
+  background: var(--system-gray-6);
+  border: 1px solid var(--system-gray-divider);
+}
+
+.report-section:last-child {
+  margin-bottom: 0;
+}
+
+.report-section.is-title {
+  display: flex;
+  align-items: center;
+  padding: 5px 10px;
+  background: var(--surface);
+}
+
+.report-section.is-conclusion {
+  background: var(--system-blue-light);
+  border-color: rgba(60, 148, 255, 0.24);
+  border-left: 3px solid var(--system-blue);
+}
+
+.report-section.is-notes {
+  background: var(--task-state-warning-bg);
+  border-color: rgba(255, 200, 0, 0.28);
+}
+
+.report-label {
+  display: inline-block;
+  padding: 1px 7px;
+  margin-bottom: 3px;
+  border-radius: 4px;
+  background: rgba(11, 18, 36, 0.06);
+  color: var(--system-gray-2);
+  font-size: var(--text-xs);
+  line-height: 15px;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.report-section.is-title .report-label {
+  margin-bottom: 0;
+  margin-right: 10px;
+  flex: 0 0 auto;
+}
+
+.report-section.is-conclusion .report-label {
+  background: var(--system-blue);
+  color: #FFFFFF;
+}
+
+.report-section.is-notes .report-label {
+  background: var(--task-state-progress-bg);
+  color: var(--system-orange);
+}
+
+.report-body {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 17px;
+  color: var(--system-gray-2);
+  word-break: break-word;
+}
+
+.report-section.is-title .report-body {
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+}
+
+.report-section.is-conclusion .report-body {
+  font-size: var(--text-sm);
+  line-height: 18px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+}
+
+.report-sub-block {
+  margin-top: 5px;
+}
+
+.report-sub-block:first-child {
+  margin-top: 0;
+}
+
+.report-list {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: var(--text-xs);
+  line-height: 17px;
+  color: var(--system-gray-2);
+  word-break: break-word;
+}
+
+.report-list li {
+  margin-bottom: 2px;
+}
+
+.report-list li:last-child {
+  margin-bottom: 0;
+}
+
+.report-predict-compare {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px dashed rgba(60, 148, 255, 0.35);
+  font-size: var(--text-xs);
+  line-height: 17px;
+  color: var(--system-gray-2);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  word-break: break-word;
+}
+
+.report-predict-tag {
+  font-weight: var(--font-weight-bold);
+  color: var(--system-blue);
+  margin-right: 4px;
+}
+
+.report-predict-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  line-height: 16px;
+  font-weight: var(--font-weight-bold);
+}
+
+.report-predict-badge.is-match {
+  background: var(--task-state-complete-bg);
+  color: var(--color-success);
+}
+
+.report-predict-badge.is-diff {
+  background: var(--task-state-warning-bg);
+  color: var(--system-orange);
+}
+
+.report-table-wrap {
+  margin-top: 5px;
+  overflow-x: auto;
+  border-radius: 6px;
+  border: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+}
+
+.report-table-wrap:first-child {
+  margin-top: 0;
+}
+
+.report-table-title {
+  padding: 3px 8px;
+  font-size: var(--text-xs);
+  line-height: 15px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+  background: var(--system-gray-6);
+  border-bottom: 1px solid var(--system-gray-divider);
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.report-table th {
+  padding: 3px 8px;
+  font-size: var(--text-xs);
+  line-height: 15px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-3);
+  background: var(--system-gray-6);
+  text-align: left;
+  border-bottom: 1px solid var(--system-gray-divider);
+  border-right: 1px solid var(--system-gray-divider);
+  white-space: nowrap;
+}
+
+.report-table td {
+  padding: 3px 8px;
+  font-size: var(--text-xs);
+  line-height: 15px;
+  font-weight: var(--font-weight-regular);
+  color: var(--system-gray-1);
+  text-align: left;
+  border-bottom: 1px solid var(--system-gray-divider);
+  border-right: 1px solid var(--system-gray-divider);
+  word-break: break-word;
+}
+
+.report-table th:last-child,
+.report-table td:last-child {
+  border-right: 0;
+}
+
+.report-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.report-table .align-center {
+  text-align: center;
+}
+
+.report-table .align-right {
+  text-align: right;
+}
+
+/* === 9. 科学探究原语（预测选择 / 证据推理 / 轮次标识） === */
+.tx-inquiry-box {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 1px 3px 1px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--system-gray-6);
+  border: 1px solid var(--system-gray-divider);
+  box-shadow: 0 2px 8px rgba(11, 18, 36, 0.06);
+}
+
+.tx-inquiry-box.is-no-prompt {
+  padding: 1px 3px;
+}
+
+.tx-inquiry-prompt {
+  flex: 0 0 auto;
+  margin-right: 10px;
+  font-size: var(--text-xs);
+  line-height: 18px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+  white-space: nowrap;
+}
+
+.tx-choice-group {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+}
+
+.tx-choice-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  margin-left: 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+  color: var(--system-gray-2);
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.tx-choice-btn:first-child {
+  margin-left: 0;
+}
+
+.tx-choice-btn:not(:disabled):hover {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+}
+
+.tx-choice-btn:disabled {
+  background: var(--system-gray-6);
+  border-color: var(--system-gray-divider);
+  color: var(--system-gray-disabled);
+}
+
+.tx-choice-btn.is-selected,
+.tx-choice-btn[aria-pressed="true"] {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+  box-shadow: inset 0 0 0 1px var(--system-blue);
+}
+
+.tx-choice-btn.is-correct,
+.tx-choice-btn.is-correct:not(:disabled):hover {
+  border-color: var(--color-success);
+  background: var(--task-state-complete-bg);
+  color: var(--color-success);
+  box-shadow: inset 0 0 0 1px var(--color-success);
+}
+
+.tx-choice-btn.is-wrong,
+.tx-choice-btn.is-wrong:not(:disabled):hover {
+  border-color: var(--color-danger);
+  background: rgba(252, 81, 85, 0.10);
+  color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.tx-choice-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tx-choice-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.tx-trial-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--system-blue-light);
+  border: 1px solid rgba(60, 148, 255, 0.24);
+  color: var(--system-blue);
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
 /* 响应式窄屏适配（900-959px / 760-899px） */
 @media (max-width: 959px) {
   .main-layout {

@@ -1,8 +1,8 @@
 {
   "name": "science-lab-workflow",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "面向12-15岁学习机WebView环境的任务式互动实验制作与自动化验收工作流（无端侧通信）",
+  "description": "面向小学科学（3-6年级）与初高中生物的学习机 WebView（Chromium 94 离线目录包）多 Agent 互动实验制作与自动化验收工作流",
   "type": "module",
   "engines": {
     "node": ">=18.17.0"
@@ -10,6 +10,8 @@
   "scripts": {
     "init": "node tools/init-experiment.mjs",
     "validate": "node tools/validate.mjs",
+    "asset-board": "node tools/asset-review-board.mjs",
+    "sync-catalog": "node tools/sync-catalog.mjs",
     "build": "node tools/build.mjs",
     "verify": "node tools/verify-all.mjs",
     "capture": "node tools/capture-review.mjs",

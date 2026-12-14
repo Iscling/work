@@ -1,10 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import {
-  ROOT_DIR,
   stripJsComments,
   stripCssComments,
   loadPlaywright,
@@ -12,6 +11,9 @@ import {
 } from '../lib/common.mjs';
 import { validateContent } from '../lib/content-validator.mjs';
 import { buildExperiment } from '../build.mjs';
+import { runG9 } from '../gates/g9-pedagogical-compliance.mjs';
+import { runG10 } from '../gates/g10-performance-budget.mjs';
+import { generateAssetReviewBoard } from '../asset-review-board.mjs';
 
 function makeBaseContent() {
   return {
@@ -135,20 +137,131 @@ test('stripJsComments & stripCssComments: 剥离注释同时保留行号与字�
   assert.ok(strippedCss.includes('#3C94FF'));
 });
 
-test('buildExperiment: 构建完全确定性（同输入二次构建字节完全一致）', () => {
+test('buildExperiment: 默认离线目录包确定性构建 + --inline-assets 兼容模式', () => {
   const dir1 = mkdtempSync(join(tmpdir(), 'science-lab-det1-'));
   const dir2 = mkdtempSync(join(tmpdir(), 'science-lab-det2-'));
+  const dir3 = mkdtempSync(join(tmpdir(), 'science-lab-inline-'));
   try {
     const r1 = buildExperiment('bacteria-colony', { outDir: dir1 });
     const r2 = buildExperiment('bacteria-colony', { outDir: dir2 });
     const h1 = readFileSync(r1.outHtmlPath, 'utf8');
     const h2 = readFileSync(r2.outHtmlPath, 'utf8');
     assert.equal(h1, h2);
+    assert.equal(r1.packageMode, 'offline-dir');
     assert.ok(h1.includes('data-reset-mode="step"'));
-    assert.ok(h1.includes('data:image/png;base64,'));
+    assert.ok(h1.includes('./assets/guide-hand.png'));
+    assert.equal(existsSync(join(dir1, 'assets', 'guide-hand.png')), true);
+
+    const r3 = buildExperiment('bacteria-colony', { outDir: dir3, inlineAssets: true });
+    const h3 = readFileSync(r3.outHtmlPath, 'utf8');
+    assert.equal(r3.packageMode, 'inline');
+    assert.ok(h3.includes('data:image/png;base64,'));
   } finally {
     rmSync(dir1, { recursive: true, force: true });
     rmSync(dir2, { recursive: true, force: true });
+    rmSync(dir3, { recursive: true, force: true });
+  }
+});
+
+test('content-validator v2.0: 支持四段式 report 报告单、三学段、新原语与 @shared/.glb 素材', () => {
+  const v2 = {
+    meta: {
+      id: 'onion-cell',
+      title: '制作并观察洋葱鳞片叶内表皮临时装片',
+      gradeBand: 'middle-7-9',
+      paradigm: 'immersive',
+      archetype: 'microscope',
+      engine: ['microscope', 'lens'],
+      learningGoal: '掌握临时装片制作与高倍显微镜倒像观察规律',
+      resetMode: 'experiment',
+      visualMode: 'photorealistic',
+      spoilerKeywords: ['细胞壁', '液泡'],
+      textbookRefs: [{ version: '人教版', grade: '七年级', term: '上册', unit: '第二单元', chapter: '第一章' }]
+    },
+    equipmentAssets: [
+      {
+        id: 'microscope',
+        name: '光学显微镜',
+        spec: '单目光学显微镜带物镜转换器、粗细准焦螺旋与载物台',
+        asset: '@shared/equipment/microscope.webp',
+        perspective: 'front',
+        physicalMm: 320,
+        reviewStatus: 'approved'
+      },
+      {
+        id: 'cell-3d',
+        name: '洋葱表皮3D模型',
+        spec: '包含细胞壁与液泡的标准植物细胞结构模型',
+        asset: 'onion-cell.glb',
+        perspective: '3d',
+        reviewStatus: 'pending'
+      }
+    ],
+    tasks: [
+      {
+        id: 't1',
+        title: '制作装片',
+        description: '从洋葱鳞片叶内侧取材并制作临时装片',
+        interaction: { kind: 'microscope-view', target: 'microscope' }
+      },
+      {
+        id: 't2',
+        title: '推理结论',
+        description: '根据观察记录得出结论',
+        interaction: { kind: 'evidence-judge', target: 'microscope' }
+      }
+    ],
+    summary: {
+      mode: 'report',
+      title: '实验报告单',
+      experimentName: '制作并观察洋葱鳞片叶内表皮临时装片',
+      purpose: '学会制作临时装片并观察植物细胞结构',
+      phenomenon: '视野中可见排列紧密、近似长方形的洋葱表皮细胞',
+      process: ['滴清水', '取内表皮并展平', '一侧接触液滴缓缓盖盖玻片', '染色并显微观察'],
+      includeTrialTable: true,
+      conclusion: '洋葱鳞片叶内表皮细胞具有细胞壁、细胞膜、细胞质、细胞核和液泡。',
+      notes: ['盖盖玻片时应防止产生气泡', '换高倍镜前须先将目标移至视野中央']
+    }
+  };
+  const r = validateContent(v2);
+  assert.equal(r.valid, true, JSON.stringify(r.issues));
+
+  const badReport = JSON.parse(JSON.stringify(v2));
+  delete badReport.summary.notes;
+  const rBad = validateContent(badReport);
+  assert.equal(rBad.valid, false);
+});
+
+test('runtime v2.0: 四段式实验报告单 + api.trials 多轮记录 + api.inquiry 预测/上限防呆/推理 + G9/G10', async () => {
+  const pw = await loadPlaywright();
+  assert.ok(pw, '测试环境应已安装 Playwright');
+
+  const tmp = mkdtempSync(join(tmpdir(), 'science-lab-v2-'));
+  try {
+    const res = buildExperiment('woodlouse-light', { outDir: tmp });
+    const browser = await pw.chromium.launch();
+    try {
+      const g9Dev = await runG9(res.outHtmlPath, browser, { release: false });
+      assert.equal(g9Dev.status, 'PASS');
+      assert.ok(Array.isArray(g9Dev.advisories) && g9Dev.advisories.length === 8);
+
+      const g9Rel = await runG9(res.outHtmlPath, browser, { release: true });
+      assert.equal(g9Rel.status, 'FAIL');
+      assert.ok(g9Rel.issues.some(i => i.code === 'G9_ASSET_UNREVIEWED'));
+
+      const g10 = await runG10(res.outHtmlPath, browser);
+      assert.equal(g10.status, 'PASS');
+      assert.ok(g10.metrics.interactionMs <= 1000);
+
+      // 测试 asset-review-board 生成看板
+      const board = generateAssetReviewBoard('woodlouse-light');
+      assert.equal(existsSync(board.outHtmlPath), true);
+      assert.equal(board.totalCount, 8);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });
 

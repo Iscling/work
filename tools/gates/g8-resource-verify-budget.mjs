@@ -1,8 +1,43 @@
 #!/usr/bin/env node
-import { existsSync, statSync } from 'fs';
-import { resolve, basename, dirname } from 'path';
+import { existsSync, statSync, lstatSync, readdirSync, readFileSync } from 'fs';
+import { resolve, basename, dirname, join } from 'path';
 import { spawnSync } from 'child_process';
 import { ROOT_DIR, toFileUrl, loadPlaywright, makeIssue, printGateResult, resolveDistHtml } from '../lib/common.mjs';
+
+function computeDirBytes(dir) {
+  let total = 0;
+  if (!existsSync(dir)) return 0;
+  const entries = readdirSync(dir);
+  for (const name of entries) {
+    if (name === '.DS_Store') continue;
+    const full = join(dir, name);
+    let st;
+    try {
+      st = lstatSync(full);
+    } catch (e) {
+      continue;
+    }
+    if (st.isSymbolicLink()) continue;
+    if (st.isDirectory()) {
+      total += computeDirBytes(full);
+    } else if (st.isFile()) {
+      total += st.size;
+    }
+  }
+  return total;
+}
+
+function readEmbeddedMeta(htmlPath) {
+  try {
+    const rawHtml = readFileSync(htmlPath, 'utf8');
+    const m = rawHtml.match(/<script\b[^>]*id\s*=\s*["']tx-content-data["'][^>]*>([\s\S]*?)<\/script>/i);
+    if (!m) return {};
+    const parsed = JSON.parse(m[1]);
+    return (parsed && parsed.meta && typeof parsed.meta === 'object') ? parsed.meta : {};
+  } catch (e) {
+    return {};
+  }
+}
 
 export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
   if (!htmlPath || !existsSync(htmlPath)) {
@@ -14,13 +49,37 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
     };
   }
 
-  const expId = expIdOpt || basename(dirname(htmlPath));
+  const pkgDir = dirname(htmlPath);
+  const expId = expIdOpt || basename(pkgDir);
   const issues = [];
 
-  // 1. 体积与 DOM 预算检测
-  const bytes = statSync(htmlPath).size;
-  if (bytes > 1500 * 1024) {
-    issues.push(makeIssue('G8_HTML_SIZE', 'G8', 'dist/index.html', `单页 HTML 体积 ${(bytes / 1024).toFixed(1)}KB 超出 1500KB 上限`, '优化内嵌资源或将大图拆至 assets/'));
+  // 1. HTML 与全量离线包体积预算检测
+  const htmlBytes = statSync(htmlPath).size;
+  if (htmlBytes > 1500 * 1024) {
+    issues.push(makeIssue(
+      'G8_HTML_SIZE',
+      'G8',
+      'dist/index.html',
+      `单页 HTML 体积 ${(htmlBytes / 1024).toFixed(1)}KB 超出 1500KB 上限`,
+      '优化内嵌资源或将大图/模型拆至 dist/<id>/assets/'
+    ));
+  }
+
+  const meta = readEmbeddedMeta(htmlPath);
+  const isHeavyPkg = meta.paradigm === 'immersive' ||
+    meta.archetype === 'webgl-3d' ||
+    meta.archetype === 'turntable-anatomy';
+  const pkgLimitMb = isHeavyPkg ? 8 : 3;
+  const pkgLimitBytes = pkgLimitMb * 1024 * 1024;
+  const pkgBytes = computeDirBytes(pkgDir);
+  if (pkgBytes > pkgLimitBytes) {
+    issues.push(makeIssue(
+      'G8_PKG_SIZE',
+      'G8',
+      'dist/<id>/',
+      `离线目录包总体积 ${(pkgBytes / 1024 / 1024).toFixed(2)}MB 超出 ${pkgLimitMb}MB 预算上限（${isHeavyPkg ? '沉浸式/3D/序列帧' : '常规实验'}）`,
+      '压缩 WebP 素材分辨率/质量或精简 3D 模型与序列帧数量'
+    ));
   }
 
   const pw = sharedBrowser ? null : await loadPlaywright();
@@ -74,7 +133,7 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
     gate: 'G8-单实验通关与性能预算',
     status: issues.length === 0 ? 'PASS' : 'FAIL',
     summary: issues.length === 0
-      ? `业务全步骤+误操作通关通过（HTML ${(bytes / 1024).toFixed(1)}KB）`
+      ? `业务全步骤+误操作通关通过（HTML ${(htmlBytes / 1024).toFixed(1)}KB，包体 ${(pkgBytes / 1024).toFixed(1)}KB / 限 ${pkgLimitMb}MB）`
       : `发现 ${issues.length} 项业务通关/预算问题`,
     issues
   };

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "2.0",
+  "description": "跨实验共享真实专业器材、标本、显微视野与多角度序列帧资产库（经教研一次审核签核，全库复用）",
+  "usage": "在实验 resources/<id>/content.json 的 equipmentAssets[].asset 或 summary.teacherImage.src 中使用 \"@shared/<category>/<filename>\" 引用；tools/build.mjs 会自动校验存在性并打包至 dist/<id>/assets/shared/...",
+  "categories": [
+    "equipment",
+    "specimens",
+    "microscopy",
+    "turntables",
+    "models3d"
+  ],
+  "_directoryNotes": {
+    "equipment": "通用标准实验室器材棚拍透明 WebP（烧杯、酒精灯、滴管、显微镜、培养皿、托盘、温度计、电源/开关等）",
+    "specimens": "经教研审定的标准动植物与微生物标本透明 WebP（鼠妇、洋葱鳞片叶、叶片、种子、桃花、昆虫等）",
+    "microscopy": "圆形羽化显微真实视野透明 WebP（经 tools/prepare-asset.py --mode micro-fov 生成）",
+    "turntables": "多角度环拍横向序列帧 WebP 及 .meta.json（经 tools/prepare-asset.py --mode turntable 生成）",
+    "models3d": "离线优化 GLB/GLTF 3D 模型（供 WebGL2 引擎加载，零外链纹理）"
+  },
+  "_entrySchema": {
+    "id": "string — 共享资产唯一键（kebab-case，如 beaker-250ml-front）",
+    "category": "string — 所属分类：equipment | specimens | microscopy | turntables | models3d",
+    "name": "string — 专业规范中文名称（如 250 mL 高硼硅玻璃烧杯）",
+    "spec": "string — 物理材质与实验室结构形制规格说明",
+    "file": "string — 相对 shared-assets/ 的文件路径（如 equipment/beaker-250ml-front.webp）",
+    "perspective": "string — 拍摄视角：front | top-down | micro | 3d",
+    "physicalMm": "number|null — 真实物理参考基准尺寸（正数，单位 mm，如 95 表示 250 mL 烧杯高 95 mm），用于同台比例一致性校准",
+    "reviewStatus": "string — 教研预审状态：approved | pending",
+    "reviewedBy": "string|null — 签核教研姓名或角色标识",
+    "reviewedAt": "string|null — 签核日期（YYYY-MM-DD）",
+    "tags": "string[] — 学科/学段/器材检索标签（如 [\"biology\", \"primary-3-6\", \"glassware\"]）"
+  },
+  "assets": {}
+}

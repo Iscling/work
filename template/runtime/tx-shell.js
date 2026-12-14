@@ -11,6 +11,49 @@
     '<path d="M1.5 4.2L3.1 5.8L6.5 2.4" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>' +
     '</svg>';
 
+  var CHOICE_CHECK_SVG = '<svg viewBox="0 0 14 14" fill="none" aria-hidden="true">' +
+    '<circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.4"/>' +
+    '<path d="M4.2 7.2L6.1 9.1L9.8 5.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>';
+
+  var CHOICE_WRONG_SVG = '<svg viewBox="0 0 14 14" fill="none" aria-hidden="true">' +
+    '<circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.4"/>' +
+    '<path d="M4.8 4.8L9.2 9.2M9.2 4.8L4.8 9.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>' +
+    '</svg>';
+
+  function formatTrialField(val) {
+    if (val === undefined || val === null) return '';
+    if (typeof val === 'string' || typeof val === 'number' || typeof val === 'boolean') {
+      return String(val);
+    }
+    if (Array.isArray(val)) {
+      var arrParts = [];
+      for (var i = 0; i < val.length; i++) {
+        arrParts.push(formatTrialField(val[i]));
+      }
+      return arrParts.join(' / ');
+    }
+    if (typeof val === 'object') {
+      var keys = Object.keys(val);
+      var objParts = [];
+      for (var k = 0; k < keys.length; k++) {
+        objParts.push(keys[k] + '：' + formatTrialField(val[keys[k]]));
+      }
+      return objParts.join('，');
+    }
+    return String(val);
+  }
+
+  function cloneTrialEntry(entry) {
+    var copy = Object.assign({}, entry);
+    if (entry && entry.values && typeof entry.values === 'object') {
+      copy.values = Array.isArray(entry.values)
+        ? entry.values.slice()
+        : Object.assign({}, entry.values);
+    }
+    return copy;
+  }
+
   function $(id) {
     return document.getElementById(id);
   }
@@ -111,6 +154,8 @@
     var summaryTeacherImg = $('summaryTeacherImg');
     var summaryCore = $('summaryCore');
     var summaryCards = $('summaryCards');
+    var summaryReport = $('summaryReport');
+    var summaryCardEl = summaryModal ? summaryModal.querySelector('.summary-card') : null;
     var btnSummaryRestart = $('btnSummaryRestart');
     var btnSummaryClose = $('btnSummaryClose');
 
@@ -208,6 +253,9 @@
     var stageMounted = false;
     var observerSpecs = {};
     var modalStack = [];
+    var trialRecords = [];
+    var predictionState = null;
+    var activeSummaryMode = (defaultSummary && defaultSummary.mode) || 'cards';
 
     function initProgressArrays() {
       tasks = rawTasks.map(cloneTaskData);
@@ -858,11 +906,196 @@
     attachModalKeyTrap(resetModal);
     attachModalKeyTrap(summaryModal);
 
-    // === 渲染完成总结弹窗 ===
+    // === 多轮对比试验数据表构造 ===
+    function buildTrialsTableBlock(opts) {
+      var cfgTbl = opts || {};
+      var hasCustomCols = Array.isArray(cfgTbl.columns) && cfgTbl.columns.length > 0;
+      var cols = [];
+      if (hasCustomCols) {
+        for (var ci = 0; ci < cfgTbl.columns.length; ci++) {
+          var colDef = cfgTbl.columns[ci];
+          cols.push(typeof colDef === 'string' ? { key: colDef, label: colDef } : Object.assign({}, colDef));
+        }
+      } else {
+        cols = [
+          { key: 'round', label: '轮次' },
+          { key: 'conditions', label: '实验条件' },
+          { key: 'result', label: '观察结果' }
+        ];
+      }
+
+      var rows = [];
+      for (var i = 0; i < trialRecords.length; i++) {
+        var rec = trialRecords[i];
+        if (typeof cfgTbl.mapRow === 'function') {
+          rows.push(cfgTbl.mapRow(cloneTrialEntry(rec), i));
+        } else if (hasCustomCols) {
+          var rowObj = {};
+          for (var c = 0; c < cols.length; c++) {
+            var key = cols[c].key;
+            var val;
+            if (rec[key] !== undefined) {
+              val = rec[key];
+            } else if (rec.values && typeof rec.values === 'object' && rec.values[key] !== undefined) {
+              val = rec.values[key];
+            } else if (key === 'round') {
+              val = rec.label || ('第' + rec.round + '次');
+            } else if (key === 'result') {
+              val = rec.observations !== undefined ? rec.observations : '';
+            } else {
+              val = '';
+            }
+            rowObj[key] = formatTrialField(val);
+          }
+          rows.push(rowObj);
+        } else {
+          rows.push({
+            round: rec.label || ('第' + rec.round + '次'),
+            conditions: formatTrialField(rec.conditions),
+            result: formatTrialField(rec.result !== undefined ? rec.result : rec.observations)
+          });
+        }
+      }
+
+      return {
+        title: cfgTbl.title !== undefined ? cfgTbl.title : '实验记录汇总',
+        columns: cols,
+        rows: rows
+      };
+    }
+
+    // === 渲染完成总结弹窗（兼容 legacy cards 与教研四段式 report 双模式） ===
+    function buildReportSection(labelText, extraCls) {
+      var sec = document.createElement('div');
+      sec.className = 'report-section' + (extraCls ? ' ' + extraCls : '');
+      var lbl = document.createElement('div');
+      lbl.className = 'report-label';
+      lbl.textContent = labelText;
+      sec.appendChild(lbl);
+      return sec;
+    }
+
+    function appendReportContent(parent, val, ordered, addSubClass) {
+      if (Array.isArray(val)) {
+        var list = document.createElement(ordered ? 'ol' : 'ul');
+        list.className = 'report-list' + (addSubClass ? ' report-sub-block' : '');
+        for (var i = 0; i < val.length; i++) {
+          if (val[i] === undefined || val[i] === null) continue;
+          var txt = String(val[i]).trim();
+          if (!txt) continue;
+          var li = document.createElement('li');
+          li.textContent = txt;
+          list.appendChild(li);
+        }
+        if (list.children.length > 0) {
+          parent.appendChild(list);
+        }
+        return;
+      }
+      if (val !== undefined && val !== null) {
+        var str = String(val).trim();
+        if (!str) return;
+        var p = document.createElement('p');
+        p.className = 'report-body' + (addSubClass ? ' report-sub-block' : '');
+        p.textContent = str;
+        parent.appendChild(p);
+      }
+    }
+
+    function buildReportTableEl(tableBlock) {
+      if (!tableBlock || !Array.isArray(tableBlock.columns) || !tableBlock.columns.length) {
+        return null;
+      }
+      var wrap = document.createElement('div');
+      wrap.className = 'report-table-wrap report-sub-block';
+
+      if (tableBlock.title) {
+        var titleEl = document.createElement('div');
+        titleEl.className = 'report-table-title';
+        titleEl.textContent = String(tableBlock.title);
+        wrap.appendChild(titleEl);
+      }
+
+      var table = document.createElement('table');
+      table.className = 'report-table';
+
+      var cols = [];
+      for (var c = 0; c < tableBlock.columns.length; c++) {
+        var rawCol = tableBlock.columns[c];
+        cols.push(typeof rawCol === 'string' ? { key: rawCol, label: rawCol } : rawCol);
+      }
+
+      var thead = document.createElement('thead');
+      var trHead = document.createElement('tr');
+      for (var ch = 0; ch < cols.length; ch++) {
+        var th = document.createElement('th');
+        th.textContent = cols[ch].label !== undefined ? String(cols[ch].label) : String(cols[ch].key || '');
+        if (cols[ch].align) th.className = 'align-' + cols[ch].align;
+        trHead.appendChild(th);
+      }
+      thead.appendChild(trHead);
+      table.appendChild(thead);
+
+      var tbody = document.createElement('tbody');
+      var rows = Array.isArray(tableBlock.rows) ? tableBlock.rows : [];
+      for (var r = 0; r < rows.length; r++) {
+        var tr = document.createElement('tr');
+        var rowData = rows[r];
+        for (var k = 0; k < cols.length; k++) {
+          var td = document.createElement('td');
+          var cellVal = Array.isArray(rowData)
+            ? rowData[k]
+            : (rowData ? rowData[cols[k].key] : '');
+          td.textContent = cellVal === undefined || cellVal === null ? '' : String(cellVal);
+          if (cols[k].align) td.className = 'align-' + cols[k].align;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      return wrap;
+    }
+
+    function buildPredictCompareEl(data) {
+      if (!predictionState) return null;
+      var predText = predictionState.label !== undefined && predictionState.label !== ''
+        ? String(predictionState.label)
+        : (predictionState.value !== undefined && predictionState.value !== null
+          ? String(predictionState.value)
+          : String(predictionState.id || ''));
+      if (!predText) return null;
+      var row = document.createElement('div');
+      row.className = 'report-predict-compare';
+      var tag = document.createElement('span');
+      tag.className = 'report-predict-tag';
+      tag.textContent = '你的猜想：';
+      var val = document.createElement('span');
+      val.textContent = predText;
+      row.appendChild(tag);
+      row.appendChild(val);
+
+      var cmpText = data && data.predictionCompareText ? String(data.predictionCompareText) : '';
+      var isMatch = null;
+      if (data && data.expectedPredictionId !== undefined && data.expectedPredictionId !== null) {
+        isMatch = (predictionState.id === data.expectedPredictionId || predictionState.value === data.expectedPredictionId);
+        if (!cmpText) {
+          cmpText = isMatch ? '与实验观察结果一致' : '与实验观察结果存在差异，应以观察记录为据';
+        }
+      }
+      if (cmpText) {
+        var badge = document.createElement('span');
+        badge.className = 'report-predict-badge ' + (isMatch === false ? 'is-diff' : 'is-match');
+        badge.textContent = cmpText;
+        row.appendChild(badge);
+      }
+      return row;
+    }
+
     function renderSummaryModal(override) {
       var data = Object.assign({}, defaultSummary, override || {});
-      summaryModalTitle.textContent = data.title || '实验完成';
-      summaryCore.textContent = data.coreConclusion || '';
+      var isReport = data.mode === 'report';
+      activeSummaryMode = isReport ? 'report' : 'cards';
 
       var imgSpec = data.teacherImage;
       if (imgSpec && imgSpec.src) {
@@ -875,6 +1108,99 @@
         summaryVisual.classList.add('is-hidden');
         summaryLayout.classList.remove('has-teacher-img');
       }
+
+      if (isReport && summaryReport) {
+        summaryModalTitle.textContent = data.title || '实验报告单';
+        if (summaryCardEl) summaryCardEl.classList.add('is-report');
+        summaryCore.classList.add('is-hidden');
+        summaryCards.classList.add('is-hidden');
+        summaryReport.classList.remove('is-hidden');
+        clearEl(summaryReport);
+
+        var predictCompareInserted = false;
+
+        // 1. 实验名称
+        var titleSec = buildReportSection('实验名称', 'is-title');
+        var titleBody = document.createElement('div');
+        titleBody.className = 'report-body';
+        titleBody.textContent = data.experimentName || expTitle;
+        titleSec.appendChild(titleBody);
+        summaryReport.appendChild(titleSec);
+
+        // 2. 实验目的（如有）与 实验现象（如有）
+        if (data.purpose && (!Array.isArray(data.purpose) || data.purpose.length > 0)) {
+          var purposeSec = buildReportSection('实验目的', '');
+          appendReportContent(purposeSec, data.purpose, false, false);
+          summaryReport.appendChild(purposeSec);
+        }
+        if (data.phenomenon && (!Array.isArray(data.phenomenon) || data.phenomenon.length > 0)) {
+          var phenSec = buildReportSection('实验现象', '');
+          appendReportContent(phenSec, data.phenomenon, false, false);
+          if (data.showPredictionCompare && predictionState && !predictCompareInserted) {
+            var cmpPhen = buildPredictCompareEl(data);
+            if (cmpPhen) {
+              phenSec.appendChild(cmpPhen);
+              predictCompareInserted = true;
+            }
+          }
+          summaryReport.appendChild(phenSec);
+        }
+
+        // 3. 实验过程与记录（过程文字/步骤列表 + 汇总记录表）
+        var recordTableSpec = data.recordTable || null;
+        if (!recordTableSpec && data.includeTrialTable && trialRecords.length > 0) {
+          recordTableSpec = buildTrialsTableBlock(
+            typeof data.includeTrialTable === 'object' ? data.includeTrialTable : {}
+          );
+        }
+        var hasProcess = !!(data.process && (!Array.isArray(data.process) || data.process.length > 0));
+        var hasTable = !!(recordTableSpec && Array.isArray(recordTableSpec.columns) && recordTableSpec.columns.length > 0);
+        if (hasProcess || hasTable || (data.showPredictionCompare && predictionState && !predictCompareInserted)) {
+          var procSec = buildReportSection('实验过程与记录', '');
+          if (hasProcess) {
+            appendReportContent(procSec, data.process, true, false);
+          }
+          if (hasTable) {
+            var tblEl = buildReportTableEl(recordTableSpec);
+            if (tblEl) procSec.appendChild(tblEl);
+          }
+          if (data.showPredictionCompare && predictionState && !predictCompareInserted) {
+            var cmpProc = buildPredictCompareEl(data);
+            if (cmpProc) {
+              procSec.appendChild(cmpProc);
+              predictCompareInserted = true;
+            }
+          }
+          summaryReport.appendChild(procSec);
+        }
+
+        // 4. 实验结论（固定置于汇总记录下方）
+        var conclusionVal = data.conclusion || data.coreConclusion || '';
+        if (conclusionVal && (!Array.isArray(conclusionVal) || conclusionVal.length > 0)) {
+          var conclSec = buildReportSection('实验结论', 'is-conclusion');
+          appendReportContent(conclSec, conclusionVal, false, false);
+          summaryReport.appendChild(conclSec);
+        }
+
+        // 5. 注意事项（如有）
+        if (data.notes && (!Array.isArray(data.notes) || data.notes.length > 0)) {
+          var notesSec = buildReportSection('注意事项', 'is-notes');
+          appendReportContent(notesSec, data.notes, false, false);
+          summaryReport.appendChild(notesSec);
+        }
+        return;
+      }
+
+      if (summaryCardEl) summaryCardEl.classList.remove('is-report');
+      summaryCore.classList.remove('is-hidden');
+      summaryCards.classList.remove('is-hidden');
+      if (summaryReport) {
+        summaryReport.classList.add('is-hidden');
+        clearEl(summaryReport);
+      }
+
+      summaryModalTitle.textContent = data.title || '实验完成';
+      summaryCore.textContent = data.coreConclusion || '';
 
       clearEl(summaryCards);
       var cards = data.conclusionCards || [];
@@ -903,6 +1229,9 @@
         closeModal(modalStack[modalStack.length - 1].el);
       }
       initProgressArrays();
+      trialRecords = [];
+      predictionState = null;
+      activeSummaryMode = (defaultSummary && defaultSummary.mode) || 'cards';
       clearEl(topSwitches);
       clearEl(centerControls);
       observerSpecs = {};
@@ -1228,6 +1557,359 @@
         return embeddedAssets && embeddedAssets[name] ? embeddedAssets[name] : '';
       },
 
+      getContent: function () {
+        var base;
+        try {
+          base = embedded ? JSON.parse(JSON.stringify(embedded)) : {};
+        } catch (e) {
+          base = {};
+        }
+        if (!base.meta) {
+          try {
+            base.meta = JSON.parse(JSON.stringify(meta));
+          } catch (e2) {
+            base.meta = Object.assign({}, meta);
+          }
+        }
+        if (!base.tasks) {
+          base.tasks = rawTasks.map(cloneTaskData);
+        }
+        if (!base.summary) {
+          try {
+            base.summary = JSON.parse(JSON.stringify(defaultSummary));
+          } catch (e3) {
+            base.summary = Object.assign({}, defaultSummary);
+          }
+        }
+        return base;
+      },
+
+      trials: {
+        record: function (entry) {
+          if (!entry || typeof entry !== 'object') return null;
+          var rec = cloneTrialEntry(entry);
+          rec.round = trialRecords.length + 1;
+          trialRecords.push(rec);
+          return cloneTrialEntry(rec);
+        },
+        list: function () {
+          return trialRecords.map(cloneTrialEntry);
+        },
+        count: function () {
+          return trialRecords.length;
+        },
+        clear: function () {
+          trialRecords = [];
+        },
+        toTableBlock: function (opts) {
+          return buildTrialsTableBlock(opts);
+        }
+      },
+
+      inquiry: {
+        setPrediction: function (pred) {
+          if (pred === null || pred === undefined) {
+            predictionState = null;
+            return null;
+          }
+          if (typeof pred === 'string' || typeof pred === 'number') {
+            var str = String(pred);
+            predictionState = { id: str, label: str, value: pred };
+          } else if (typeof pred === 'object') {
+            var pid = pred.id !== undefined ? String(pred.id)
+              : (pred.value !== undefined ? String(pred.value) : '');
+            var plabel = pred.label !== undefined ? String(pred.label)
+              : (pred.value !== undefined ? String(pred.value) : pid);
+            var pval = pred.value !== undefined ? pred.value : (pred.id !== undefined ? pred.id : plabel);
+            predictionState = { id: pid, label: plabel, value: pval };
+          }
+          return predictionState ? Object.assign({}, predictionState) : null;
+        },
+
+        getPrediction: function () {
+          return predictionState ? Object.assign({}, predictionState) : null;
+        },
+
+        renderPredict: function (opts) {
+          var cfgInq = opts || {};
+          var options = Array.isArray(cfgInq.options) ? cfgInq.options : [];
+          var box = document.createElement('div');
+          box.className = 'tx-inquiry-box' + (cfgInq.prompt ? '' : ' is-no-prompt');
+          box.setAttribute('data-inquiry-kind', 'predict');
+
+          if (cfgInq.prompt) {
+            var promptEl = document.createElement('span');
+            promptEl.className = 'tx-inquiry-prompt';
+            promptEl.textContent = String(cfgInq.prompt);
+            box.appendChild(promptEl);
+          }
+
+          var group = document.createElement('div');
+          group.className = 'tx-choice-group';
+          group.setAttribute('role', 'group');
+          if (cfgInq.prompt) {
+            group.setAttribute('aria-label', String(cfgInq.prompt));
+          }
+
+          function setBtnIcon(btnEl, svgMarkup) {
+            var iconEl = btnEl.querySelector('.tx-choice-icon');
+            if (!svgMarkup) {
+              if (iconEl) removeEl(iconEl);
+              return;
+            }
+            if (!iconEl) {
+              iconEl = document.createElement('span');
+              iconEl.className = 'tx-choice-icon';
+              iconEl.setAttribute('aria-hidden', 'true');
+              btnEl.insertBefore(iconEl, btnEl.firstChild);
+            }
+            iconEl.innerHTML = svgMarkup;
+          }
+
+          var buttons = [];
+          for (var i = 0; i < options.length; i++) {
+            (function (opt) {
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'tx-choice-btn';
+              btn.setAttribute('data-choice-id', String(opt.id));
+              var isInitSelected = cfgInq.selectedId !== undefined && cfgInq.selectedId !== null && String(opt.id) === String(cfgInq.selectedId);
+              btn.setAttribute('aria-pressed', isInitSelected ? 'true' : 'false');
+
+              var txt = document.createElement('span');
+              txt.textContent = String(opt.label !== undefined ? opt.label : opt.id);
+              btn.appendChild(txt);
+
+              if (isInitSelected) {
+                btn.classList.add('is-selected');
+                setBtnIcon(btn, CHOICE_CHECK_SVG);
+                api.inquiry.setPrediction(opt);
+              }
+
+              btn.addEventListener('click', function () {
+                if (btn.disabled || isModalOpen()) return;
+                guideManager.notifyActivity();
+                for (var k = 0; k < buttons.length; k++) {
+                  buttons[k].classList.remove('is-selected');
+                  buttons[k].setAttribute('aria-pressed', 'false');
+                  setBtnIcon(buttons[k], '');
+                }
+                btn.classList.add('is-selected');
+                btn.setAttribute('aria-pressed', 'true');
+                setBtnIcon(btn, CHOICE_CHECK_SVG);
+                api.inquiry.setPrediction(opt);
+                updateFooter();
+                if (typeof cfgInq.onSelect === 'function') {
+                  cfgInq.onSelect(opt);
+                }
+              });
+
+              buttons.push(btn);
+              group.appendChild(btn);
+            })(options[i]);
+          }
+
+          box.appendChild(group);
+          api.setBottomWidget(box);
+          return box;
+        },
+
+        createCounterGuard: function (opts) {
+          var cfgGuard = opts || {};
+          var minVal = typeof cfgGuard.min === 'number' ? cfgGuard.min : 0;
+          var maxVal = typeof cfgGuard.max === 'number' ? cfgGuard.max : Infinity;
+          var initVal = typeof cfgGuard.initial === 'number' ? cfgGuard.initial : minVal;
+          if (initVal < minVal) initVal = minVal;
+          if (initVal > maxVal) initVal = maxVal;
+          var count = initVal;
+
+          function triggerLimit(attempted) {
+            var msg = cfgGuard.limitMessage || ('数量不能超过 ' + maxVal);
+            api.toast({ message: msg, priority: 'feedback', tone: 'danger' });
+            if (typeof cfgGuard.onLimit === 'function') {
+              cfgGuard.onLimit(maxVal, attempted);
+            }
+          }
+
+          return {
+            get: function () {
+              return count;
+            },
+            inc: function (step) {
+              var delta = typeof step === 'number' ? step : 1;
+              var next = count + delta;
+              if (next > maxVal) {
+                triggerLimit(next);
+                return false;
+              }
+              if (next < minVal) next = minVal;
+              var prev = count;
+              count = next;
+              if (count !== prev && typeof cfgGuard.onChange === 'function') {
+                cfgGuard.onChange(count, prev);
+              }
+              return true;
+            },
+            dec: function (step) {
+              var delta = typeof step === 'number' ? step : 1;
+              var next = count - delta;
+              if (next < minVal) next = minVal;
+              var prev = count;
+              count = next;
+              if (count !== prev) {
+                if (typeof cfgGuard.onChange === 'function') {
+                  cfgGuard.onChange(count, prev);
+                }
+                return true;
+              }
+              return false;
+            },
+            set: function (n) {
+              var num = Number(n);
+              if (isNaN(num)) return false;
+              if (num > maxVal) {
+                triggerLimit(num);
+                return false;
+              }
+              if (num < minVal) num = minVal;
+              var prev = count;
+              count = num;
+              if (count !== prev && typeof cfgGuard.onChange === 'function') {
+                cfgGuard.onChange(count, prev);
+              }
+              return true;
+            },
+            reset: function () {
+              var prev = count;
+              count = initVal;
+              if (count !== prev && typeof cfgGuard.onChange === 'function') {
+                cfgGuard.onChange(count, prev);
+              }
+              return count;
+            }
+          };
+        },
+
+        renderEvidenceChoice: function (opts) {
+          var cfgEv = opts || {};
+          var options = Array.isArray(cfgEv.options) ? cfgEv.options : [];
+          var box = document.createElement('div');
+          box.className = 'tx-inquiry-box' + (cfgEv.prompt ? '' : ' is-no-prompt');
+          box.setAttribute('data-inquiry-kind', 'evidence-choice');
+
+          if (cfgEv.prompt) {
+            var promptEl = document.createElement('span');
+            promptEl.className = 'tx-inquiry-prompt';
+            promptEl.textContent = String(cfgEv.prompt);
+            box.appendChild(promptEl);
+          }
+
+          var group = document.createElement('div');
+          group.className = 'tx-choice-group';
+          group.setAttribute('role', 'group');
+          if (cfgEv.prompt) {
+            group.setAttribute('aria-label', String(cfgEv.prompt));
+          }
+
+          function setEvIcon(btnEl, svgMarkup) {
+            var iconEl = btnEl.querySelector('.tx-choice-icon');
+            if (!svgMarkup) {
+              if (iconEl) removeEl(iconEl);
+              return;
+            }
+            if (!iconEl) {
+              iconEl = document.createElement('span');
+              iconEl.className = 'tx-choice-icon';
+              iconEl.setAttribute('aria-hidden', 'true');
+              btnEl.insertBefore(iconEl, btnEl.firstChild);
+            }
+            iconEl.innerHTML = svgMarkup;
+          }
+
+          var buttons = [];
+          for (var i = 0; i < options.length; i++) {
+            (function (opt) {
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'tx-choice-btn';
+              btn.setAttribute('data-choice-id', String(opt.id));
+              btn.setAttribute('aria-pressed', 'false');
+
+              var txt = document.createElement('span');
+              txt.textContent = String(opt.label !== undefined ? opt.label : opt.id);
+              btn.appendChild(txt);
+
+              btn.addEventListener('click', function () {
+                if (btn.disabled || isModalOpen()) return;
+                guideManager.notifyActivity();
+
+                var ctx = {
+                  trials: api.trials.list(),
+                  prediction: api.inquiry.getPrediction()
+                };
+                var passed = false;
+                var feedback = '';
+
+                if (typeof cfgEv.evaluate === 'function') {
+                  var evalRes = cfgEv.evaluate(opt, ctx);
+                  if (typeof evalRes === 'boolean') {
+                    passed = evalRes;
+                    feedback = opt.feedback || (passed ? '分析正确，符合实验证据' : '再结合实验记录想一想');
+                  } else if (evalRes && typeof evalRes === 'object') {
+                    passed = !!(evalRes.passed !== undefined ? evalRes.passed : evalRes.correct);
+                    feedback = evalRes.feedback || evalRes.message || opt.feedback || (passed ? '分析正确，符合实验证据' : '再结合实验记录想一想');
+                  }
+                } else {
+                  passed = !!opt.correct;
+                  feedback = opt.feedback || (passed ? '分析正确，符合实验证据' : '再结合实验记录想一想');
+                }
+
+                for (var k = 0; k < buttons.length; k++) {
+                  buttons[k].classList.remove('is-selected');
+                  buttons[k].classList.remove('is-correct');
+                  buttons[k].classList.remove('is-wrong');
+                  buttons[k].setAttribute('aria-pressed', 'false');
+                  setEvIcon(buttons[k], '');
+                }
+
+                btn.setAttribute('aria-pressed', 'true');
+                if (passed) {
+                  btn.classList.add('is-correct');
+                  setEvIcon(btn, CHOICE_CHECK_SVG);
+                } else {
+                  btn.classList.add('is-wrong');
+                  setEvIcon(btn, CHOICE_WRONG_SVG);
+                }
+
+                if (feedback) {
+                  api.toast({
+                    message: feedback,
+                    priority: 'feedback',
+                    tone: passed ? 'success' : 'danger'
+                  });
+                }
+
+                updateFooter();
+                if (typeof cfgEv.onResult === 'function') {
+                  cfgEv.onResult({
+                    option: opt,
+                    passed: passed,
+                    feedback: feedback
+                  });
+                }
+              });
+
+              buttons.push(btn);
+              group.appendChild(btn);
+            })(options[i]);
+          }
+
+          box.appendChild(group);
+          api.setBottomWidget(box);
+          return box;
+        }
+      },
+
       isReducedMotion: isReducedMotion,
       getViewport: getViewport,
       now: TX.clock.now,
@@ -1286,6 +1968,10 @@
           isCollapsed: isCollapsed,
           isPanelAnimating: isPanelAnimating,
           modalCount: modalStack.length,
+          summaryMode: activeSummaryMode,
+          trialCount: trialRecords.length,
+          trials: trialRecords.map(cloneTrialEntry),
+          prediction: predictionState ? Object.assign({}, predictionState) : null,
           toast: toastManager.getState(),
           drag: dragManager.getState(),
           guide: guideManager.getState()
