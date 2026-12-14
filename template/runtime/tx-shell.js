@@ -42,7 +42,7 @@
     };
   }
 
-  // cubic-bezier(0.22, 1, 0.36, 1) 近似缓动（Cr53 零依赖纯数学实现）
+  // cubic-bezier(0.22, 1, 0.36, 1) 近似缓动（零依赖纯数学实现）
   function easeOutCubicPanel(t) {
     if (t <= 0) return 0;
     if (t >= 1) return 1;
@@ -858,11 +858,41 @@
     attachModalKeyTrap(resetModal);
     attachModalKeyTrap(summaryModal);
 
-    // === 渲染完成总结弹窗 ===
+    // === 渲染完成总结弹窗（支持教研标准实验报告单 summary.report 与传统 conclusionCards 双兼容） ===
+    var REPORT_SLOT_ORDER = [
+      { key: 'purpose', label: '实验目的' },
+      { key: 'process', label: '实验过程' },
+      { key: 'phenomenon', label: '实验现象' },
+      { key: 'conclusion', label: '实验结论' },
+      { key: 'cautions', label: '注意事项' }
+    ];
+
+    function buildSummaryCardsData(data) {
+      if (data && data.report && typeof data.report === 'object') {
+        var list = [];
+        for (var r = 0; r < REPORT_SLOT_ORDER.length; r++) {
+          var slot = REPORT_SLOT_ORDER[r];
+          var val = data.report[slot.key];
+          if (typeof val === 'string' && val.replace(/\s+/g, '').length > 0) {
+            list.push({ title: slot.label, content: val, reportKey: slot.key });
+          }
+        }
+        if (list.length > 0) return list;
+      }
+      return Array.isArray(data && data.conclusionCards) ? data.conclusionCards : [];
+    }
+
     function renderSummaryModal(override) {
       var data = Object.assign({}, defaultSummary, override || {});
       summaryModalTitle.textContent = data.title || '实验完成';
-      summaryCore.textContent = data.coreConclusion || '';
+      var coreText = data.coreConclusion || '';
+      if (coreText) {
+        summaryCore.textContent = coreText;
+        summaryCore.classList.remove('is-hidden');
+      } else {
+        summaryCore.textContent = '';
+        summaryCore.classList.add('is-hidden');
+      }
 
       var imgSpec = data.teacherImage;
       if (imgSpec && imgSpec.src) {
@@ -877,11 +907,14 @@
       }
 
       clearEl(summaryCards);
-      var cards = data.conclusionCards || [];
+      var cards = buildSummaryCardsData(data);
       summaryCards.className = 'summary-cards' + (cards.length === 3 ? ' count-3' : '');
       for (var i = 0; i < cards.length; i++) {
         var item = document.createElement('div');
         item.className = 'summary-item';
+        if (cards[i].reportKey) {
+          item.setAttribute('data-report-key', cards[i].reportKey);
+        }
         var h3 = document.createElement('h3');
         h3.className = 'summary-item-title';
         h3.textContent = cards[i].title || ('结论 ' + (i + 1));

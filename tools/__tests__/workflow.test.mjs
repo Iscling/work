@@ -12,6 +12,8 @@ import {
 } from '../lib/common.mjs';
 import { validateContent } from '../lib/content-validator.mjs';
 import { buildExperiment } from '../build.mjs';
+import { auditStageTimers } from '../gates/g8-resource-verify-budget.mjs';
+import { generatePedagogyReview } from '../lib/pedagogy-review.mjs';
 
 function makeBaseContent() {
   return {
@@ -114,6 +116,78 @@ test('content-validator: 拦截缺失/非法 resetMode、混合层级、伪互�
   const rBadSch = validateContent(badSchematic);
   assert.equal(rBadSch.valid, false);
   assert.ok(rBadSch.issues.some(i => i.code === 'SCHEMATIC_REASON_REQUIRED'));
+});
+
+test('content-validator: 教研标准报告单 summary.report、防自由探索与教研语义告警', () => {
+  const ped = makeBaseContent();
+  ped.meta.subject = 'primary-science';
+  ped.meta.gradeBand = 'primary-3-6';
+  ped.meta.learningGoal = '观察光照对植物或动物行为的影响';
+  ped.meta.coreQuestion = '光照条件会改变观察对象的位置分布吗？';
+  ped.meta.variables = {
+    independent: '光照有无',
+    dependent: '分布数量',
+    controlled: ['湿度一致', '温度适宜']
+  };
+  delete ped.summary.conclusionCards;
+  ped.summary.coreConclusion = '在湿度与温度相同且适宜时，对象通常倾向停留在阴暗区域。';
+  ped.summary.report = {
+    phenomenon: '多次观察中大多数个体聚集在遮光区域。',
+    conclusion: '光照会影响对象分布，对象对光照具有选择性。',
+    cautions: '保持其余条件相同且适宜，观察后妥善安置。'
+  };
+  const rOk = validateContent(ped);
+  assert.equal(rOk.valid, true);
+  assert.equal(rOk.warnings.length, 0);
+
+  // 禁止出现“自由探索”
+  const freeExplore = JSON.parse(JSON.stringify(ped));
+  freeExplore.summary.report.cautions = '完成后可点击自由探索继续尝试。';
+  const rFree = validateContent(freeExplore);
+  assert.equal(rFree.valid, false);
+  assert.ok(rFree.issues.some(i => i.code === 'PEDAGOGY_NO_FREE_EXPLORE'));
+
+  // 非法学段 / 非法 report 字段阻断
+  const badGrade = JSON.parse(JSON.stringify(ped));
+  badGrade.meta.gradeBand = 'college';
+  badGrade.summary.report.extraBadKey = '未知槽位';
+  const rBadGrade = validateContent(badGrade);
+  assert.equal(rBadGrade.valid, false);
+  assert.ok(rBadGrade.issues.some(i => i.code === 'META_GRADE_BAND'));
+  assert.ok(rBadGrade.issues.some(i => i.code === 'SUMMARY_REPORT_KEY'));
+
+  // 触发防答案前置 / 模拟冒充实测 / 绝对化结论 / 重复文案 教研警告
+  const warnCase = JSON.parse(JSON.stringify(ped));
+  warnCase.meta.subtitle = '请先将器材摆放整齐并按顺序完成操作观察记录';
+  warnCase.tasks[0].description = '请先将器材摆放整齐并按顺序完成操作观察记录，结论是它一定喜欢暗处，参考实测数据。';
+  warnCase.summary.coreConclusion = '结果必然永远成立。';
+  warnCase.summary.report.conclusion = '所有情况下都一定是这样。';
+  const rWarn = validateContent(warnCase);
+  assert.equal(rWarn.valid, true);
+  const wCodes = new Set(rWarn.warnings.map(w => w.code));
+  assert.ok(wCodes.has('PEDAGOGY_DUP_COPY'));
+  assert.ok(wCodes.has('PEDAGOGY_SPOILER_RISK'));
+  assert.ok(wCodes.has('PEDAGOGY_SIMULATED_AS_REAL'));
+  assert.ok(wCodes.has('PEDAGOGY_ABSOLUTE_CONCLUSION'));
+});
+
+test('G8 auditStageTimers & pedagogy-review: 10s 单次推演门禁与教研自查单生成', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'science-lab-timer-'));
+  try {
+    const slowHtml = join(tmp, 'slow.html');
+    writeFileSync(slowHtml, '<script id="tx-stage-script">api.after(function(){}, 12000); setTimeout(function(){}, 15 * 1000);</script>');
+    const slowRes = auditStageTimers(slowHtml);
+    assert.equal(slowRes.violations.length, 2);
+    assert.equal(slowRes.maxTimerMs, 15000);
+
+    const fastHtml = join(tmp, 'fast.html');
+    writeFileSync(fastHtml, '<script id="tx-stage-script">api.after(function(){}, api.isReducedMotion() ? 10 : 2500);</script>');
+    const fastRes = auditStageTimers(fastHtml);
+    assert.equal(fastRes.violations.length, 0);
+    assert.equal(fastRes.maxTimerMs, 2500);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('stripJsComments & stripCssComments: 剥离注释同时保留行号与字符串字面量', () => {

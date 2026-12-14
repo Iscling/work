@@ -944,7 +944,7 @@
           api.completeSubstep('enable-xray');
           if (state.recordedCount === 0) {
             animateBugsTo(POSE_TRIAL_1, 520);
-            api.toast({ message: '透视已开启：大部分鼠妇正爬向黑暗一端，请点击记录第 1 次', priority: 'hint', tone: 'info' });
+            api.toast({ message: '透视已开启，请观察两侧鼠妇分布并点击记录第 1 次', priority: 'hint', tone: 'info' });
           }
         }
         renderStepView();

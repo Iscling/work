@@ -82,13 +82,23 @@ export async function runG7(htmlPath, sharedBrowser) {
       }
     }
 
-    // 校验完成总结弹窗结构契约（含 2-4 结论卡、无图片时不留空白占位）
+    // 校验完成总结弹窗结构契约（支持教研标准 summary.report 与传统 conclusionCards，2-4 卡、无图片时不留空白占位）
     const summaryStruct = await page.evaluate(() => {
       const probs = [];
       const content = JSON.parse(document.getElementById('tx-content-data').textContent);
-      const cards = content.summary && content.summary.conclusionCards ? content.summary.conclusionCards : [];
-      if (cards.length < 2 || cards.length > 4) {
-        probs.push({ code: 'G7_SUMMARY_CARDS', field: 'summary.conclusionCards', msg: `完成总结需含 2–4 张结论卡，实测 ${cards.length}` });
+      const sum = content.summary || {};
+      const reportKeys = ['purpose', 'process', 'phenomenon', 'conclusion', 'cautions'];
+      let cardCount = 0;
+      if (sum.report && typeof sum.report === 'object') {
+        for (let i = 0; i < reportKeys.length; i++) {
+          const val = sum.report[reportKeys[i]];
+          if (typeof val === 'string' && val.trim().length > 0) cardCount++;
+        }
+      } else if (Array.isArray(sum.conclusionCards)) {
+        cardCount = sum.conclusionCards.length;
+      }
+      if (cardCount < 2 || cardCount > 4) {
+        probs.push({ code: 'G7_SUMMARY_CARDS', field: 'summary', msg: `完成总结需含 2–4 张报告/结论卡，实测 ${cardCount}` });
       }
       const modal = document.getElementById('summaryModal');
       if (!modal || modal.getAttribute('role') !== 'dialog' || modal.getAttribute('aria-modal') !== 'true') {

@@ -1,8 +1,92 @@
 #!/usr/bin/env node
-import { existsSync, statSync } from 'fs';
+import { existsSync, readFileSync, statSync } from 'fs';
 import { resolve, basename, dirname } from 'path';
 import { spawnSync } from 'child_process';
-import { ROOT_DIR, toFileUrl, loadPlaywright, makeIssue, printGateResult, resolveDistHtml } from '../lib/common.mjs';
+import * as acorn from 'acorn';
+import { ROOT_DIR, toFileUrl, loadPlaywright, extractInlineBlocks, makeIssue, printGateResult, resolveDistHtml } from '../lib/common.mjs';
+
+const MAX_SINGLE_DEDUCTION_MS = 10000; // 《智慧教育平台技术要求》单次推演等待时长 ≤ 10s
+const MAX_INTERACTION_LATENCY_MS = 1000; // 《智慧教育平台技术要求》人机交互响应速度 ≤ 1s
+const MAX_FIRST_LOAD_MS = 180000; // 首次运行等待时长 ≤ 3mins
+
+function extractNumericDelays(node, out) {
+  if (!node || typeof node !== 'object') return;
+  if (node.type === 'Literal' && typeof node.value === 'number' && isFinite(node.value)) {
+    out.push(node.value);
+    return;
+  }
+  if (node.type === 'ConditionalExpression') {
+    extractNumericDelays(node.consequent, out);
+    extractNumericDelays(node.alternate, out);
+    return;
+  }
+  if (node.type === 'BinaryExpression' && node.left && node.right) {
+    const lv = [];
+    const rv = [];
+    extractNumericDelays(node.left, lv);
+    extractNumericDelays(node.right, rv);
+    if (lv.length === 1 && rv.length === 1) {
+      if (node.operator === '*') out.push(lv[0] * rv[0]);
+      else if (node.operator === '+') out.push(lv[0] + rv[0]);
+      else if (node.operator === '-') out.push(lv[0] - rv[0]);
+      else if (node.operator === '/' && rv[0] !== 0) out.push(lv[0] / rv[0]);
+    }
+  }
+}
+
+function walkAst(node, visitor) {
+  if (!node || typeof node !== 'object') return;
+  if (typeof node.type === 'string') visitor(node);
+  for (const key of Object.keys(node)) {
+    if (key === 'loc' || key === 'start' || key === 'end') continue;
+    const val = node[key];
+    if (Array.isArray(val)) {
+      for (const item of val) walkAst(item, visitor);
+    } else if (val && typeof val === 'object') {
+      walkAst(val, visitor);
+    }
+  }
+}
+
+export function auditStageTimers(htmlPath) {
+  const rawHtml = readFileSync(htmlPath, 'utf8');
+  const blocks = extractInlineBlocks(rawHtml);
+  const stageBlocks = blocks.scripts.filter(s => s.id === 'tx-stage-script');
+  let maxTimerMs = 0;
+  const violations = [];
+
+  for (const sc of stageBlocks) {
+    let ast;
+    try {
+      ast = acorn.parse(sc.content, { ecmaVersion: 2020, sourceType: 'script', locations: true });
+    } catch (e) {
+      continue;
+    }
+    walkAst(ast, (node) => {
+      if (node.type !== 'CallExpression' || !Array.isArray(node.arguments) || node.arguments.length < 2) return;
+      const callee = node.callee;
+      const isTimerCall =
+        (callee.type === 'Identifier' && callee.name === 'setTimeout') ||
+        (callee.type === 'MemberExpression' && !callee.computed && callee.property && callee.property.type === 'Identifier' &&
+          (callee.property.name === 'after' || callee.property.name === 'setTimeout'));
+      if (!isTimerCall) return;
+
+      const delays = [];
+      extractNumericDelays(node.arguments[1], delays);
+      for (const d of delays) {
+        if (d > maxTimerMs) maxTimerMs = d;
+        if (d > MAX_SINGLE_DEDUCTION_MS) {
+          violations.push({
+            ms: d,
+            line: node.loc ? node.loc.start.line : 0
+          });
+        }
+      }
+    });
+  }
+
+  return { maxTimerMs, violations };
+}
 
 export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
   if (!htmlPath || !existsSync(htmlPath)) {
@@ -17,39 +101,97 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
   const expId = expIdOpt || basename(dirname(htmlPath));
   const issues = [];
 
-  // 1. 体积与 DOM 预算检测
+  // 1. 体积、单次推演延时上限（≤ 10s）检测
   const bytes = statSync(htmlPath).size;
   if (bytes > 1500 * 1024) {
     issues.push(makeIssue('G8_HTML_SIZE', 'G8', 'dist/index.html', `单页 HTML 体积 ${(bytes / 1024).toFixed(1)}KB 超出 1500KB 上限`, '优化内嵌资源或将大图拆至 assets/'));
+  }
+
+  const timerAudit = auditStageTimers(htmlPath);
+  for (const v of timerAudit.violations) {
+    issues.push(makeIssue(
+      'G8_DEDUCTION_WAIT_BUDGET',
+      'G8',
+      `tx-stage-script:L${v.line}`,
+      `单次推演/静置延时 ${v.ms}ms 超出教研与智慧教育平台上限（≤ ${MAX_SINGLE_DEDUCTION_MS}ms）`,
+      '压缩等待/推演时长至 ≤ 10s，并在画面上显性标明加速后的实验时间尺度（如“静置 2 分钟 / 第 3 天”）'
+    ));
   }
 
   const pw = sharedBrowser ? null : await loadPlaywright();
   if (!sharedBrowser && !pw) {
     return { gate: 'G8-单实验通关与性能预算', status: 'ENV_NOT_READY', summary: '缺少 Playwright', issues: [] };
   }
+
   const browser = sharedBrowser || await pw.chromium.launch();
+  let domCount = 0;
+  let loadMs = 0;
+  let interactionMs = 0;
+
   try {
     const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    const tLoadStart = Date.now();
     await page.goto(toFileUrl(htmlPath), { waitUntil: 'load' });
-    const domCount = await page.evaluate(() => document.querySelectorAll('*').length);
+    loadMs = Date.now() - tLoadStart;
+    if (loadMs > MAX_FIRST_LOAD_MS) {
+      issues.push(makeIssue('G8_LOAD_BUDGET', 'G8', 'page.load', `首屏加载耗时 ${loadMs}ms 超出 3 分钟上限`, '排查阻塞脚本与超大内嵌资源'));
+    }
+
+    domCount = await page.evaluate(() => document.querySelectorAll('*').length);
     if (domCount > 800) {
       issues.push(makeIssue('G8_DOM_BUDGET', 'G8', 'document', `DOM 节点数 ${domCount} 超出 800 预算（低端平板渲染掉帧风险）`, '简化复杂图形改用 Canvas 或合并 SVG 路径'));
     }
+
+    // 2. 实测人机交互响应延迟（≤ 1s，依据《智慧教育平台技术要求》）
+    const collapseBtn = await page.$('#btnCollapse');
+    if (collapseBtn) {
+      const beforeExpanded = await collapseBtn.getAttribute('aria-expanded');
+      const tClickStart = Date.now();
+      await collapseBtn.click();
+      await page.waitForFunction(
+        (prev) => {
+          const el = document.getElementById('btnCollapse');
+          return el && el.getAttribute('aria-expanded') !== prev;
+        },
+        beforeExpanded,
+        { timeout: 3000 }
+      );
+      interactionMs = Date.now() - tClickStart;
+      if (interactionMs > MAX_INTERACTION_LATENCY_MS) {
+        issues.push(makeIssue(
+          'G8_INTERACTION_LATENCY',
+          'G8',
+          '#btnCollapse',
+          `人机交互响应耗时 ${interactionMs}ms 超出教研性能标准（≤ ${MAX_INTERACTION_LATENCY_MS}ms）`,
+          '排查主线程同步重排或高开销 Canvas 重绘'
+        ));
+      }
+    }
+
     await page.close();
   } catch (err) {
-    issues.push(makeIssue('G8_DOM_CRASH', 'G8', 'runtime', `DOM 预算测量失败: ${err.message}`, '修复运行错误'));
+    issues.push(makeIssue('G8_DOM_CRASH', 'G8', 'runtime', `性能/响应预算测量失败: ${err.message}`, '修复运行错误'));
   } finally {
     if (!sharedBrowser) await browser.close();
   }
 
-  // 2. 执行单实验专属业务通关断言脚本 verify_<id>.mjs
+  const metrics = {
+    bytes,
+    domCount,
+    loadMs,
+    interactionMs,
+    maxTimerMs: timerAudit.maxTimerMs
+  };
+
+  // 3. 执行单实验专属业务通关断言脚本 verify_<id>.mjs
   const verifyScript = resolve(ROOT_DIR, 'resources', expId, `verify_${expId}.mjs`);
   if (!existsSync(verifyScript)) {
     return {
       gate: 'G8-单实验通关与性能预算',
       status: 'SKIPPED',
       summary: `缺少单实验通关脚本 resources/${expId}/verify_${expId}.mjs（分母不缩水，记 INCOMPLETE）`,
-      issues
+      issues,
+      metrics
     };
   }
 
@@ -74,9 +216,10 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
     gate: 'G8-单实验通关与性能预算',
     status: issues.length === 0 ? 'PASS' : 'FAIL',
     summary: issues.length === 0
-      ? `业务全步骤+误操作通关通过（HTML ${(bytes / 1024).toFixed(1)}KB）`
-      : `发现 ${issues.length} 项业务通关/预算问题`,
-    issues
+      ? `业务全步骤+误操作通关通过（HTML ${(bytes / 1024).toFixed(1)}KB，交互响应 ${interactionMs}ms≤1s，最大推演 ${timerAudit.maxTimerMs}ms≤10s）`
+      : `发现 ${issues.length} 项业务通关/性能预算问题`,
+    issues,
+    metrics
   };
 }
 

@@ -9,7 +9,8 @@ import { join, resolve } from 'path';
 import { ROOT_DIR } from '../lib/common.mjs';
 import { validateContent } from '../lib/content-validator.mjs';
 import { runG1 } from '../gates/g1-static-contract.mjs';
-import { runG2 } from '../gates/g2-cr53-baseline.mjs';
+import { runG2 } from '../gates/g2-cr94-baseline.mjs';
+import { auditStageTimers } from '../gates/g8-resource-verify-budget.mjs';
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'science-lab-selftest-'));
 
@@ -71,11 +72,12 @@ function makeMinimalHtml(overrides = {}) {
 
 const cases = [
   {
-    name: '0. 合法基线样本（含合法 ES5 三元 p<.88?.9:x，不得误报）',
+    name: '0. 合法 Chromium 94 基线样本（?. / ?? / async / Grid / gap / clamp / inset / ResizeObserver 均应放行）',
     run: () => {
       const f = join(tmpDir, 'ok.html');
       writeFileSync(f, makeMinimalHtml({
-        stageJs: '(function(){ document.addEventListener("contextmenu",function(){}); document.addEventListener("dragstart",function(){}); document.addEventListener("gesturestart",function(){}); var p = 0.5; var v = p<.88?.9:1; })();'
+        stageCss: '.box { display: grid; gap: 8px; inset: 0; width: clamp(10px, 5vw, 20px); aspect-ratio: 16 / 9; touch-action: none; }',
+        stageJs: '(function(){ document.addEventListener("contextmenu",function(){}); document.addEventListener("dragstart",function(){}); document.addEventListener("gesturestart",function(){}); const run = async (o) => ({ ...o, v: o?.x ?? 1, vals: Object.values(o || {}) }); const ro = typeof ResizeObserver; })();'
       }));
       const r1 = runG1(f);
       const r2 = runG2(f);
@@ -111,31 +113,32 @@ const cases = [
     }
   },
   {
-    name: '4. ES2020 可选链 ?. 必须被 G2 拦截',
+    name: '4. Chromium 94 不支持的 RegExp /v（Cr112+）与顶层 await 必须被 G2 拦截',
     run: () => {
-      const f = join(tmpDir, 'optchain.html');
-      writeFileSync(f, makeMinimalHtml({ stageJs: 'var a = window?.foo;' }));
+      const f = join(tmpDir, 'post94syntax.html');
+      writeFileSync(f, makeMinimalHtml({ stageJs: 'const re = /[a--b]/v;' }));
       const r = runG2(f);
       return r.status === 'FAIL' && r.issues.some(i => i.code === 'G2_JS_SYNTAX');
     }
   },
   {
-    name: '5. Chromium 53 不支持的 Object.values / ResizeObserver 必须被 G2 拦截',
+    name: '5. Chromium 94 不支持的 structuredClone / Object.groupBy / toSorted / .inert 必须被 G2 拦截',
     run: () => {
-      const f = join(tmpDir, 'cr53api.html');
-      writeFileSync(f, makeMinimalHtml({ stageJs: 'var k = Object.values({}); var r = new ResizeObserver(function(){});' }));
+      const f = join(tmpDir, 'cr94api.html');
+      writeFileSync(f, makeMinimalHtml({ stageJs: 'var a = structuredClone({}); var b = Object.groupBy([], fn); var c = [1].toSorted(); el.inert = true;' }));
       const r = runG2(f);
-      return r.status === 'FAIL' && r.issues.some(i => i.code === 'G2_API_STATIC') && r.issues.some(i => i.code === 'G2_API_GLOBAL');
+      const codes = new Set(r.issues.map(i => i.code));
+      return r.status === 'FAIL' && codes.has('G2_API_GLOBAL') && codes.has('G2_API_STATIC') && codes.has('G2_API_METHOD') && codes.has('G2_API_INERT');
     }
   },
   {
-    name: '6. CSS Grid / gap / clamp / inset 必须被 G2 拦截',
+    name: '6. Chromium 94 不支持的 :has() / dvh / color-mix() / @container / @layer / 原生 & 嵌套必须被 G2 拦截',
     run: () => {
-      const f = join(tmpDir, 'css53.html');
-      writeFileSync(f, makeMinimalHtml({ stageCss: '.x { display: grid; gap: 8px; inset: 0; width: clamp(10px, 5vw, 20px); }' }));
+      const f = join(tmpDir, 'css94.html');
+      writeFileSync(f, makeMinimalHtml({ stageCss: '@layer base { .x:has(.y) { height: 100dvh; color: color-mix(in srgb, red 50%, blue); container-type: inline-size; &.on { opacity: 1; } } }' }));
       const r = runG2(f);
       const codes = new Set(r.issues.map(i => i.code));
-      return r.status === 'FAIL' && codes.has('CSS_GRID') && codes.has('CSS_GAP') && codes.has('CSS_INSET') && codes.has('CSS_CLAMP');
+      return r.status === 'FAIL' && codes.has('CSS_LAYER') && codes.has('CSS_HAS') && codes.has('CSS_DVH') && codes.has('CSS_COLOR_MIX') && codes.has('CSS_CONTAINER') && codes.has('CSS_NESTING');
     }
   },
   {
@@ -175,8 +178,8 @@ const cases = [
     run: () => {
       const f = join(tmpDir, 'comments.html');
       writeFileSync(f, makeMinimalHtml({
-        stageCss: '/* display: grid; gap: 10px; color: #FF00CC; */ .ok { color: #3C94FF; }',
-        stageJs: '/* ⭐ ResizeObserver draggable="true" */ (function(){ document.addEventListener("contextmenu",function(){}); document.addEventListener("dragstart",function(){}); document.addEventListener("gesturestart",function(){}); })();'
+        stageCss: '/* :has(.a) 100dvh color-mix(in srgb, red, blue) color: #FF00CC; */ .ok { color: #3C94FF; }',
+        stageJs: '/* ⭐ structuredClone toSorted draggable="true" */ (function(){ document.addEventListener("contextmenu",function(){}); document.addEventListener("dragstart",function(){}); document.addEventListener("gesturestart",function(){}); })();'
       }));
       const r1 = runG1(f);
       const r2 = runG2(f);
@@ -228,6 +231,36 @@ const cases = [
       }));
       const r = runG1(f);
       return r.status === 'FAIL' && r.issues.some(i => i.code === 'G1_STAGE_BENCH_BAND');
+    }
+  },
+  {
+    name: '14. 总结页出现“自由探索”必须被教研契约阻断，模拟冒充实测与绝对化表述必须触发教研告警',
+    run: () => {
+      const bad = JSON.parse(JSON.stringify(validContent));
+      delete bad.summary.conclusionCards;
+      bad.summary.coreConclusion = '结果一定永远成立。';
+      bad.summary.report = {
+        phenomenon: '依据实测数据展示结果。',
+        conclusion: '所有情况下必然成立。',
+        cautions: '进入自由探索模块继续。'
+      };
+      const r = validateContent(bad);
+      const wCodes = new Set((r.warnings || []).map(w => w.code));
+      return !r.valid &&
+        r.issues.some(i => i.code === 'PEDAGOGY_NO_FREE_EXPLORE') &&
+        wCodes.has('PEDAGOGY_SIMULATED_AS_REAL') &&
+        wCodes.has('PEDAGOGY_ABSOLUTE_CONCLUSION');
+    }
+  },
+  {
+    name: '15. 单次推演等待超过 10s（10000ms）必须被 G8 推演时长门禁拦截',
+    run: () => {
+      const f = join(tmpDir, 'slow-deduction.html');
+      writeFileSync(f, makeMinimalHtml({
+        stageJs: '(function(){ api.after(function(){}, 12500); })();'
+      }));
+      const r = auditStageTimers(f);
+      return r.violations.length === 1 && r.violations[0].ms === 12500;
     }
   }
 ];

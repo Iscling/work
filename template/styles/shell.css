@@ -1,4 +1,4 @@
-/* 任务式互动实验锁定壳样式（严格对齐 task-experiment-design + Figma 骨架，100% Chromium 53 兼容）
+/* 任务式互动实验锁定壳样式（严格对齐 task-experiment-design + Figma 骨架，100% Chromium 94 兼容）
    严禁使用：display:grid / flex gap / clamp() / min() / max() / sticky / inset / backdrop-filter / aspect-ratio / :is() / :focus-visible / 100dvh */
 
 /* === 1. 浅蓝实验室斜光背景（零外链图片依赖，还原 Figma bg_details_top 观感） === */

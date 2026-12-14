@@ -1,15 +1,16 @@
 ---
 name: science-lab-task-experiment
-description: 面向 12–15 岁中学科学/生物/物理/化学教师的任务式互动实验 HTML 制作与验收工作流（学习机 WebView / Chromium 53 离线单文件，无 App 端侧通信）。
+description: 面向小学科学（3–6年级）与初高中生物/科学教师的任务式互动实验 HTML 制作与教研验收工作流（学习机 WebView / Chromium 94 离线单文件）。
 ---
 
-# 任务式互动实验制作工作流（v1.1）
+# 任务式互动实验制作工作流（v1.2 · 教研标准融合版）
 
 > **单一事实来源（SSOT）**：
 > - UI/交互规范：[specs/task-experiment-design/SKILL.md](specs/task-experiment-design/SKILL.md) 及其 `references/*.md`、`assets/tokens.css`、`assets/guide-hand.png`
 > - 规范与设计稿工程裁决：[specs/spec-overrides.md](specs/spec-overrides.md)（C1–C12）
-> - 真实专业器材标准：[specs/equipment-realism-standard.md](specs/equipment-realism-standard.md)（6 大类专业器材形制 + 视角锁定 + 门禁校验）
-> - 运行环境基线：学习机 Android WebView（**Chromium 53 / WebView 55**），**纯离线单文件 HTML，零 App 端侧通信、零外链 CDN、零语音播报/视频依赖**。
+> - 教研审核验收与交互逻辑标准：[specs/pedagogy-and-qa-standard.md](specs/pedagogy-and-qa-standard.md)（学段适配 + 教研 10 条红线 + 自主探究闭环 + 标准实验报告单 + ≤10s/≤1s 响应标准）
+> - 真实专业器材标准：[specs/equipment-realism-standard.md](specs/equipment-realism-standard.md)（6 大类专业器材形制 + 学科科学细节核验 + AI 素材核验板）
+> - 运行环境基线：学习机 Android WebView（**最低内核 Chromium 94**，与客户端确认一致），**纯离线单文件 HTML、零外链 CDN、零语音播报/视频依赖**。
 
 ---
 
@@ -18,16 +19,23 @@ description: 面向 12–15 岁中学科学/生物/物理/化学教师的任务�
 1. **禁止手改外壳与产物（UI 骨架由 `template/` 统一锁定）**：只修改 `resources/<id>/` 下的源码文件（`content.json`、`stage.css`、`stage.js`、`verify_<id>.mjs` 及 `assets/`），**严禁直接修改 `dist/` 成品，严禁在 `stage.css` 中覆盖顶栏「重做实验」、右下「下一步 >」、左侧头部进度与标题等 Figma 锁定 UI 骨架**（详见 [specs/spec-overrides.md](specs/spec-overrides.md) C1–C12）；公共骨架升级必须走 `template/` 并同步过 `npm test`。
 2. **禁止臆测 `resetMode`**：`meta.resetMode` 必须是 `"experiment" | "step" | "none"` 之一。如果老师未明确说明，**必须在编写代码前先问清楚并写进一页蓝图确认**，严禁默认补全。
 3. **严格分层门禁**：只有当**每一个任务都包含 ≥ 2 个子步骤**时才启用多步骤模式（`任务 N / 总任务数`）；只要有任意 1 个任务只有 0 或 1 个子步骤，整体自动回退为单层步骤模式，严禁混用。
-4. **器材直操优先，防“全按钮伪互动”**：每个实验至少包含 1 个直接操作右侧安全区器材的交互步骤（`equipment-click` / `equipment-drag` / `equipment-draw`）；使用 `blocking-button` 时必须在 `interaction.reason` 写明教学/流程理由。
-5. **实验器材必须真实专业 + 舞台纯白通透（由 `validate.mjs` 与 `G1` 机械拦截，严禁放水）**：
+4. **交互必要性双向把关（防伪互动 + 防无效机械拆碎）**：
+   - 每个实验至少包含 1 个直接操作右侧安全区器材的交互步骤（`equipment-click` / `equipment-drag` / `equipment-draw`）；使用 `blocking-button` 时必须在 `interaction.reason` 写明教学/流程理由。
+   - 严格遵循 [specs/pedagogy-and-qa-standard.md §3.2](specs/pedagogy-and-qa-standard.md) 的**学习目标裁剪原则**：禁止逐件点击器材确认等无教学价值的机械重复操作，不堆砌与本课核心目标无关的观察工具（如无关的放大镜/微光探照）。
+5. **严守教研 10 条红线（防答案前置 + 科学严谨 + 教学性试错 + 响应 ≤ 10s/1s）**：
+   - **严禁答案前置与系统代观察**：在学生完成自主预测、观察、计数或判断之前，步骤文案、信息块与画面标签严禁提前泄露结论答案；参考标注仅在学生完成自主判断后按需显示。
+   - **科学严谨不绝对化、模拟不冒充实测**：有条件的自然规律必须写明适用前提与“通常/可能”等严谨限定；严禁将程序模拟数据称作“实测结果”；对照实验必须明示自变量与控制变量。
+   - **区分阻断防呆与教学试错 + 显标时间尺度**：对计数超限等越界动作果断提示并阻断；对具有教学价值的误操作（如滴水过多溢出、未居中换高倍脱靶、同时改两变量）允许展示可观察后果并引导回退修正；跳过/加速等待须显标经过时长或观察时点，且**单次推演等待 ≤ 10s、人机交互响应 ≤ 1s**（由 `G8` 硬门强制拦截）。
+   - **标准实验报告单**：完成总结弹窗优先采用 `summary.report`（`实验现象 / 实验结论 / 注意事项`，按需配 `实验目的 / 实验过程`），**严禁出现“自由探索”入口，严禁文案与数据表重复堆砌**。
+6. **实验器材必须真实专业 + 舞台纯白通透 + AI 素材科学复核（由 `validate.mjs`、`G1` 与素材核验板共同把关）**：
    - 右侧 `.safe-stage` 必须保持 `background: transparent`（透出规范 `#FFFFFF` 纯白底），**严禁画全宽灰蓝桌面色带或桌沿线**（违者 `G1_STAGE_BENCH_BAND` 直接阻断）。
-   - 所有物理器材与生物标本必须严格遵循 [specs/equipment-realism-standard.md](specs/equipment-realism-standard.md)，具备真实的中学实验室形制与光学材质（如烧杯倾倒嘴与清晰刻度、胶头滴管、酒精灯陶瓷灯芯座、真实标本背甲/叶脉），**严禁用简陋卡通 SVG 凑合主器材**，也**严禁滥用 `visualMode: "schematic-only"` 逃避写实素材检查**（`schematic-only` 仅限纯抽象电路/光路示意图，且会强制触发 R1 人审告警）。
-   - `content.json` 必须完整声明 `equipmentAssets`（专业器材名称、实验室形制规格、`.webp`/`.png` 素材文件名、统一视角 `front`/`top-down`/`micro`），`G1` 会逐项核验产物 `#tx-assets-data` 中真实栅格素材到位。
-6. **Chromium 53 严防白屏**：
-   - JS 仅允许 ES2016 语法（禁止 `async/await`、`{...obj}`、`?.`、`??`、类字段），禁用 18 项 Cr53 缺失 API（`Object.values/entries/fromEntries/hasOwn`、`ResizeObserver`、`AbortController`、`.append/.prepend/.flat/.at/.padStart/.finally/.animate`、`.inert` 等）。
-   - CSS 禁用 13 项 Cr53 缺失特性（`display: grid`、`gap`、`clamp/min/max`、`sticky`、`inset`、`aspect-ratio`、`backdrop-filter`、`:is/:where/:has/:focus-visible`、`dvh/svh`、8 位 hex、空格 `rgb()`、逻辑属性、`color-mix`）。
-   - 禁止 HTML5 `draggable="true"`、禁止 `document.createElement("style")`、禁止 `@font-face` 随包嵌入字体、禁止文本输入 `<input type="text|number">`/`<textarea>`、禁止装饰性 emoji 与设计稿标注色 `#FF00CC`。
-7. **诚实交付原则**：必须跑通 `node tools/verify-all.mjs <id>` 并取得末行 `RESULT=PASS HARD=8/8`，且用读图工具人工核对 `reports/<id>/shots/*.png` 后才可宣告通过；同时明确告知老师“实机 `HYZhengYuan` 字体宽度、真机触控手感、学科科学性”仍需人工终审。
+   - 所有物理器材与生物标本必须严格遵循 [specs/equipment-realism-standard.md](specs/equipment-realism-standard.md)（含棕色避光滴瓶、酒精灯 1/3–2/3 液位、取材部位、宏观-微观一致、同框比例、对调把手方向、显微倒立成像等学科细则），**严禁用简陋卡通 SVG 凑合主器材**，也**严禁滥用 `visualMode: "schematic-only"` 逃避写实素材检查**。
+   - `content.json` 必须完整声明 `equipmentAssets`，Stage 1.5 必须通过 `tools/make-asset-review-sheet.py` 生成 **`reports/<id>/assets-review-sheet.png` 科学复核拼图板**（落实教研红线 10，未经科学性复核的 AI 素材不得上线）。
+7. **Chromium 94 基线严防白屏（客户端确认最低内核）**：
+   - JS 允许完整 **Chromium 94 原生语法（ES2022 经典脚本）与标准 API**（可使用 `async/await`、`{...obj}`、`?.`、`??`、类字段、`Object.values/entries/fromEntries`、`ResizeObserver`、`AbortController`、`PointerEvent` 等）；**严禁 Cr97+ 高版本 API 与超前语法**（禁止 `structuredClone`、`.findLast/.toSorted/.toReversed/.toSpliced`、`Object.groupBy`、`Promise.withResolvers`、`AbortSignal.timeout/any`、`.inert`、`.checkVisibility`、`showPopover`、Set 集合新方法、RegExp `/v`）。
+   - CSS 允许 Grid / Flex `gap` / `clamp()` / `inset` / `aspect-ratio` / `backdrop-filter` / `:is/:where/:focus-visible`；**严禁 10 项 Cr99–123+ 高版本特性**（`:has()`、`dvh/svh/lvh`、`color-mix()`、`oklch/oklab/light-dark()`、`@container/cqw/cqh`、`@layer`、`subgrid`、原生 `&` 嵌套、`text-wrap: balance/pretty`、`@scope/:popover-open`）。
+   - 离线与平板守卫仍强锁：禁止 `<script type="module">`（`file://` CORS）、禁止 HTML5 `draggable="true"`、禁止 `document.createElement("style")`、禁止 `@font-face` 随包嵌入字体、禁止文本输入 `<input type="text|number">`/`<textarea>`、禁止装饰性 emoji 与设计稿标注色 `#FF00CC`。
+8. **诚实交付原则**：必须跑通 `node tools/verify-all.mjs <id>` 并取得末行 `RESULT=PASS`（或经人工核查消项的 `PASS_WITH_REVIEW`）且 `HARD=8/8`，用读图工具逐张核对 `reports/<id>/shots/*.png` 与 `reports/<id>/assets-review-sheet.png`，并交付自动生成的教研审核自查单 `reports/<id>/pedagogy-review.md`；同时明确告知老师“实机 `HYZhengYuan` 字体宽度、真机触控手感、学科科学性与 AI 素材复核”仍需教研终审。
 
 ---
 
@@ -42,13 +50,15 @@ description: 面向 12–15 岁中学科学/生物/物理/化学教师的任务�
    - `step`（左下“重置本步”即点即重置，适合单步容错训练实验）
    - `none`（全程不提供任何重置入口，含完成总结弹窗也无“重新实验”按钮）
 2. **判定层级模式**：逐条核对任务是否全部具备 ≥ 2 个清晰子步骤 → 决定 `single` 或 `multi-step`。
-3. **输出一页《实验互动蓝图》供老师 1 轮确认**（不超过 1 屏，包含 6 项）：
-   - **基础信息**：实验标题、`experiment-id`（kebab-case）、层级模式（单层/多步骤）、`resetMode`、统一拍摄视角（`front` / `top-down`）。
-   - **专业器材与素材清单（必填）**：列出每个实体器材的「专业器材名 / 真实实验室形制规格 / 视角 / 抠图模式（`opaque` 或 `glass`）/ 需 Canvas 叠加的动态物理层」。
-   - **步骤与交互映射表**：每步的「步骤名 / 子步骤 / 右侧器材 / 交互原语 / 左侧嵌入信息或表格（若有）」。
-   - **典型误操作与红/蓝 Toast 纠偏表**：哪些错误动作要拦截、给出什么单行引导提示。
-   - **关键状态开关与观察标签**：是否需要右上角二态开关（如“前后对比”“培养皿倒置”“透视暗侧”）、哪些器材需要随动观察标签。
-   - **完成总结卡（2–4 张）**：一句话核心结论 + 2–4 个分点结论卡片。
+3. **输出一页《实验互动与教研蓝图》供老师 1 轮确认**（不超过 1 屏，包含 8 项）：
+   - **基础信息与学段适配**：实验标题、`experiment-id`（kebab-case）、学科与学段（`primary-3-6` / `middle-7-9` / `high-10-12`）、参考教材版本/章节、教学目标、层级模式（单层/多步骤）、`resetMode`、统一拍摄视角（`front` / `top-down`）。
+   - **核心探究问题与变量控制表**：一句话核心问题；自变量、因变量、控制变量清单（若为观察/辨方向类则写明初始场景条件）。
+   - **专业器材与素材清单（必填）**：列出每个实体器材/生物材料的「专业名 / 学科形制细节（含试剂色、取材部位、液位、比例）/ 视角 / 抠图模式（`opaque` 或 `glass`）/ Canvas 动态物理层」。
+   - **步骤与交互映射表（含防答案前置与目标裁剪核查）**：每步的「步骤名 / 子步骤 / 右侧器材 / 交互原语 / 时间尺度标示（若有）/ 左侧嵌入信息或表格（确认不剧透答案）」，并说明已删减的非核心机械操作。
+   - **误操作防呆与教学试错表**：区分「阻断防呆（如计数上限、错序拦截 + Toast）」与「可观察的教学试错后果（如滴水过多溢出、未居中换高倍脱靶）」。
+   - **关键状态开关与观察工具（克制原则）**：仅保留紧扣核心目标的右上角开关或观察工具（如透视/剖面/时间滑块/指南针），参考标注须在学生完成自主观察记录后解锁。
+   - **标准实验报告单（2–4 张卡片）**：实验名称 + 核心结论 + `实验现象 / 实验结论（含适用条件，禁绝对化）/ 注意事项`（按需加 `实验目的`），确认不与数据表重复、无“自由探索”。
+   - **推演时效承诺**：确认单次动画/静置等待 `≤ 10s`、操作响应 `≤ 1s`。
 
 > 老师确认蓝图后立即进入 Stage 1；若老师在首条消息中已完整指定 `resetMode` 且明确要求“直接生成”，可直接进入 Stage 1。
 
@@ -57,7 +67,7 @@ description: 面向 12–15 岁中学科学/生物/物理/化学教师的任务�
 ### Stage 1：初始化与 `content.json` 契约校验
 
 ```bash
-node tools/init-experiment.mjs <experiment-id> --title "<实验标题>" --reset-mode <experiment|step|none>
+node tools/init-experiment.mjs <experiment-id> --title "<实验标题>" --reset-mode <experiment|step|none> [--subject primary-science|biology] [--grade primary-3-6|middle-7-9|high-10-12]
 ```
 
 编辑 `resources/<experiment-id>/content.json`，关键字段结构：
@@ -67,7 +77,17 @@ node tools/init-experiment.mjs <experiment-id> --title "<实验标题>" --reset-
   "meta": {
     "id": "demo-exp",
     "title": "实验标题",
-    "subtitle": "顶部总览简述（避免与当前卡片 description 逐字重复）",
+    "subtitle": "顶部总览简述（避免与当前卡片 description 逐字重复，且不提前剧透结论）",
+    "subject": "biology",
+    "gradeBand": "middle-7-9",
+    "textbookRef": "人教版七年级上册 / 教科版五年级下册（按实际填写）",
+    "learningGoal": "明确本实验要落实的核心知识与探究能力目标",
+    "coreQuestion": "驱动本次探究的核心科学问题",
+    "variables": {
+      "independent": "光照条件（明亮与阴暗）",
+      "dependent": "鼠妇在不同区域的分布数量",
+      "controlled": ["土壤湿度相同", "温度适宜一致", "实验盒材质与大小相同"]
+    },
     "resetMode": "experiment",
     "visualMode": "photorealistic",
     "showBackButton": true
@@ -85,7 +105,7 @@ node tools/init-experiment.mjs <experiment-id> --title "<实验标题>" --reset-
     {
       "id": "step-1",
       "title": "步骤标题（建议4–7字，与头部进度同行不截断）",
-      "description": "面向学生的清晰操作指引。",
+      "description": "面向学生的清晰操作指引（不提前剧透结论）。",
       "substeps": [
         { "id": "sub-1", "title": "子步骤一", "shortDesc": "折叠态左上角短提示" },
         { "id": "sub-2", "title": "子步骤二", "shortDesc": "折叠态左上角短提示" }
@@ -108,11 +128,12 @@ node tools/init-experiment.mjs <experiment-id> --title "<实验标题>" --reset-
   ],
   "summary": {
     "title": "实验完成标题",
-    "coreConclusion": "一句话核心实验结论。",
-    "conclusionCards": [
-      { "title": "结论一", "content": "分点阐述。" },
-      { "title": "结论二", "content": "分点阐述。" }
-    ]
+    "coreConclusion": "一句话核心实验结论（带必要条件限定，不绝对化）。",
+    "report": {
+      "phenomenon": "概括实验观察到的关键现象与趋势（不与统计表逐行重复）。",
+      "conclusion": "基于实验观察证据得出的严谨结论。",
+      "cautions": "关键操作规范、变量控制提醒、安全注意或爱护小动物说明。"
+    }
   }
 }
 ```
@@ -141,7 +162,12 @@ node tools/validate.mjs <experiment-id>
    # 满幅铺底材质（湿土层等）
    python3 tools/prepare-asset.py --in raw_tex.jpg --out resources/<id>/assets/soil.webp --mode rect --max-size 480
    ```
-3. **自动内嵌与分层合成**：`tools/build.mjs` 自动扫描 `resources/<id>/assets/` 顶层 `.webp`/`.png`（自动跳过 `raw/`），默认 base64 内嵌至 `#tx-assets-data`（`--external-assets` 时拷贝到 `dist/<id>/assets/`）。舞台通过 `api.asset('prop.webp')` 渲染实拍静态层（`<img>` 必加 `pointer-events: none; -webkit-user-drag: none`），液面、染色、火焰、爬行轨迹等动态变化由 Canvas 2D / SVG 精准裁剪叠加在实拍器材内部。
+3. **自动生成「AI 素材科学复核拼图板」（落实教研红线 10，方案 2A）**：
+   ```bash
+   python3 tools/make-asset-review-sheet.py <experiment-id>
+   ```
+   自动输出 `reports/<experiment-id>/assets-review-sheet.png`（棋盘格透明底逐件展示实拍抠图、器材名、形制规格、视角、分辨率与 KB 体积）。用读图工具核验每件器材无科学错误、无 AI 畸变伪影、试剂色与取材部位准确（磨合期建议在此停步请教研抽检确认；熟练后可随 Stage 3 `pedagogy-review.md` 合并终审）。
+4. **自动内嵌与分层合成**：`tools/build.mjs` 自动扫描 `resources/<id>/assets/` 顶层 `.webp`/`.png`（自动跳过 `raw/`），默认 base64 内嵌至 `#tx-assets-data`（`--external-assets` 时拷贝到 `dist/<id>/assets/`）。舞台通过 `api.asset('prop.webp')` 渲染实拍静态层（`<img>` 必加 `pointer-events: none; -webkit-user-drag: none`），液面、染色、火焰、爬行轨迹、滴水溢出等动态变化由 Canvas 2D / SVG 精准裁剪叠加在实拍器材内部。
 
 ---
 
@@ -204,7 +230,8 @@ node tools/build.mjs <experiment-id>
 node tools/verify-all.mjs <experiment-id>
 ```
 
-3. **读取报告与截图人工复核**：
-   - 检查末行机器锚点必须为 `RESULT=PASS HARD=8/8 UNVERIFIED=0 REVIEW=0 SKIPPED=0`。
-   - 逐张查看 `reports/<experiment-id>/shots/` 下的 4 张多视口截图（`960x600-initial`、`960x600-collapsed`、`1280x800-wide`、`760x600-narrow`），确认器材构图美观、文字无截断重影、无遮挡。
-4. **交付产物**：输出自包含离线单文件 `dist/<experiment-id>/index.html`（若实验含大体积图片则同时交付同级 `dist/<experiment-id>/assets/`），并明确附上实机人工终核清单。
+3. **读取报告、素材拼图板、教研自查单与多视口截图复核**：
+   - 检查末行机器锚点 `HARD=8/8 UNVERIFIED=0 SKIPPED=0`（含 G8 单次推演等待 `≤ 10s` 与人机交互响应 `≤ 1s` 硬门）。
+   - 逐张查看 `reports/<experiment-id>/shots/` 下的 4 张多视口截图（`960x600-initial`、`960x600-collapsed`、`1280x800-wide`、`760x600-narrow`）与 `reports/<experiment-id>/assets-review-sheet.png`，确认器材科学准确、构图美观、文字无截断重影、无遮挡。
+   - 复核自动生成的 `reports/<experiment-id>/pedagogy-review.md`（汇总全部文案、变量控制、防答案前置自检、报告单与 P0/P1/P2 教研检查表），确认零 P0/P1 隐患。
+4. **交付产物**：输出自包含离线单文件 `dist/<experiment-id>/index.html`（若实验含大体积图片则同时交付同级 `dist/<experiment-id>/assets/`）+ 教研审核交付包（`reports/<experiment-id>/pedagogy-review.md` 与 `assets-review-sheet.png`），并明确附上实机与教研终核清单。

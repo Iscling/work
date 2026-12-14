@@ -4,7 +4,7 @@ import { resolve } from 'path';
 import { ROOT_DIR } from './lib/common.mjs';
 
 function parseArgs(argv) {
-  const args = { id: null, title: null, resetMode: null };
+  const args = { id: null, title: null, resetMode: null, subject: 'biology', gradeBand: 'middle-7-9' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--title' && argv[i + 1]) { args.title = argv[++i]; }
@@ -12,6 +12,11 @@ function parseArgs(argv) {
     else if ((a === '--reset' || a === '--reset-mode') && argv[i + 1]) { args.resetMode = argv[++i]; }
     else if (a.startsWith('--reset=')) { args.resetMode = a.slice('--reset='.length); }
     else if (a.startsWith('--reset-mode=')) { args.resetMode = a.slice('--reset-mode='.length); }
+    else if (a === '--subject' && argv[i + 1]) { args.subject = argv[++i]; }
+    else if (a.startsWith('--subject=')) { args.subject = a.slice('--subject='.length); }
+    else if ((a === '--grade' || a === '--grade-band') && argv[i + 1]) { args.gradeBand = argv[++i]; }
+    else if (a.startsWith('--grade=')) { args.gradeBand = a.slice('--grade='.length); }
+    else if (a.startsWith('--grade-band=')) { args.gradeBand = a.slice('--grade-band='.length); }
     else if (!a.startsWith('--') && !args.id) { args.id = a; }
   }
   return args;
@@ -19,7 +24,7 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.id || !/^[a-z0-9-]+$/.test(args.id)) {
-  console.error('用法: node tools/init-experiment.mjs <experiment-id> --title "实验名称" --reset-mode <experiment|step|none>');
+  console.error('用法: node tools/init-experiment.mjs <experiment-id> --title "实验名称" --reset-mode <experiment|step|none> [--subject primary-science|biology] [--grade primary-3-6|middle-7-9|high-10-12]');
   process.exit(2);
 }
 if (!args.resetMode || ['experiment', 'step', 'none'].indexOf(args.resetMode) === -1) {
@@ -40,7 +45,17 @@ const content = {
   meta: {
     id: args.id,
     title,
-    subtitle: '在此填写顶部实验总览简介（避免与步骤卡片说明逐字重复）。',
+    subtitle: '在此填写顶部实验总览简介（避免与步骤卡片说明逐字重复，且不提前剧透结论）。',
+    subject: args.subject,
+    gradeBand: args.gradeBand,
+    textbookRef: '请填写对应教材版本与章节（小科优先教科/苏教/大象版，生物按最新课标教材）',
+    learningGoal: '请填写本实验的核心知识、科学思维与探究能力目标',
+    coreQuestion: '请填写驱动本实验探究的核心科学问题',
+    variables: {
+      independent: '请填写自变量（本实验改变的条件）',
+      dependent: '请填写因变量（观察或统计的结果）',
+      controlled: ['请填写保持相同且适宜的控制变量']
+    },
     resetMode: args.resetMode,
     visualMode: 'photorealistic',
     showBackButton: true
@@ -75,16 +90,17 @@ const content = {
     }
   ],
   summary: {
-    title: '实验完成',
-    coreConclusion: '在此填写本实验的一句话核心科学结论。',
-    conclusionCards: [
-      { title: '关键操作', content: '在此总结关键规范动作。' },
-      { title: '现象与规律', content: '在此总结观察到的现象与原理。' }
-    ]
+    title: `${title} · 实验报告`,
+    coreConclusion: '在特定且适宜的实验条件下，在此填写一句话核心科学结论（严禁绝对化表述）。',
+    report: {
+      phenomenon: '概括本实验观察到的关键现象与趋势（避免与左侧统计表逐行重复）。',
+      conclusion: '基于观察记录与证据归纳出的严谨科学结论。',
+      cautions: '关键操作规范、单一变量控制提醒、安全注意或适用条件说明。'
+    }
   }
 };
 
-const stageCss = `/* ${args.id} 实验舞台专属样式（右侧保持纯白通透 background: transparent，严禁底部灰蓝桌带，严禁 Grid/gap/clamp/inset） */
+const stageCss = `/* ${args.id} 实验舞台专属样式（右侧保持纯白通透 background: transparent，严禁底部灰蓝桌带，严禁 :has()/dvh/color-mix/@container/原生&嵌套等 Cr94+ 特性） */
 .exp-scene {
   position: relative;
   width: 100%;
@@ -187,3 +203,4 @@ console.log(`已初始化实验目录: ${dir}`);
 console.log('下一步请按 SKILL.md Stage 1.5：');
 console.log('  1. 在 content.json 的 equipmentAssets 中登记全部真实专业实验室器材及统一视角');
 console.log('  2. 生成纯白棚拍器材图并通过 tools/prepare-asset.py 导出透明 .webp 至 assets/ 目录');
+console.log('  3. 运行 python3 tools/make-asset-review-sheet.py ' + args.id + ' 产出 AI 素材科学核验拼图板（红线 10）');

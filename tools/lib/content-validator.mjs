@@ -3,6 +3,9 @@ import { makeIssue } from './common.mjs';
 const VALID_RESET_MODES = ['experiment', 'step', 'none'];
 const VALID_VISUAL_MODES = ['photorealistic', 'schematic-only'];
 const VALID_PERSPECTIVES = ['front', 'top-down', 'micro'];
+const VALID_SUBJECTS = ['primary-science', 'biology', 'physics', 'chemistry', 'science'];
+const VALID_GRADE_BANDS = ['primary-3-6', 'middle-7-9', 'high-10-12'];
+const VALID_REPORT_KEYS = ['purpose', 'process', 'phenomenon', 'conclusion', 'cautions'];
 const VALID_INTERACTION_KINDS = [
   'equipment-click',
   'equipment-drag',
@@ -14,16 +17,32 @@ const VALID_INTERACTION_KINDS = [
 ];
 const VALID_TONES = ['default', 'success', 'warning', 'danger', 'blue'];
 
+function normalizeTextForDup(str) {
+  return String(str || '').replace(/[\s，。！？、；：,.!?;:（）()【】\[\]“”"']/g, '').trim();
+}
+
+function isNearDuplicate(a, b) {
+  const na = normalizeTextForDup(a);
+  const nb = normalizeTextForDup(b);
+  if (na.length < 8 || nb.length < 8) return false;
+  if (na === nb) return true;
+  const shorter = na.length <= nb.length ? na : nb;
+  const longer = na.length <= nb.length ? nb : na;
+  if (shorter.length >= 12 && longer.includes(shorter)) return true;
+  return longer.includes(shorter) && (shorter.length / longer.length >= 0.72);
+}
+
 /**
- * 零依赖 content.json 结构与语义校验器
- * 严格落实 task-experiment-design 规范红线与 Q5 器材直操保真契约
+ * 零依赖 content.json 结构、写实器材与教研规范校验器（v1.2）
+ * 返回 { valid, issues, warnings, computedHierarchy }
  */
 export function validateContent(content) {
   const issues = [];
+  const warnings = [];
 
   if (!content || typeof content !== 'object' || Array.isArray(content)) {
     issues.push(makeIssue('SCHEMA_ROOT', 'S0', 'root', 'content.json 必须是 JSON 对象', '提供包含 meta、tasks、summary 的对象'));
-    return { valid: false, issues, computedHierarchy: null };
+    return { valid: false, issues, warnings, computedHierarchy: null };
   }
 
   // 1. meta 校验
@@ -61,6 +80,45 @@ export function validateContent(content) {
         '改为默认写实模式并配置 equipmentAssets，或如实说明纯抽象示意图场景'
       ));
     }
+
+    // 1.1 教研适配元数据校验（学段、学科、变量控制）
+    if (meta.subject !== undefined && VALID_SUBJECTS.indexOf(meta.subject) === -1) {
+      issues.push(makeIssue('META_SUBJECT', 'PEDAGOGY', 'meta.subject', `非法学科 "${meta.subject}"`, `仅允许 ${VALID_SUBJECTS.join(' | ')}`));
+    }
+    if (meta.gradeBand !== undefined && VALID_GRADE_BANDS.indexOf(meta.gradeBand) === -1) {
+      issues.push(makeIssue('META_GRADE_BAND', 'PEDAGOGY', 'meta.gradeBand', `非法学段 "${meta.gradeBand}"`, `仅允许 ${VALID_GRADE_BANDS.join(' | ')}`));
+    }
+    if (meta.variables !== undefined) {
+      const v = meta.variables;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) {
+        issues.push(makeIssue('META_VARIABLES_OBJ', 'PEDAGOGY', 'meta.variables', 'meta.variables 必须是包含 independent/dependent/controlled 的对象', '按教研标准补充实验变量控制声明'));
+      } else {
+        if (!v.independent || typeof v.independent !== 'string') {
+          issues.push(makeIssue('META_VARIABLES_IND', 'PEDAGOGY', 'meta.variables.independent', '变量声明缺少自变量 independent', '写明本实验唯一改变的自变量'));
+        }
+        if (!v.dependent || typeof v.dependent !== 'string') {
+          issues.push(makeIssue('META_VARIABLES_DEP', 'PEDAGOGY', 'meta.variables.dependent', '变量声明缺少因变量 dependent', '写明本实验观察或测量的因变量'));
+        }
+        if (v.controlled !== undefined && (!Array.isArray(v.controlled) || v.controlled.some(c => typeof c !== 'string' || !c.trim()))) {
+          issues.push(makeIssue('META_VARIABLES_CTRL', 'PEDAGOGY', 'meta.variables.controlled', '控制变量 controlled 必须为非空字符串数组', '列出需保持相同且适宜的无关变量'));
+        }
+      }
+    }
+
+    const missingPedMeta = [];
+    if (!meta.subject) missingPedMeta.push('subject');
+    if (!meta.gradeBand) missingPedMeta.push('gradeBand');
+    if (!meta.learningGoal) missingPedMeta.push('learningGoal');
+    if (!meta.coreQuestion) missingPedMeta.push('coreQuestion');
+    if (missingPedMeta.length > 0) {
+      warnings.push(makeIssue(
+        'PEDAGOGY_META_INCOMPLETE',
+        'PEDAGOGY',
+        'meta',
+        `建议补齐教研适配字段: ${missingPedMeta.join(', ')}`,
+        '参照 specs/pedagogy-and-qa-standard.md 声明学科、学段、教学目标与核心问题'
+      ));
+    }
   }
 
   // 2. tasks 校验 + 多步骤模式门禁
@@ -74,7 +132,6 @@ export function validateContent(content) {
     const anyHasSub = tasks.some(t => t && Array.isArray(t.substeps) && t.substeps.length > 0);
     computedHierarchy = allHaveMultiSub ? 'multi-step' : 'single';
 
-    // 如果部分任务写了 substeps 但并非全部任务都 >= 2，则直接提示违背多步骤门禁
     if (anyHasSub && !allHaveMultiSub) {
       issues.push(makeIssue(
         'MULTISTEP_PARTIAL',
@@ -112,6 +169,35 @@ export function validateContent(content) {
 
       if (!t.title || typeof t.title !== 'string') {
         issues.push(makeIssue('TASK_TITLE', 'S2', `${path}.title`, '缺少任务标题', '补充简洁标题'));
+      }
+
+      // 教研检查：顶部简介与步骤说明不得重复；前置步骤防答案前置
+      if (meta && meta.subtitle && t.description && isNearDuplicate(meta.subtitle, t.description)) {
+        warnings.push(makeIssue(
+          'PEDAGOGY_DUP_COPY',
+          'PEDAGOGY',
+          `${path}.description`,
+          '步骤说明与 meta.subtitle 高度重复（教研审校忌重复提示）',
+          '精简为当前步专属的动作指令，去掉与总览重复的句子'
+        ));
+      }
+      if (idx === 0 && t.description && /(结论是|由此得出|证明了|说明.*喜欢|说明.*趋光)/.test(t.description)) {
+        warnings.push(makeIssue(
+          'PEDAGOGY_SPOILER_RISK',
+          'PEDAGOGY',
+          `${path}.description`,
+          '首步说明疑似提前揭示实验结论（教研红线 07：严禁答案前置）',
+          '改写为客观操作引导，让学生在后续观察与记录中自主得出结论'
+        ));
+      }
+      if (t.description && /(实测数据|实测结果)/.test(t.description)) {
+        warnings.push(makeIssue(
+          'PEDAGOGY_SIMULATED_AS_REAL',
+          'PEDAGOGY',
+          `${path}.description`,
+          '文案出现“实测数据/实测结果”（教研红线 05：不得将模拟结果冒充真实实测）',
+          '改为“观察记录”或“实验记录数据”'
+        ));
       }
 
       // 校验 substeps
@@ -255,10 +341,10 @@ export function validateContent(content) {
     }
   }
 
-  // 4. summary 完成总结校验（2-4 张结论卡 + teacherImage alt 成对）
+  // 4. summary 完成总结校验（优先支持教研标准实验报告单 summary.report，并向后兼容 conclusionCards）
   const summary = content.summary;
   if (!summary || typeof summary !== 'object') {
-    issues.push(makeIssue('SUMMARY_MISSING', 'S4', 'summary', '缺少 summary 完成总结声明', '补充 title、coreConclusion、conclusionCards(2-4张)'));
+    issues.push(makeIssue('SUMMARY_MISSING', 'S4', 'summary', '缺少 summary 完成总结声明', '补充 title、coreConclusion 与 report(实验现象/结论/注意事项)'));
   } else {
     if (!summary.title || typeof summary.title !== 'string') {
       issues.push(makeIssue('SUMMARY_TITLE', 'S4', 'summary.title', '缺少完成总结弹窗标题', '填写实验完成标题'));
@@ -266,15 +352,98 @@ export function validateContent(content) {
     if (!summary.coreConclusion || typeof summary.coreConclusion !== 'string') {
       issues.push(makeIssue('SUMMARY_CORE', 'S4', 'summary.coreConclusion', '缺少核心结论 coreConclusion', '补充一句话核心实验结论'));
     }
-    if (!Array.isArray(summary.conclusionCards) || summary.conclusionCards.length < 2 || summary.conclusionCards.length > 4) {
-      issues.push(makeIssue('SUMMARY_CARDS', 'S4', 'summary.conclusionCards', '规范要求完成总结包含 2–4 个结论卡片', '调整 conclusionCards 为 2–4 项'));
-    } else {
-      summary.conclusionCards.forEach((c, idx) => {
-        if (!c || !c.title || !c.content) {
-          issues.push(makeIssue('SUMMARY_CARD_FIELDS', 'S4', `summary.conclusionCards[${idx}]`, '每张结论卡片必须含 title 与 content', '补全卡片标题和正文'));
+
+    const summaryTexts = [summary.title || '', summary.coreConclusion || ''];
+    let cardCount = 0;
+
+    if (summary.report !== undefined) {
+      if (!summary.report || typeof summary.report !== 'object' || Array.isArray(summary.report)) {
+        issues.push(makeIssue('SUMMARY_REPORT_OBJ', 'S4', 'summary.report', 'summary.report 必须是对象', '按教研标准提供 phenomenon / conclusion / cautions（可选 purpose / process）'));
+      } else {
+        const keys = Object.keys(summary.report);
+        for (const k of keys) {
+          if (VALID_REPORT_KEYS.indexOf(k) === -1) {
+            issues.push(makeIssue('SUMMARY_REPORT_KEY', 'S4', `summary.report.${k}`, `非法实验报告单字段 "${k}"`, `仅允许 ${VALID_REPORT_KEYS.join(' | ')}`));
+            continue;
+          }
+          const val = summary.report[k];
+          if (typeof val !== 'string' || !val.trim()) {
+            issues.push(makeIssue('SUMMARY_REPORT_VAL', 'S4', `summary.report.${k}`, `实验报告单字段 "${k}" 必须为非空字符串`, '填写简洁准确的中文内容或移除空字段'));
+          } else {
+            cardCount++;
+            summaryTexts.push(val);
+            if (summary.coreConclusion && isNearDuplicate(summary.coreConclusion, val)) {
+              warnings.push(makeIssue(
+                'PEDAGOGY_DUP_COPY',
+                'PEDAGOGY',
+                `summary.report.${k}`,
+                `summary.report.${k} 与 summary.coreConclusion 文案高度重复`,
+                '核心结论一句话点题，卡片正文补充依据/条件/注意事项，避免逐字重复'
+              ));
+            }
+          }
         }
-      });
+        if (cardCount < 2 || cardCount > 4) {
+          issues.push(makeIssue('SUMMARY_CARDS', 'S4', 'summary.report', `标准实验报告单需包含 2–4 个有效板块（实测 ${cardCount}）`, '推荐包含 phenomenon / conclusion / cautions（按需配 purpose）'));
+        }
+      }
+    } else if (Array.isArray(summary.conclusionCards)) {
+      cardCount = summary.conclusionCards.length;
+      if (cardCount < 2 || cardCount > 4) {
+        issues.push(makeIssue('SUMMARY_CARDS', 'S4', 'summary.conclusionCards', '规范要求完成总结包含 2–4 个结论卡片', '调整 conclusionCards 为 2–4 项'));
+      } else {
+        summary.conclusionCards.forEach((c, idx) => {
+          if (!c || !c.title || !c.content) {
+            issues.push(makeIssue('SUMMARY_CARD_FIELDS', 'S4', `summary.conclusionCards[${idx}]`, '每张结论卡片必须含 title 与 content', '补全卡片标题和正文'));
+          } else {
+            summaryTexts.push(c.title, c.content);
+          }
+        });
+      }
+      warnings.push(makeIssue(
+        'PEDAGOGY_LEGACY_SUMMARY',
+        'PEDAGOGY',
+        'summary',
+        '当前使用自由命名的 conclusionCards，建议升级为教研标准报告单 summary.report（实验现象/实验结论/注意事项）',
+        '将 summary.conclusionCards 迁移为 summary.report 结构'
+      ));
+    } else {
+      issues.push(makeIssue('SUMMARY_CARDS', 'S4', 'summary', '缺少 summary.report（或兼容 conclusionCards）', '提供 2–4 项标准实验报告单字段'));
     }
+
+    // 教研红线专项文本扫查（总结页）
+    const joinedSummary = summaryTexts.join('\n');
+    if (/自由探索/.test(joinedSummary)) {
+      issues.push(makeIssue(
+        'PEDAGOGY_NO_FREE_EXPLORE',
+        'PEDAGOGY',
+        'summary',
+        '完成总结页禁止出现“自由探索”板块或按钮（教研明确要求移除）',
+        '删除“自由探索”文案并收口为标准实验报告单'
+      ));
+    }
+    if (/(实测数据|实测结果)/.test(joinedSummary)) {
+      warnings.push(makeIssue(
+        'PEDAGOGY_SIMULATED_AS_REAL',
+        'PEDAGOGY',
+        'summary',
+        '总结页出现“实测数据/实测结果”（教研红线 05：不得将模拟结果冒充真实实测）',
+        '改为“观察结果/实验记录显示”'
+      ));
+    }
+    const conclusionText = [summary.coreConclusion || '', (summary.report && summary.report.conclusion) || ''].join(' ');
+    const hasAbsoluteWord = /(必然|绝对|永远|所有情况下|一定是|一定能|一定朝)/.test(conclusionText);
+    const hasConditionWord = /(通常|可能|往往|条件|适宜|适于|相同|一定范围|一般)/.test(conclusionText);
+    if (hasAbsoluteWord && !hasConditionWord) {
+      warnings.push(makeIssue(
+        'PEDAGOGY_ABSOLUTE_CONCLUSION',
+        'PEDAGOGY',
+        'summary.conclusion',
+        '实验结论含绝对化表述且缺少适用条件限定（教研红线 04）',
+        '补充前提条件或改为“通常/可能/在相同且适宜条件下”等严谨表述'
+      ));
+    }
+
     if (summary.teacherImage) {
       if (!summary.teacherImage.src || !summary.teacherImage.alt) {
         issues.push(makeIssue('SUMMARY_IMG_PAIR', 'S4', 'summary.teacherImage', 'teacherImage 必须成对提供 src 与 alt', '补全图片路径和替代文本'));
@@ -285,6 +454,7 @@ export function validateContent(content) {
   return {
     valid: issues.length === 0,
     issues,
+    warnings,
     computedHierarchy
   };
 }

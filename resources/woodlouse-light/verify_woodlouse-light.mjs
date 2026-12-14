@@ -82,14 +82,23 @@ try {
 
   const doneCheck = await page.evaluate(() => {
     const cards = Array.from(document.querySelectorAll('#taskList .task-card'));
+    const reportItems = Array.from(document.querySelectorAll('#summaryCards .summary-item'));
     return {
       allDone: cards.length === 4 && cards.every(c => c.classList.contains('is-complete')),
       summaryOpen: !document.getElementById('summaryModal').classList.contains('is-hidden'),
-      summaryCards: document.querySelectorAll('#summaryCards .summary-item').length
+      summaryCards: reportItems.length,
+      reportKeys: reportItems.map(el => el.getAttribute('data-report-key')),
+      reportTitles: reportItems.map(el => (el.querySelector('.summary-item-title') || {}).textContent || '')
     };
   });
-  if (!doneCheck.allDone || !doneCheck.summaryOpen || doneCheck.summaryCards !== 3) {
-    throw new Error('完成态折叠卡片或 3 卡总结弹窗不符合契约: ' + JSON.stringify(doneCheck));
+  if (
+    !doneCheck.allDone ||
+    !doneCheck.summaryOpen ||
+    doneCheck.summaryCards !== 3 ||
+    doneCheck.reportKeys.join(',') !== 'phenomenon,conclusion,cautions' ||
+    doneCheck.reportTitles.join(',') !== '实验现象,实验结论,注意事项'
+  ) {
+    throw new Error('完成态折叠卡片或教研标准 3 卡实验报告单不符合契约: ' + JSON.stringify(doneCheck));
   }
 
   // 验证从总结弹窗触发全实验二次确认重做并彻底复位

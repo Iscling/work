@@ -72,7 +72,7 @@ export function buildExperiment(expId, opts = {}) {
   const shellJs = readFileSync(join(tplDir, 'runtime', 'tx-shell.js'), 'utf8');
   const stageJs = readFileSync(stageJsPath, 'utf8');
 
-  // 防止动态 createElement('style') 绕过 CSS53 静态门禁
+  // 防止动态 createElement('style') 绕过 CSS94 静态门禁
   if (/createElement\s*\(\s*['"]style['"]\s*\)/i.test(stageJs)) {
     throw new Error('stage.js 禁止使用 document.createElement("style") 动态注入样式；请将样式统一写入 stage.css');
   }

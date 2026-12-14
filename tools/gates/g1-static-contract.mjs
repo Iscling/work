@@ -67,7 +67,7 @@ export function runG1(htmlPath) {
     issues.push(makeIssue('G1_EXT_URL', 'G1', 'html', `发现外部网络资源引用: ${extRefs[0]}`, '移除全部外链，保证学习机离线直开'));
   }
   if (/<script\b[^>]*\btype\s*=\s*["']module["']/i.test(cleanHtml)) {
-    issues.push(makeIssue('G1_ESM', 'G1', 'script', '禁止使用 <script type="module">（file:// CORS + Cr53 不可用）', '采用经典 IIFE 内联脚本'));
+    issues.push(makeIssue('G1_ESM', 'G1', 'script', '禁止使用 <script type="module">（学习机 WebView file:// CORS 限制）', '采用经典 IIFE 内联脚本'));
   }
   const externalScripts = cleanHtml.match(/<script\b[^>]*\bsrc\s*=/gi) || [];
   if (externalScripts.length) {

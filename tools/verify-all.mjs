@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 /**
- * 任务式互动实验一键验收总编排器（固定 8 道硬门 + R1 截图/孤字人审）
+ * 任务式互动实验一键验收总编排器（固定 8 道硬门 + R1 截图/孤字人审 + 教研核验交付包）
  * 严格遵循：
  *  1) ①参数校验 → ②环境预检(ENV_NOT_READY) → ③执行
  *  2) 固定分母 TOTAL_GATES = 8，缺件绝不缩分母
  *  3) 结构化判定（不靠搜索 stdout 文本放行）
- *  4) 明细先打，最后一行永远是六态机器锚点（★仅限真通过，△表示缺件/未验完）
+ *  4) 自动生成 AI 素材科学复核拼图板 (assets-review-sheet.png) 与教研审核自查单 (pedagogy-review.md)
+ *  5) 明细先打，最后一行永远是六态机器锚点（★仅限真通过，△表示缺件/未验完）
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { resolve, basename, dirname } from 'path';
+import { spawnSync } from 'child_process';
 import { ROOT_DIR, loadPlaywright, resolveDistHtml } from './lib/common.mjs';
 import { runG1 } from './gates/g1-static-contract.mjs';
-import { runG2 } from './gates/g2-cr53-baseline.mjs';
+import { runG2 } from './gates/g2-cr94-baseline.mjs';
 import { runG3 } from './gates/g3-viewport-layout.mjs';
 import { runG4 } from './gates/g4-safe-area-toast.mjs';
 import { runG5 } from './gates/g5-panel-collapse.mjs';
@@ -19,6 +21,7 @@ import { runG6 } from './gates/g6-interaction-drag-guide.mjs';
 import { runG7 } from './gates/g7-reset-summary.mjs';
 import { runG8 } from './gates/g8-resource-verify-budget.mjs';
 import { runCaptureReview } from './capture-review.mjs';
+import { generatePedagogyReview } from './lib/pedagogy-review.mjs';
 
 const TOTAL_GATES = 8;
 
@@ -40,7 +43,7 @@ if (!htmlPath || !existsSync(htmlPath)) {
 const expId = basename(dirname(htmlPath));
 
 console.log('==================================================');
-console.log(`  任务式互动实验 · 一键验收（v1.1） · ${expId}`);
+console.log(`  任务式互动实验 · 一键验收（v1.2 · 教研融合） · ${expId}`);
 console.log('==================================================');
 
 // ② 环境预检（缺 Playwright 立即中止，避免误诊资源坏了）
@@ -106,17 +109,60 @@ for (const r of results) {
   }
 }
 
+const reportDir = resolve(ROOT_DIR, 'reports', expId);
+mkdirSync(reportDir, { recursive: true });
+
+// 解析内嵌 content.json，并生成 AI 素材核验拼图板 + 教研审核自查单
 const reviewItems = [];
+let cfgObj = null;
+let assetSheetPath = null;
+let pedagogyReviewPath = null;
+let pedagogyWarnings = [];
+
 try {
   const rawHtmlForReview = readFileSync(htmlPath, 'utf8');
   const cm = rawHtmlForReview.match(/<script\b[^>]*id\s*=\s*["']tx-content-data["'][^>]*>([\s\S]*?)<\/script>/i);
   if (cm) {
-    const cfgObj = JSON.parse(cm[1]);
+    cfgObj = JSON.parse(cm[1]);
     if (cfgObj.meta && cfgObj.meta.visualMode === 'schematic-only') {
       reviewItems.push(`视觉模式为 schematic-only（理由：${cfgObj.meta.schematicReason || '未填'}）— 请人工确认是否应改用真实专业棚拍器材`);
     }
   }
 } catch (e) {}
+
+// 自动生成 AI 素材科学复核拼图板（红线 10，方案 2A）
+const assetSheetScript = resolve(ROOT_DIR, 'tools', 'make-asset-review-sheet.py');
+const resContentPath = resolve(ROOT_DIR, 'resources', expId, 'content.json');
+if (cfgObj && cfgObj.meta && cfgObj.meta.visualMode !== 'schematic-only' && existsSync(assetSheetScript) && existsSync(resContentPath)) {
+  const candidateOut = resolve(reportDir, 'assets-review-sheet.png');
+  const pyRun = spawnSync('python3', [assetSheetScript, expId, '--out', candidateOut], { encoding: 'utf8', timeout: 30000 });
+  if (pyRun.status === 0 && existsSync(candidateOut)) {
+    assetSheetPath = candidateOut;
+  } else if (pyRun.status !== 0) {
+    reviewItems.push(`素材科学复核拼图板生成提示: ${(pyRun.stderr || pyRun.stdout || '').trim()}`);
+  }
+}
+
+// 自动生成教研一页审核自查单 reports/<expId>/pedagogy-review.md
+const g8Result = results.find(r => r.gate.startsWith('G8'));
+if (cfgObj) {
+  const pr = generatePedagogyReview({
+    expId,
+    content: cfgObj,
+    stageJsPath: resolve(ROOT_DIR, 'resources', expId, 'stage.js'),
+    assetSheetPath,
+    g8Metrics: g8Result ? g8Result.metrics : null,
+    hardPassed: passCount,
+    hardTotal: TOTAL_GATES
+  });
+  pedagogyReviewPath = pr.outPath;
+  pedagogyWarnings = pr.warnings || [];
+  console.log(`[R2-教研审核交付包] REPORT - 自查单 reports/${expId}/pedagogy-review.md（教研语义提醒 ${pedagogyWarnings.length} 项）${assetSheetPath ? `，素材核验板 reports/${expId}/assets-review-sheet.png` : ''}`);
+  for (const pwItem of pedagogyWarnings) {
+    console.log(`    ! [${pwItem.code}] (${pwItem.field}) ${pwItem.message}`);
+  }
+}
+
 if (reviewFailed) {
   unverifiedCount++;
   reviewItems.push(`截图人审脚本失败: ${reviewNotes.error}`);
@@ -132,18 +178,13 @@ if (reviewFailed) {
   }
 }
 
-// 始终输出真机必查盲区提醒
+// 始终输出真机与教研必查盲区提醒
 console.log('--------------------------------------------------');
-console.log('  实机人工终核提醒（本地 Chromium 无法替代）：');
-console.log('  1. 真机 HYZhengYuan 字体实测宽度（确认顶栏/Toast单行无溢出）');
-console.log('  2. 学习机真机触控拖拽手感与边缘手势防误触');
-console.log('  3. 学科科学性与前置 resetMode 真实询问核对');
-console.log('  4. 专业器材形制与视角一致性终核（确认符合中学实验室规范、无卡通简笔画感）');
+console.log('  教研与实机人工终核提醒（本地 Chromium 无法替代）：');
+console.log('  1. 真机 HYZhengYuan 字体实测宽度（确认顶栏/Toast单行无溢出）与触控手感');
+console.log('  2. 教研 P0 红线终核：科学概念/条件限定/防答案前置/模拟不冒充实测（见 pedagogy-review.md）');
+console.log('  3. AI 器材素材科学复核（红线 10）：逐件核查 assets-review-sheet.png 试剂色/液位/取材部位/比例/零伪影');
 console.log('--------------------------------------------------');
-
-// 保存结构化验收报告 JSON
-const reportDir = resolve(ROOT_DIR, 'reports', expId);
-mkdirSync(reportDir, { recursive: true });
 
 let resultCode;
 let symbol;
@@ -174,7 +215,7 @@ if (failCount > 0) {
   resultCode = 'PASS';
   symbol = '★';
   exitCode = 0;
-  humanMsg = '8/8 硬门全通过，无人审异常，可进入实机与学科终审';
+  humanMsg = '8/8 硬门全通过，无人审异常，可进入教研与实机终审';
 }
 
 writeFileSync(
@@ -189,8 +230,12 @@ writeFileSync(
     skipped: skippedCount,
     unverified: unverifiedCount,
     reviewCount: reviewItems.length,
+    pedagogyWarningCount: pedagogyWarnings.length,
+    pedagogyReviewPath,
+    assetSheetPath,
     gates: results,
     reviewItems,
+    pedagogyWarnings,
     shots: reviewNotes.shots || []
   }, null, 2) + '\n',
   'utf8'
