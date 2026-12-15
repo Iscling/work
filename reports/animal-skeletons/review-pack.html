@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>教研可视化审阅包 · 观察鱼、鸡、兔的骨骼</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: #F4F7FB;
+      color: #1A2438;
+      line-height: 1.55;
+    }
+    .topbar {
+      background: linear-gradient(135deg, #0F2547 0%, #1E4E8C 100%);
+      color: #FFFFFF;
+      padding: 20px 28px;
+    }
+    .topbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .topbar h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    .topbar-sub { margin: 6px 0 0; font-size: 13px; color: rgba(255,255,255,0.85); }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 3px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(255,255,255,0.16); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.25);
+    }
+    .header-meta {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255,255,255,0.18);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      font-size: 13px;
+    }
+    .header-meta .meta-box { background: rgba(255,255,255,0.1); border-radius: 10px; padding: 10px 12px; }
+    .header-meta .meta-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.8; margin-bottom: 4px; }
+    .ref-list { margin: 0; padding-left: 18px; }
+    .btn-bar { display: flex; gap: 8px; }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.14); color: #fff;
+      padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600;
+    }
+    .btn:hover { background: rgba(255,255,255,0.24); }
+    .gate-banner {
+      margin: 14px 28px 0; padding: 10px 16px; border-radius: 10px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 13px;
+    }
+    .gate-pass { background: #E9F9EF; border: 1px solid #8AD8A7; color: #14532D; }
+    .gate-warn { background: #FFF8E6; border: 1px solid #F2C96B; color: #7C4D03; }
+    .gate-fail { background: #FDECEC; border: 1px solid #F3A1A1; color: #8A1C1C; }
+    .gate-neutral { background: #EDF3FA; border: 1px solid #C8D9EC; color: #2B4568; }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(380px, 46%) minmax(420px, 54%);
+      gap: 20px;
+      padding: 18px 28px 36px;
+      align-items: start;
+    }
+    @media (max-width: 1020px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel-card {
+      background: #FFFFFF;
+      border: 1px solid #DCE5F0;
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(15, 37, 71, 0.04);
+    }
+    .panel-card h2 {
+      margin: 0 0 12px; font-size: 16px; font-weight: 700; color: #0F2547;
+      padding-bottom: 8px; border-bottom: 1px solid #EBF1F8;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .panel-card h3 { margin: 0 0 10px; font-size: 14px; color: #243B5E; }
+    .warn-card { border-color: #F2C96B; background: #FFFDF5; }
+    .muted { color: #64748B; }
+    .small { font-size: 12px; }
+    .strong-text { font-weight: 700; color: #0F2547; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #F1F5F9; padding: 1px 5px; border-radius: 4px; font-size: 12px; color: #1E3A5F;
+    }
+    .tag-code { margin-left: 6px; font-size: 11px; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    }
+    .pill-blue { background: #E6F2FF; color: #165B9E; }
+    .pill-green { background: #E7F8EE; color: #166534; }
+    .pill-amber { background: #FEF3C7; color: #92400E; }
+    .pill-red { background: #FEE2E2; color: #991B1B; }
+    .pill-slate { background: #E2E8F0; color: #334155; }
+    .pill-shot-viewport { background: #DBEAFE; color: #1D4ED8; }
+    .pill-shot-step { background: #DCFCE7; color: #15803D; }
+    .pill-shot-error { background: #FEE2E2; color: #B91C1C; }
+    .pill-shot-summary { background: #F3E8FF; color: #7E22CE; }
+    .pill-shot-other { background: #E2E8F0; color: #334155; }
+    .task-item {
+      border: 1px solid #E7EEF6; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: #FAFBFD;
+    }
+    .task-head { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+    .step-idx {
+      width: 22px; height: 22px; border-radius: 50%; background: #2563EB; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0;
+    }
+    .task-desc { margin: 6px 0; font-size: 13px; color: #334155; }
+    .meta-line { font-size: 12px; color: #475569; margin: 4px 0; }
+    .substep-list { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
+    .embed-box { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #FFFBEA; border: 1px solid #F4E3A1; font-size: 12px; }
+    .embed-title { font-weight: 700; color: #7C4D03; margin-bottom: 4px; }
+    .compact-ul, .compact-ol { margin: 4px 0; padding-left: 18px; font-size: 13px; }
+    table.equip-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    table.equip-table th, table.equip-table td {
+      border-bottom: 1px solid #E7EEF6; padding: 7px 6px; text-align: left; vertical-align: top;
+    }
+    table.equip-table th { background: #F8FAFC; color: #475569; font-weight: 600; }
+    .summary-preview { display: flex; flex-direction: column; gap: 8px; }
+    .sub-kv { display: grid; grid-template-columns: 108px 1fr; gap: 8px; font-size: 13px; border-bottom: 1px dashed #E8EEF5; padding-bottom: 6px; }
+    .sub-kv .k { color: #475569; font-weight: 600; }
+    .check-row {
+      display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid #E7EEF6; margin-bottom: 8px; cursor: pointer; background: #FFFFFF;
+    }
+    .check-row:hover { background: #F8FBFF; border-color: #BFDBFE; }
+    .check-row input { margin-top: 3px; width: 16px; height: 16px; flex-shrink: 0; }
+    .check-row.is-checked { background: #F0FDF4; border-color: #86EFAC; }
+    .check-code { font-family: monospace; font-weight: 700; color: #1D4ED8; }
+    .check-title { font-size: 13px; font-weight: 700; color: #0F2547; }
+    .check-desc { font-size: 12px; color: #475569; margin-top: 2px; }
+    .check-progress { font-size: 12px; font-weight: 600; color: #166534; background: #DCFCE7; padding: 2px 10px; border-radius: 999px; }
+    .shot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .shot-card {
+      margin: 0; border: 1px solid #DCE5F0; border-radius: 12px; overflow: hidden;
+      background: #FFFFFF; cursor: zoom-in; transition: box-shadow 0.15s ease;
+    }
+    .shot-card:hover { box-shadow: 0 6px 18px rgba(15, 37, 71, 0.12); }
+    .shot-head {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+      padding: 8px 10px; background: #F8FAFC; border-bottom: 1px solid #E7EEF6; font-size: 12px;
+    }
+    .shot-title { font-weight: 600; color: #1E293B; }
+    .shot-file { margin-left: auto; font-size: 11px; }
+    .shot-img-wrap { background: #EEF3F9; padding: 6px; }
+    .shot-img-wrap img { display: block; width: 100%; height: auto; border-radius: 6px; border: 1px solid #DDE5F0; }
+    .lightbox {
+      position: fixed; inset: 0; background: rgba(10, 18, 34, 0.86);
+      display: none; align-items: center; justify-content: center; flex-direction: column;
+      padding: 24px; z-index: 9999;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 94vw; max-height: 82vh; border-radius: 10px; box-shadow: 0 12px 36px rgba(0,0,0,0.45); background: #fff; }
+    .lightbox-cap { color: #F8FAFC; margin-top: 12px; font-size: 14px; }
+    @media print {
+      body { background: #fff; }
+      .btn-bar, .lightbox { display: none !important; }
+      .layout { grid-template-columns: 1fr; padding: 10px; }
+      .panel-card { break-inside: avoid; box-shadow: none; }
+      .shot-card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <div>
+        <h1>教研可视化审阅包 · 观察鱼、鸡、兔的骨骼</h1>
+        <p class="topbar-sub">实验 ID：animal-skeletons · 顶栏简介：借助透视镜与多角度视图观察鱼、鸡、兔的骨骼结构，描绘背部骨骼并比较共同特征。</p>
+      </div>
+      <div class="btn-bar">
+        <button type="button" class="btn" id="btnCopySummary">复制自查结果</button>
+        <button type="button" class="btn" onclick="window.print()">打印 / 导出 PDF</button>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge">学段：小学科学（3–6 年级）</span>
+      <span class="badge">范式：immersive</span>
+      <span class="badge">实验族：turntable-anatomy</span>
+      <span class="badge">重置策略：experiment</span>
+      <span class="badge">视觉模式：photorealistic</span>
+      <span class="badge">引擎注入：turntable-anatomy, lens</span>
+    </div>
+    <div class="header-meta">
+      <div class="meta-box">
+        <div class="meta-label">核心教学目标（learningGoal）</div>
+        <div>通过透视、多角度观察、描绘脊柱与点击脊椎骨，认识鱼、鸡、兔都具有由多节脊椎骨组成的脊柱，并能依据有无脊柱对动物进行分类</div>
+      </div>
+      <div class="meta-box">
+        <div class="meta-label">教材版本与章节映射（textbookRefs）</div>
+        <div><ul class="ref-list"><li>教科版 · 三年级 · 下册 · 第二单元 动物的一生 · 1.不同种类的动物</li></ul></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="gate-banner gate-warn">
+        <strong>自动验收状态：PASS_WITH_REVIEW</strong>
+        <span>硬门 10/10 · 失败 0 · 人审线索 10</span>
+      </div>
+
+  <main class="layout">
+    <div class="col-left">
+      <section class="panel-card">
+        <h2>
+          <span>教研 10 条红线自查表（可勾选 / 可打印）</span>
+          <span class="check-progress" id="checkProgress">0 / 10</span>
+        </h2>
+        <div id="redlineList">
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 01">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 01</span> 严禁科学概念、原理与结论错误</div>
+        <div class="check-desc">核查实验原理、因果方向、专业术语与量纲单位（如 mL 不可误写为 ml）100% 符合课标与教材口径。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 02">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 02</span> 严禁错误的器材形制、模型结构或操作方法</div>
+        <div class="check-desc">如碘液须用棕色滴瓶、显微镜换倍须转动转换器而非掰物镜、酒精灯用量 1/3~2/3 且须用灯帽盖灭。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 03">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 03</span> 严禁为追求动画效果篡改真实科学规律</div>
+        <div class="check-desc">核查现象变化速率方向、显微倒像“偏哪往哪移”及低倍换高倍真实视野裁切等物理/生物规律无作弊。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 04">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 04</span> 严禁将条件性科学规律绝对化</div>
+        <div class="check-desc">核查所有文案无前提条件下未出现“绝对会 / 绝对不会 / 永远不会 / 百分百会 / 一定必然”等武断表述。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 05">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 05</span> 严禁将模拟结果冒充真实“实测数据”</div>
+        <div class="check-desc">虚拟仿真产出的数值须规范表述为“模拟记录 / 观察记录 / 实验记录”，禁止出现“实测数据 / 实测结果”。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 06">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 06</span> 严禁忽略关键变量与控制条件</div>
+        <div class="check-desc">对照/探究实验须明示自变量、因变量与需保持一致的无关变量，支持跨轮次对照与基于实录证据推理。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 07">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 07</span> 严禁提前揭示需自主探究的核心答案（反答案前置）</div>
+        <div class="check-desc">初始界面标题、任务描述、标签与默认值不得剧透探究结论，且不触犯 spoilerKeywords 禁区。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 08">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 08</span> 严禁以系统自动演示替代学生自主观察与探究</div>
+        <div class="check-desc">核心动作须由学生直接点击/拖拽/绘制/调节器材推进，避免退化为“全按钮播放动画”伪互动。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 09">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 09</span> 严禁误导危险实验操作（含生物伦理与安全规范）</div>
+        <div class="check-desc">加热、酸碱试剂、用电安全、尖锐解剖器械与活体生物放归必须正向示范，危险误操作须阻断并安全提示。</div>
+      </div>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" class="redline-cb" data-id="红线 10">
+      <div class="check-body">
+        <div class="check-title"><span class="check-code">红线 10</span> 未经科学性复核的 AI 生成素材或 3D 模型不得上线</div>
+        <div class="check-desc">所有写实棚拍精灵图、序列帧、显微视野与三维模型须核对形制与透明抠图边并签署 reviewStatus: &quot;approved&quot;。</div>
+      </div>
+    </label></div>
+      </section>
+
+      <section class="panel-card">
+        <h2>防剧透关键词禁区（spoilerKeywords）</h2>
+        <div><span class="pill pill-red">脊椎动物</span> <span class="pill pill-red">无脊椎动物</span></div>
+      </section>
+
+      <section class="panel-card">
+        <h2>完整步骤文案与交互映射（共 5 步）</h2>
+        
+      <div class="task-item">
+        <div class="task-head"><span class="step-idx">1</span><strong>观察鱼的骨骼</strong><code class="tag-code">observe-fish</code></div>
+        <p class="task-desc">先拖动透视镜依次观察鱼的头部、躯干和尾部，再旋转多角度并放大细看，最后沿背部描画长骨骼并点选代表性骨节。</p>
+        <div class="meta-line">交互原语：<code>3d-inspect</code> · 目标：<code>fish-viewer</code></div>
+        
+        <div class="embed-box"><div class="embed-title">信息块：鱼的骨骼观察进度</div><ul class="compact-ul"><li><strong>透视观察：</strong>待观察 0/3 部位</li><li><strong>多角与放大：</strong>待切换观察</li><li><strong>描画背部骨骼：</strong>待沿背部描画</li><li><strong>点选骨节：</strong>待点选代表性骨节</li></ul></div>
+        
+      </div>
+      <div class="task-item">
+        <div class="task-head"><span class="step-idx">2</span><strong>观察鸡的骨骼</strong><code class="tag-code">observe-chicken</code></div>
+        <p class="task-desc">用透视镜依次观察鸡的头部、躯干和尾部骨骼，切换多角度视图与放大镜细看，再描画背部骨骼并点选代表性骨节。</p>
+        <div class="meta-line">交互原语：<code>3d-inspect</code> · 目标：<code>chicken-viewer</code></div>
+        
+        <div class="embed-box"><div class="embed-title">信息块：鸡的骨骼观察进度</div><ul class="compact-ul"><li><strong>透视观察：</strong>待观察 0/3 部位</li><li><strong>多角与放大：</strong>待切换观察</li><li><strong>描画背部骨骼：</strong>待沿背部描画</li><li><strong>点选骨节：</strong>待点选代表性骨节</li></ul></div>
+        
+      </div>
+      <div class="task-item">
+        <div class="task-head"><span class="step-idx">3</span><strong>观察兔的骨骼</strong><code class="tag-code">observe-rabbit</code></div>
+        <p class="task-desc">用透视镜依次观察兔的头部、躯干和尾部骨骼，旋转多角度并用放大镜查看细节，沿背部描画长骨骼并点选代表性骨节。</p>
+        <div class="meta-line">交互原语：<code>3d-inspect</code> · 目标：<code>rabbit-viewer</code></div>
+        
+        <div class="embed-box"><div class="embed-title">信息块：兔的骨骼观察进度</div><ul class="compact-ul"><li><strong>透视观察：</strong>待观察 0/3 部位</li><li><strong>多角与放大：</strong>待切换观察</li><li><strong>描画背部骨骼：</strong>待沿背部描画</li><li><strong>点选骨节：</strong>待点选代表性骨节</li></ul></div>
+        
+      </div>
+      <div class="task-item">
+        <div class="task-head"><span class="step-idx">4</span><strong>综合比较与认识脊柱</strong><code class="tag-code">compare-spines</code></div>
+        <p class="task-desc">并列观察鱼、鸡、兔三种动物的骨骼，对比它们背部的长骨骼形态，选出三者最核心的共同特征。</p>
+        <div class="meta-line">交互原语：<code>evidence-judge</code></div>
+        
+        <div class="embed-box"><div class="embed-title">信息块：三种动物观察状态</div><ul class="compact-ul"><li><strong>鱼的骨骼：</strong>已完成透视与骨骼描绘</li><li><strong>鸡的骨骼：</strong>已完成透视与骨骼描绘</li><li><strong>兔的骨骼：</strong>已完成透视与骨骼描绘</li></ul></div>
+        
+      </div>
+      <div class="task-item">
+        <div class="task-head"><span class="step-idx">5</span><strong>动物分类与验证认识</strong><code class="tag-code">classify-animals</code></div>
+        <p class="task-desc">根据体内是否有脊柱，将下方 6 种动物标本分别拖入“脊椎动物”或“无脊椎动物”标本箱中完成归类。</p>
+        <div class="meta-line">交互原语：<code>classify-sort</code> · 目标：<code>classify-bins</code></div>
+        
+        <div class="embed-box"><div class="embed-title">信息块：标本归类记录</div><ul class="compact-ul"><li><strong>归类进度：</strong>0 / 6 种动物</li><li><strong>脊椎动物箱：</strong>0 种</li><li><strong>无脊椎动物箱：</strong>0 种</li></ul></div>
+        
+      </div>
+      </section>
+
+      <section class="panel-card">
+        <h2>实验器材与标本清单（共 10 项）</h2>
+        <table class="equip-table">
+          <thead><tr><th>ID</th><th>器材名称与形制规格</th><th>视角</th><th>素材来源</th><th>审签</th></tr></thead>
+          <tbody>
+      <tr>
+        <td><code>fish-body</code></td>
+        <td><strong>鲫鱼侧视标本</strong><div class="muted small">自然银灰橄榄色鳞片、鳃盖与背鳍尾鳍完整的写实左侧面鲫鱼标本</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>fish-body.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>fish-skeleton</code></td>
+        <td><strong>鲫鱼骨骼侧视标本</strong><div class="muted small">与鲫鱼外形对齐的象牙白写实鱼骨骼标本，含头骨、分节脊柱、肋骨与鳍条</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>fish-skeleton.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>fish-skeleton-oblique</code></td>
+        <td><strong>鲫鱼骨骼斜侧视标本</strong><div class="muted small">3/4 前斜视立体鱼骨骼标本，清晰展示头骨与逐节相连的脊椎骨和肋骨层次</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>fish-skeleton-oblique.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>chicken-body</code></td>
+        <td><strong>家鸡侧视标本</strong><div class="muted small">自然站立左侧面写实家鸡标本，具清晰头部、颈部、羽翼、尾羽与双腿轮廓</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>chicken-body.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>chicken-skeleton</code></td>
+        <td><strong>家鸡骨骼侧视标本</strong><div class="muted small">与家鸡外形对齐的象牙白写实鸟类骨骼标本，清晰呈现分节颈椎、背脊柱、龙骨突与四肢骨</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>chicken-skeleton.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>rabbit-body</code></td>
+        <td><strong>家兔侧视标本</strong><div class="muted small">自然左侧面写实家兔标本，具直立双耳、拱形背部与前后肢自然姿态</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>rabbit-body.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>rabbit-skeleton</code></td>
+        <td><strong>家兔骨骼侧视标本</strong><div class="muted small">与家兔外形对齐的象牙白写实哺乳动物骨骼标本，清晰展现拱形分节脊柱、胸廓与四肢骨</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>rabbit-skeleton.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>earthworm-specimen</code></td>
+        <td><strong>蚯蚓标本</strong><div class="muted small">湿润红褐色分节圆筒形身体与环带清晰可见的写实蚯蚓标本</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>earthworm-specimen.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>butterfly-specimen</code></td>
+        <td><strong>蝴蝶标本</strong><div class="muted small">展翅对称、翅脉鳞片与触角分节清晰的写实凤蝶生物标本</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>butterfly-specimen.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr>
+      <tr>
+        <td><code>snail-specimen</code></td>
+        <td><strong>蜗牛标本</strong><div class="muted small">具暖褐色螺旋外壳、柔软腹足与两对伸缩触角的写实蜗牛标本</div></td>
+        <td><code>front</code></td>
+        <td><span class="pill pill-slate">本地</span><div class="small"><code>snail-specimen.webp</code></div></td>
+        <td><span class="pill pill-amber">pending</span></td>
+      </tr></tbody>
+        </table>
+      </section>
+
+      <section class="panel-card">
+        <h2>实验报告单 / 完成总结完整文案</h2>
+        <div class="summary-preview"><div class="sub-kv"><span class="k">呈现模式</span><span class="v"><span class="pill pill-blue">report（四段式实验报告单）</span></span></div><div class="sub-kv"><span class="k">弹窗标题</span><span class="v">实验报告单</span></div><div class="sub-kv"><span class="k">实验名称</span><span class="v">观察鱼、鸡、兔的骨骼</span></div><div class="sub-kv"><span class="k">一、实验目的</span><span class="v">通过观察鱼、鸡、兔的骨骼结构，认识脊柱及其组成，并学会根据有无脊柱给动物分类。</span></div><div class="sub-kv"><span class="k">二、实验过程</span><span class="v">依次用透视镜、多角度视图、描画与点选观察鱼、鸡、兔骨骼，对比发现共同特征后完成 6 种动物分类归箱。</span></div><div class="sub-kv"><span class="k">嵌入数据记录表</span><span class="v">是（自动汇入实验观测表）</span></div><div class="sub-kv"><span class="k">四、实验结论</span><span class="v strong-text">鱼、鸡、兔的身体里都有脊柱，脊柱由一节一节的骨骼连接而成。身体里有脊柱的动物叫脊椎动物，没有脊柱的动物叫无脊椎动物。</span></div><div class="sub-kv"><span class="k">注意事项</span><span class="v"><ul class="compact-ul"><li>观察骨骼时按头部、躯干、尾部有序对比，真实脊柱由许多节脊椎骨相连组成。</li><li>判断动物是否属于脊椎动物，应以体内是否具有脊柱为依据。</li></ul></span></div></div>
+      </section>
+    </div>
+
+    <div class="col-right">
+      
+
+      <section class="panel-card">
+        <h2>多视口布局巡检截图（4 张）</h2>
+        <div class="shot-grid">
+          
+    <figure class="shot-card" data-src="./shots/960x600-initial.png" data-caption="标准视口初始态（960×600） (960x600-initial.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-viewport">viewport</span>
+        <span class="shot-title">标准视口初始态（960×600）</span>
+        <code class="shot-file">960x600-initial.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/960x600-initial.png" alt="标准视口初始态（960×600）" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/960x600-collapsed.png" data-caption="侧栏收起全宽舞台态（960×600） (960x600-collapsed.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-viewport">viewport</span>
+        <span class="shot-title">侧栏收起全宽舞台态（960×600）</span>
+        <code class="shot-file">960x600-collapsed.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/960x600-collapsed.png" alt="侧栏收起全宽舞台态（960×600）" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/1280x800-wide.png" data-caption="宽屏学习机视口（1280×800） (1280x800-wide.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-viewport">viewport</span>
+        <span class="shot-title">宽屏学习机视口（1280×800）</span>
+        <code class="shot-file">1280x800-wide.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/1280x800-wide.png" alt="宽屏学习机视口（1280×800）" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/760x600-narrow.png" data-caption="窄屏自动收起态（760×600） (760x600-narrow.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-viewport">viewport</span>
+        <span class="shot-title">窄屏自动收起态（760×600）</span>
+        <code class="shot-file">760x600-narrow.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/760x600-narrow.png" alt="窄屏自动收起态（760×600）" loading="lazy">
+      </div>
+    </figure>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <h2>全流程步骤 / 纠偏 / 总结实拍帧（8 张）</h2>
+        <div class="shot-grid">
+    <figure class="shot-card" data-src="./shots/error-wrong-bin.png" data-caption="误操作纠偏 · wrong-bin (error-wrong-bin.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-error">error</span>
+        <span class="shot-title">误操作纠偏 · wrong-bin</span>
+        <code class="shot-file">error-wrong-bin.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/error-wrong-bin.png" alt="误操作纠偏 · wrong-bin" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/step-1-fish-spine.png" data-caption="步骤实拍 · 1-fish-spine (step-1-fish-spine.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-step">step</span>
+        <span class="shot-title">步骤实拍 · 1-fish-spine</span>
+        <code class="shot-file">step-1-fish-spine.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/step-1-fish-spine.png" alt="步骤实拍 · 1-fish-spine" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/step-1-fish-xray.png" data-caption="步骤实拍 · 1-fish-xray (step-1-fish-xray.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-step">step</span>
+        <span class="shot-title">步骤实拍 · 1-fish-xray</span>
+        <code class="shot-file">step-1-fish-xray.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/step-1-fish-xray.png" alt="步骤实拍 · 1-fish-xray" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/step-2-chicken.png" data-caption="步骤实拍 · 2-chicken (step-2-chicken.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-step">step</span>
+        <span class="shot-title">步骤实拍 · 2-chicken</span>
+        <code class="shot-file">step-2-chicken.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/step-2-chicken.png" alt="步骤实拍 · 2-chicken" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/step-3-rabbit.png" data-caption="步骤实拍 · 3-rabbit (step-3-rabbit.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-step">step</span>
+        <span class="shot-title">步骤实拍 · 3-rabbit</span>
+        <code class="shot-file">step-3-rabbit.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/step-3-rabbit.png" alt="步骤实拍 · 3-rabbit" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/step-4-compare.png" data-caption="步骤实拍 · 4-compare (step-4-compare.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-step">step</span>
+        <span class="shot-title">步骤实拍 · 4-compare</span>
+        <code class="shot-file">step-4-compare.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/step-4-compare.png" alt="步骤实拍 · 4-compare" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/step-5-classify.png" data-caption="步骤实拍 · 5-classify (step-5-classify.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-step">step</span>
+        <span class="shot-title">步骤实拍 · 5-classify</span>
+        <code class="shot-file">step-5-classify.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/step-5-classify.png" alt="步骤实拍 · 5-classify" loading="lazy">
+      </div>
+    </figure>
+    <figure class="shot-card" data-src="./shots/summary-report.png" data-caption="实验报告/总结 · report (summary-report.png)">
+      <div class="shot-head">
+        <span class="pill pill-shot-summary">summary</span>
+        <span class="shot-title">实验报告/总结 · report</span>
+        <code class="shot-file">summary-report.png</code>
+      </div>
+      <div class="shot-img-wrap">
+        <img src="./shots/summary-report.png" alt="实验报告/总结 · report" loading="lazy">
+      </div>
+    </figure></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="截图放大预览">
+    <img id="lightboxImg" src="" alt="">
+    <div class="lightbox-cap" id="lightboxCap"></div>
+  </div>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = 'tx-review-pack:animal-skeletons';
+      var cbs = Array.prototype.slice.call(document.querySelectorAll('.redline-cb'));
+      var prog = document.getElementById('checkProgress');
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {}; } catch (e) {}
+
+      function refresh() {
+        var done = 0;
+        cbs.forEach(function (cb) {
+          var row = cb.closest('.check-row');
+          if (cb.checked) {
+            done++;
+            if (row) row.classList.add('is-checked');
+          } else if (row) {
+            row.classList.remove('is-checked');
+          }
+          saved[cb.getAttribute('data-id')] = cb.checked;
+        });
+        if (prog) prog.textContent = done + ' / ' + cbs.length;
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch (e) {}
+      }
+
+      cbs.forEach(function (cb) {
+        if (saved[cb.getAttribute('data-id')]) cb.checked = true;
+        cb.addEventListener('change', refresh);
+      });
+      refresh();
+
+      var btnCopy = document.getElementById('btnCopySummary');
+      if (btnCopy) {
+        btnCopy.addEventListener('click', function () {
+          var checked = cbs.filter(function (c) { return c.checked; }).map(function (c) { return c.getAttribute('data-id'); });
+          var unchecked = cbs.filter(function (c) { return !c.checked; }).map(function (c) { return c.getAttribute('data-id'); });
+          var text = '【教研审阅自查】观察鱼、鸡、兔的骨骼 (animal-skeletons)\n已通过(' + checked.length + '/' + cbs.length + '): ' + (checked.join(', ') || '无') + '\n待确认: ' + (unchecked.join(', ') || '无');
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+              btnCopy.textContent = '已复制 ✓';
+              setTimeout(function () { btnCopy.textContent = '复制自查结果'; }, 1800);
+            });
+          } else {
+            window.prompt('复制以下自查摘要：', text);
+          }
+        });
+      }
+
+      var lb = document.getElementById('lightbox');
+      var lbImg = document.getElementById('lightboxImg');
+      var lbCap = document.getElementById('lightboxCap');
+      document.querySelectorAll('.shot-card').forEach(function (card) {
+        card.addEventListener('click', function () {
+          lbImg.src = card.getAttribute('data-src');
+          lbCap.textContent = card.getAttribute('data-caption') || '';
+          lb.classList.add('open');
+        });
+      });
+      lb.addEventListener('click', function () { lb.classList.remove('open'); });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('open'); });
+    })();
+  </script>
+</body>
+</html>

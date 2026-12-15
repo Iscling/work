@@ -1,0 +1,24 @@
+{
+  "expId": "earthworm-light",
+  "shots": [
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/960x600-initial.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/960x600-collapsed.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/1280x800-wide.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/760x600-narrow.png"
+  ],
+  "allShots": [
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/760x600-narrow.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/960x600-collapsed.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/960x600-initial.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/1280x800-wide.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/error-max-10.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/step-1-setup.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/step-2-count-trials.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/step-2-predict-timer.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/step-3-conclude.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/step-4-release.png",
+    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/summary-report.png"
+  ],
+  "orphans": [],
+  "reviewPackPath": "/Users/iscling/workSpace/science-lab/reports/earthworm-light/review-pack.html"
+}
