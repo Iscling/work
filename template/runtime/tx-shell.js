@@ -955,9 +955,163 @@
       }
     }
 
-    // === 多次实验记录与探究猜想状态 ===
+    // === 多次实验记录、探究猜想与 JSBridge 埋点状态 ===
+    var bridge = TX.bridge || null;
     var trialRecords = [];
     var predictionState = null;
+    var predictionContext = null;
+    var predictionResolved = false;
+    var enteredReported = false;
+    var completedReported = false;
+    var resetOrigin = 'topbar';
+    var shownQuizKeys = {};
+    var shownPredictKeys = {};
+
+    function bridgeTrack(opCode, fields) {
+      if (!bridge || typeof bridge.track !== 'function') return false;
+      return bridge.track(opCode, fields);
+    }
+
+    function getAchievedTaskCount() {
+      var cnt = 0;
+      for (var i = 0; i < taskDone.length; i++) {
+        if (taskDone[i]) cnt++;
+      }
+      return cnt;
+    }
+
+    function getSubstepStats(taskIdx, explicitSubIdx) {
+      var t = tasks[taskIdx];
+      if (!isMultiStep || !t || !Array.isArray(t.substeps) || !t.substeps.length) {
+        return { subCnt: 0, subDoneCnt: 0, subNum: '', subName: '' };
+      }
+      var arr = substepDone[taskIdx] || [];
+      var doneCnt = 0;
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i]) doneCnt++;
+      }
+      var idx = typeof explicitSubIdx === 'number' ? explicitSubIdx : getActiveSubstepIndex(taskIdx);
+      if (idx < 0 || idx >= t.substeps.length) {
+        idx = t.substeps.length - 1;
+      }
+      return {
+        subCnt: t.substeps.length,
+        subDoneCnt: doneCnt,
+        subNum: String(idx + 1),
+        subName: String(t.substeps[idx].title || '')
+      };
+    }
+
+    function buildAchieveTaskInfo() {
+      var list = [];
+      for (var i = 0; i < tasks.length; i++) {
+        var t = tasks[i];
+        var subList = [];
+        if (isMultiStep && Array.isArray(t.substeps)) {
+          for (var s = 0; s < t.substeps.length; s++) {
+            subList.push({
+              subtask_id: String(t.substeps[s].id || (s + 1)),
+              subtask_name: String(t.substeps[s].title || ''),
+              subtask_state: (substepDone[i] && substepDone[i][s]) ? '1' : '0'
+            });
+          }
+        }
+        list.push({
+          task_id: String(t.id || (i + 1)),
+          task_num: String(t.title || ''),
+          sub_task_info: subList,
+          task_state: taskDone[i] ? '1' : '0'
+        });
+      }
+      return JSON.stringify(list);
+    }
+
+    function buildTopicContent(title, options) {
+      var optLabels = [];
+      if (Array.isArray(options)) {
+        for (var i = 0; i < options.length; i++) {
+          var o = options[i];
+          if (typeof o === 'string') {
+            optLabels.push(o);
+          } else if (o && typeof o === 'object') {
+            optLabels.push(String(o.label !== undefined ? o.label : (o.id !== undefined ? o.id : '')));
+          }
+        }
+      }
+      return JSON.stringify({
+        title_content: String(title || ''),
+        option_content: optLabels.join('|')
+      });
+    }
+
+    function getVisibleSeconds() {
+      return bridge && bridge.pageTimer ? String(bridge.pageTimer.seconds()) : '0';
+    }
+
+    function reportExperimentEnter() {
+      if (enteredReported) return;
+      enteredReported = true;
+      var t = tasks[currentTaskIdx] || { title: '' };
+      bridgeTrack('FT64773401', {
+        i_task_cnt: String(tasks.length),
+        i_achieve_task_cnt: String(getAchievedTaskCount()),
+        i_task_num: String(currentTaskIdx + 1),
+        i_task_name: String(t.title || '')
+      });
+    }
+
+    function resolvePredictionTracking(passedOrExpectedId) {
+      if (!predictionContext || predictionResolved) return false;
+      var passed = false;
+      if (typeof passedOrExpectedId === 'boolean') {
+        passed = passedOrExpectedId;
+      } else if (passedOrExpectedId !== undefined && passedOrExpectedId !== null) {
+        passed = String(predictionContext.choiceId) === String(passedOrExpectedId);
+      } else if (predictionContext.expectedId !== undefined && predictionContext.expectedId !== null && predictionContext.expectedId !== '') {
+        passed = String(predictionContext.choiceId) === String(predictionContext.expectedId);
+      } else {
+        return false;
+      }
+      predictionResolved = true;
+      return bridgeTrack('FT64773408', {
+        i_task_cnt: String(tasks.length),
+        i_achieve_task_cnt: String(getAchievedTaskCount()),
+        i_task_num: predictionContext.taskNum,
+        i_task_name: predictionContext.taskName,
+        i_sub_task_cnt: predictionContext.subCnt,
+        i_subtask_num: predictionContext.subNum,
+        i_subtask_name: predictionContext.subName,
+        i_topic_content: predictionContext.topicContent,
+        i_choice_content: predictionContext.choiceContent,
+        i_choice_result: passed ? 'true' : 'false'
+      });
+    }
+
+    function trackResetAction() {
+      var t = tasks[currentTaskIdx] || { title: '' };
+      var sub = getSubstepStats(currentTaskIdx);
+      bridgeTrack('FT64773409', {
+        i_task_cnt: String(tasks.length),
+        i_achieve_task_cnt: String(getAchievedTaskCount()),
+        i_task_num: String(currentTaskIdx + 1),
+        i_task_name: String(t.title || ''),
+        i_sub_task_cnt: String(sub.subCnt),
+        i_sub_task_num: sub.subNum,
+        i_sub_task_name: sub.subName
+      });
+    }
+
+    // 宿主关闭页面前同步交出一次 FT64773414（在实验中退出实验）
+    if (bridge && typeof bridge.onWillClose === 'function') {
+      bridge.onWillClose(function () {
+        bridgeTrack('FT64773414', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_achieve_task_info: buildAchieveTaskInfo(),
+          i_time_cost: getVisibleSeconds()
+        });
+      });
+    }
 
     function buildTrialsTableBlock(opts) {
       var cfgTbl = opts || {};
@@ -1006,6 +1160,12 @@
       }
       trialRecords = [];
       predictionState = null;
+      predictionContext = null;
+      predictionResolved = false;
+      completedReported = false;
+      shownQuizKeys = {};
+      shownPredictKeys = {};
+      resetOrigin = 'topbar';
       initProgressArrays();
       clearEl(topSwitches);
       clearEl(centerControls);
@@ -1022,6 +1182,7 @@
 
     function performStepReset() {
       if (resetMode !== 'step' || !stepDirty || allCompleted) return;
+      trackResetAction();
       dragManager.cancelActiveDrag();
       guideManager.cancel();
       toastManager.clear();
@@ -1032,6 +1193,8 @@
           substepDone[currentTaskIdx][j] = false;
         }
       }
+      shownQuizKeys = {};
+      shownPredictKeys = {};
       flowState = { visible: false, mode: 'next', disabled: false };
       clearEl(centerControls);
       if (typeof stageHooks.onResetStep === 'function') {
@@ -1081,12 +1244,34 @@
       renderTaskPanel();
       renderSummaryModal(summaryOverride);
       openModal(summaryModal, btnSummaryClose, btnFlow);
+      if (predictionContext && !predictionResolved) {
+        var fallbackExpected = predictionContext.expectedId || (defaultSummary && defaultSummary.expectedPredictionId);
+        if (fallbackExpected !== undefined && fallbackExpected !== null && fallbackExpected !== '') {
+          resolvePredictionTracking(fallbackExpected);
+        }
+      }
+      if (!completedReported) {
+        completedReported = true;
+        bridgeTrack('FT64773412', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_achieve_task_info: buildAchieveTaskInfo(),
+          i_time_cost: getVisibleSeconds()
+        });
+      }
     }
 
     // 绑定顶栏与弹窗按钮事件
     btnBack.addEventListener('click', function () {
       if (typeof cfg.onBack === 'function') {
         cfg.onBack();
+        return;
+      }
+      if (bridge) {
+        bridge.requestExit();
+        if (!bridge.hasHost()) {
+          toastManager.show({ message: '当前已是实验首屏页面', priority: 'hint', tone: 'info' });
+        }
         return;
       }
       if (global.history && global.history.length > 1) {
@@ -1099,12 +1284,17 @@
     if (btnResetExp && resetModal) {
       btnResetExp.addEventListener('click', function () {
         if (!expDirty) return;
+        resetOrigin = 'topbar';
         openModal(resetModal, btnCancelReset, btnResetExp);
       });
       btnCancelReset.addEventListener('click', function () {
+        resetOrigin = 'topbar';
         closeModal(resetModal);
       });
       btnConfirmReset.addEventListener('click', function () {
+        if (resetOrigin !== 'summary') {
+          trackResetAction();
+        }
         performFullReset();
       });
     }
@@ -1115,7 +1305,14 @@
 
     if (btnSummaryRestart) {
       btnSummaryRestart.addEventListener('click', function () {
+        bridgeTrack('FT64773413', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_achieve_task_info: buildAchieveTaskInfo(),
+          i_choice_result: '1'
+        });
         if (resetMode === 'experiment' && resetModal) {
+          resetOrigin = 'summary';
           openModal(resetModal, btnCancelReset, btnSummaryRestart);
         } else {
           performFullReset();
@@ -1124,6 +1321,12 @@
     }
 
     btnSummaryClose.addEventListener('click', function () {
+      bridgeTrack('FT64773413', {
+        i_task_cnt: String(tasks.length),
+        i_achieve_task_cnt: String(getAchievedTaskCount()),
+        i_achieve_task_info: buildAchieveTaskInfo(),
+        i_choice_result: '2'
+      });
       closeModal(summaryModal);
     });
 
@@ -1135,6 +1338,16 @@
       }
       if (!isTaskComplete(currentTaskIdx)) return;
       if (currentTaskIdx < tasks.length - 1) {
+        var leavingTask = tasks[currentTaskIdx] || { title: '' };
+        var leavingSub = getSubstepStats(currentTaskIdx);
+        bridgeTrack('FT64773405', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_task_num: String(currentTaskIdx + 1),
+          i_task_name: String(leavingTask.title || ''),
+          i_sub_task_cnt: String(leavingSub.subCnt),
+          i_sub_achieve_task_cnt: String(leavingSub.subDoneCnt)
+        });
         currentTaskIdx++;
         enterCurrentStep();
       } else {
@@ -1147,8 +1360,13 @@
       completeSubstep: function (substepId) {
         if (allCompleted) return;
         var t = tasks[currentTaskIdx];
+        var newlyCompleted = false;
+        var completedSubIdx = -1;
         if (!isMultiStep) {
-          taskDone[currentTaskIdx] = true;
+          if (!taskDone[currentTaskIdx]) {
+            taskDone[currentTaskIdx] = true;
+            newlyCompleted = true;
+          }
         } else {
           var arr = substepDone[currentTaskIdx];
           var targetIdx = -1;
@@ -1164,13 +1382,30 @@
             for (var p = 0; p < targetIdx; p++) {
               if (!arr[p]) return;
             }
-            arr[targetIdx] = true;
+            if (!arr[targetIdx]) {
+              arr[targetIdx] = true;
+              newlyCompleted = true;
+              completedSubIdx = targetIdx;
+            }
           }
           if (isTaskComplete(currentTaskIdx)) {
             taskDone[currentTaskIdx] = true;
           }
         }
         renderTaskPanel();
+        if (newlyCompleted) {
+          var subStat = getSubstepStats(currentTaskIdx, completedSubIdx >= 0 ? completedSubIdx : undefined);
+          bridgeTrack('FT64773402', {
+            i_task_cnt: String(tasks.length),
+            i_achieve_task_cnt: String(getAchievedTaskCount()),
+            i_task_num: String(currentTaskIdx + 1),
+            i_task_name: String(t ? (t.title || '') : ''),
+            i_sub_task_cnt: String(subStat.subCnt),
+            i_sub_achieve_task_cnt: String(subStat.subDoneCnt),
+            i_sub_task_num: subStat.subNum,
+            i_sub_task_name: subStat.subName
+          });
+        }
         guideManager.notifyActivity();
       },
 
@@ -1224,6 +1459,9 @@
             btn.addEventListener('click', function () {
               if (btn.disabled || isModalOpen()) return;
               guideManager.notifyActivity();
+              if (tog.trackKind === 'principle') {
+                api.trackPrincipleAnnotation();
+              }
               if (typeof stageHooks.onToggleChange === 'function') {
                 stageHooks.onToggleChange(tog.id, !tog.checked);
               }
@@ -1381,6 +1619,11 @@
         renderPredict: function (opts) {
           var cfgInq = opts || {};
           var options = Array.isArray(cfgInq.options) ? cfgInq.options : [];
+          var predTask = tasks[currentTaskIdx] || { title: '', description: '' };
+          var predSub = getSubstepStats(currentTaskIdx);
+          var predTitle = cfgInq.prompt || predTask.description || predTask.title || '';
+          var predTopic = buildTopicContent(predTitle, options);
+          var predShowKey = currentTaskIdx + '|' + predSub.subNum + '|' + predTopic;
           var box = document.createElement('div');
           box.className = 'tx-inquiry-box' + (cfgInq.prompt ? '' : ' is-no-prompt');
           box.setAttribute('data-inquiry-kind', 'predict');
@@ -1446,6 +1689,30 @@
                 btn.setAttribute('aria-pressed', 'true');
                 setBtnIcon(btn, CHOICE_CHECK_SVG);
                 api.inquiry.setPrediction(opt);
+                var choiceLabel = String(opt.label !== undefined ? opt.label : opt.id);
+                predictionContext = {
+                  taskNum: String(currentTaskIdx + 1),
+                  taskName: String(predTask.title || ''),
+                  subCnt: String(predSub.subCnt),
+                  subNum: predSub.subNum,
+                  subName: predSub.subName,
+                  topicContent: predTopic,
+                  choiceId: String(opt.id !== undefined ? opt.id : choiceLabel),
+                  choiceContent: choiceLabel,
+                  expectedId: cfgInq.expectedId !== undefined ? cfgInq.expectedId : null
+                };
+                predictionResolved = false;
+                bridgeTrack('FT64773407', {
+                  i_task_cnt: String(tasks.length),
+                  i_achieve_task_cnt: String(getAchievedTaskCount()),
+                  i_task_num: predictionContext.taskNum,
+                  i_task_name: predictionContext.taskName,
+                  i_sub_task_cnt: predictionContext.subCnt,
+                  i_subtask_num: predictionContext.subNum,
+                  i_subtask_name: predictionContext.subName,
+                  i_topic_content: predictionContext.topicContent,
+                  i_choice_content: predictionContext.choiceContent
+                });
                 updateFooter();
                 if (typeof cfgInq.onSelect === 'function') {
                   cfgInq.onSelect(opt);
@@ -1459,7 +1726,24 @@
 
           box.appendChild(group);
           api.setBottomWidget(box);
+          if (!shownPredictKeys[predShowKey]) {
+            shownPredictKeys[predShowKey] = true;
+            bridgeTrack('FT64773406', {
+              i_task_cnt: String(tasks.length),
+              i_achieve_task_cnt: String(getAchievedTaskCount()),
+              i_task_num: String(currentTaskIdx + 1),
+              i_task_name: String(predTask.title || ''),
+              i_sub_task_cnt: String(predSub.subCnt),
+              i_subtask_num: predSub.subNum,
+              i_subtask_name: predSub.subName,
+              i_topic_content: predTopic
+            });
+          }
           return box;
+        },
+
+        resolvePrediction: function (passedOrExpectedId) {
+          return resolvePredictionTracking(passedOrExpectedId);
         },
 
         createCounterGuard: function (opts) {
@@ -1533,6 +1817,11 @@
         renderEvidenceChoice: function (opts) {
           var cfgEv = opts || {};
           var options = Array.isArray(cfgEv.options) ? cfgEv.options : [];
+          var evTask = tasks[currentTaskIdx] || { title: '', description: '' };
+          var evSub = getSubstepStats(currentTaskIdx);
+          var evTitle = cfgEv.prompt || evTask.description || evTask.title || '';
+          var evTopic = buildTopicContent(evTitle, options);
+          var evShowKey = currentTaskIdx + '|' + evSub.subNum + '|' + evTopic;
           var box = document.createElement('div');
           box.className = 'tx-inquiry-box' + (cfgEv.prompt ? '' : ' is-no-prompt');
           box.setAttribute('data-inquiry-kind', 'evidence-choice');
@@ -1629,6 +1918,19 @@
                   });
                 }
 
+                bridgeTrack('FT64773404', {
+                  i_task_cnt: String(tasks.length),
+                  i_achieve_task_cnt: String(getAchievedTaskCount()),
+                  i_task_num: String(currentTaskIdx + 1),
+                  i_task_name: String(evTask.title || ''),
+                  i_sub_task_cnt: String(evSub.subCnt),
+                  i_subtask_num: evSub.subNum,
+                  i_subtask_name: evSub.subName,
+                  i_topic_content: evTopic,
+                  i_choice_content: String(opt.label !== undefined ? opt.label : opt.id),
+                  i_answer_result: passed ? 'true' : 'false'
+                });
+
                 updateFooter();
                 if (typeof cfgEv.onResult === 'function') {
                   cfgEv.onResult({
@@ -1646,10 +1948,117 @@
 
           box.appendChild(group);
           api.setBottomWidget(box);
+          if (!shownQuizKeys[evShowKey]) {
+            shownQuizKeys[evShowKey] = true;
+            bridgeTrack('FT64773403', {
+              i_task_cnt: String(tasks.length),
+              i_achieve_task_cnt: String(getAchievedTaskCount()),
+              i_task_num: String(currentTaskIdx + 1),
+              i_task_name: String(evTask.title || ''),
+              i_sub_task_cnt: String(evSub.subCnt),
+              i_subtask_num: evSub.subNum,
+              i_subtask_name: evSub.subName,
+              i_topic_content: evTopic
+            });
+          }
           return box;
         }
       },
 
+      // 自定义题型/原理标注/步骤点击/弹窗退出标准埋点钩子
+      trackQuizShown: function (opts) {
+        var cfgQ = opts || {};
+        var t = tasks[currentTaskIdx] || { title: '', description: '' };
+        var sub = getSubstepStats(currentTaskIdx);
+        var topic = buildTopicContent(cfgQ.title || t.description || t.title || '', cfgQ.options || []);
+        var showKey = currentTaskIdx + '|' + sub.subNum + '|' + topic;
+        if (shownQuizKeys[showKey]) return false;
+        shownQuizKeys[showKey] = true;
+        return bridgeTrack('FT64773403', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_task_num: String(currentTaskIdx + 1),
+          i_task_name: String(t.title || ''),
+          i_sub_task_cnt: String(sub.subCnt),
+          i_subtask_num: sub.subNum,
+          i_subtask_name: sub.subName,
+          i_topic_content: topic
+        });
+      },
+
+      trackQuizAnswer: function (opts) {
+        var cfgQ = opts || {};
+        var t = tasks[currentTaskIdx] || { title: '', description: '' };
+        var sub = getSubstepStats(currentTaskIdx);
+        var topic = buildTopicContent(cfgQ.title || t.description || t.title || '', cfgQ.options || []);
+        return bridgeTrack('FT64773404', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_task_num: String(currentTaskIdx + 1),
+          i_task_name: String(t.title || ''),
+          i_sub_task_cnt: String(sub.subCnt),
+          i_subtask_num: sub.subNum,
+          i_subtask_name: sub.subName,
+          i_topic_content: topic,
+          i_choice_content: String(cfgQ.choiceLabel !== undefined ? cfgQ.choiceLabel : (cfgQ.choiceContent || '')),
+          i_answer_result: cfgQ.passed ? 'true' : 'false'
+        });
+      },
+
+      trackPrincipleAnnotation: function () {
+        var t = tasks[currentTaskIdx] || { title: '' };
+        var sub = getSubstepStats(currentTaskIdx);
+        return bridgeTrack('FT64773410', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_task_num: String(currentTaskIdx + 1),
+          i_task_name: String(t.title || ''),
+          i_sub_task_cnt: String(sub.subCnt),
+          i_sub_achieve_task_cnt: String(sub.subDoneCnt),
+          i_sub_task_num: sub.subNum,
+          i_sub_task_name: sub.subName
+        });
+      },
+
+      trackStepClick: function (taskIndexOrId) {
+        var idx = currentTaskIdx;
+        if (typeof taskIndexOrId === 'number' && taskIndexOrId >= 0 && taskIndexOrId < tasks.length) {
+          idx = taskIndexOrId;
+        } else if (typeof taskIndexOrId === 'string') {
+          for (var i = 0; i < tasks.length; i++) {
+            if (tasks[i].id === taskIndexOrId) { idx = i; break; }
+          }
+        }
+        var t = tasks[idx] || { title: '' };
+        var sub = getSubstepStats(idx);
+        return bridgeTrack('FT64773411', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_task_num: String(idx + 1),
+          i_task_name: String(t.title || ''),
+          i_sub_task_cnt: String(sub.subCnt),
+          i_sub_achieve_task_cnt: String(sub.subDoneCnt),
+          i_sub_task_num: sub.subNum,
+          i_sub_task_name: sub.subName
+        });
+      },
+
+      trackSummaryChoice: function (choiceCode) {
+        var code = String(choiceCode || '');
+        if (code !== '1' && code !== '2' && code !== '3') return false;
+        var ok = bridgeTrack('FT64773413', {
+          i_task_cnt: String(tasks.length),
+          i_achieve_task_cnt: String(getAchievedTaskCount()),
+          i_achieve_task_info: buildAchieveTaskInfo(),
+          i_choice_result: code
+        });
+        if (code === '3' && bridge) {
+          bridge.requestExit();
+        }
+        return ok;
+      },
+
+      bridge: bridge,
       isReducedMotion: isReducedMotion,
       getViewport: getViewport,
       now: TX.clock.now,
@@ -1670,6 +2079,18 @@
     }
     global.addEventListener('resize', handleResize);
 
+    // Chromium 94 必需能力自检
+    if (bridge) {
+      var neededApis = ['Promise', 'PointerEvent', 'requestAnimationFrame', 'CustomEvent'];
+      var missingApi = false;
+      for (var ni = 0; ni < neededApis.length; ni++) {
+        if (typeof global[neededApis[ni]] === 'undefined') { missingApi = true; break; }
+      }
+      if (missingApi) {
+        bridge.error('unsupported_environment');
+      }
+    }
+
     // 挂载实验舞台并初始化第一步
     if (global.innerWidth < 900) {
       isCollapsed = true;
@@ -1680,11 +2101,38 @@
     }
     applyPanelWidth(currentPanelWidth);
 
-    if (typeof stageHooks.mount === 'function') {
-      stageHooks.mount(stageMount, api, getViewport());
+    try {
+      if (typeof stageHooks.mount === 'function') {
+        stageHooks.mount(stageMount, api, getViewport());
+      }
+      stageMounted = true;
+      enterCurrentStep();
+    } catch (mountErr) {
+      if (bridge) bridge.error('init_failed');
+      throw mountErr;
     }
-    stageMounted = true;
-    enterCurrentStep();
+
+    // 首屏完成装配后向宿主声明就绪，并在页面首次可见激活帧上报 FT64773401（进入实验）
+    if (bridge) {
+      var emitReadyAndEnter = function () {
+        bridge.ready();
+        if (bridge.lifecycle.isActive()) {
+          reportExperimentEnter();
+        } else {
+          var unsubEnter = bridge.lifecycle.subscribe(function (isNowActive) {
+            if (isNowActive) {
+              unsubEnter();
+              reportExperimentEnter();
+            }
+          });
+        }
+      };
+      if (typeof global.requestAnimationFrame === 'function') {
+        global.requestAnimationFrame(emitReadyAndEnter);
+      } else {
+        emitReadyAndEnter();
+      }
+    }
 
     // 暴露受控只读遥测与测试虚拟时钟入口
     global.__EXPERIMENT_SHELL__ = {

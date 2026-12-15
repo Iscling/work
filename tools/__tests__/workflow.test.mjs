@@ -409,3 +409,279 @@ test('runtime resetMode=none: 顶栏、底栏与完成总结弹窗中零重置�
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('runtime JSBridge & 埋点全量回归(FT64773401-FT64773414): 多步骤/单层双形态、14点全覆盖与全部协议边界', async () => {
+  const pw = await loadPlaywright();
+  assert.ok(pw, '测试环境应已安装 Playwright');
+
+  const tmpWl = mkdtempSync(join(tmpdir(), 'science-lab-br-wl-'));
+  const tmpEw = mkdtempSync(join(tmpdir(), 'science-lab-br-ew-'));
+  const tmpProbe = mkdtempSync(join(tmpdir(), 'science-lab-br-probe-'));
+  const browser = await pw.chromium.launch();
+
+  async function openMockHostPage(htmlPath) {
+    const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    page.setDefaultTimeout(5000);
+    await page.addInitScript(() => {
+      window.__HOST_MSGS__ = [];
+      window.nbLabFunTransport = {
+        postMessage: function (raw) {
+          window.__HOST_MSGS__.push(JSON.parse(raw));
+        }
+      };
+    });
+    await page.goto(toFileUrl(htmlPath), { waitUntil: 'load' });
+    await page.waitForTimeout(60);
+    return page;
+  }
+
+  async function dragTo(page, fromSel, toSel, rx = 0.5, ry = 0.5) {
+    const f = await page.locator(fromSel).boundingBox();
+    const t = await page.locator(toSel).boundingBox();
+    assert.ok(f && t, `找不到拖拽元素: ${fromSel} -> ${toSel}`);
+    await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(t.x + t.width * rx, t.y + t.height * ry, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(240);
+  }
+
+  try {
+    // === A. 多步骤全通关（woodlouse-light）：锁死 401/402(多步)/403/404/405/412(去重)/413(1&2且不重报409)/exitRequested/414 ===
+    const wlRes = buildExperiment('woodlouse-light', { outDir: tmpWl });
+    const wlPage = await openMockHostPage(wlRes.outHtmlPath);
+    try {
+      const handshake = await wlPage.evaluate(() => {
+        const beforeBind = window.__HOST_MSGS__.slice();
+        const boundOk = window.__nbLabFunBind('tok-wl', 1);
+        const rejectOldOrder = window.__nbLabFunBind('tok-stale', 1);
+        window.dispatchEvent(new CustomEvent('nbLabLifecycle', { detail: { state: 'foreground' } }));
+        window.dispatchEvent(new CustomEvent('nbLabLifecycle', { detail: { state: 'background' } }));
+        window.dispatchEvent(new CustomEvent('nbLabLifecycle', { detail: { state: 'foreground' } }));
+        window.__EXPERIMENT_SHELL__.setReducedMotion(true);
+        return { beforeBind, boundOk, rejectOldOrder };
+      });
+      assert.equal(handshake.beforeBind.length, 1);
+      assert.equal(handshake.beforeBind[0].type, 'nbLabFunHello');
+      assert.equal(handshake.boundOk, true);
+      assert.equal(handshake.rejectOldOrder, false);
+
+      await dragTo(wlPage, '#wlSoilBag', '#wlTray', 0.5, 0.5);
+      await dragTo(wlPage, '#wlBlackBoard', '#wlTray', 0.75, 0.5);
+      await wlPage.click('#wlGlassPlate');
+      await wlPage.click('#btnFlow');
+
+      await dragTo(wlPage, '#wlDish', '#wlTray', 0.5, 0.5);
+      await wlPage.click('[data-action-id="btn-acclimate"]');
+      await wlPage.waitForTimeout(820);
+      await wlPage.click('#btnFlow');
+
+      await wlPage.click('[data-toggle-id="sw-xray"]');
+      for (let i = 0; i < 3; i++) {
+        await wlPage.click('[data-action-id="btn-record"]');
+        await wlPage.waitForTimeout(80);
+      }
+      await wlPage.click('#btnFlow');
+
+      await wlPage.click('[data-action-id="opt-a"]'); // 错选 false
+      await wlPage.click('[data-action-id="opt-b"]'); // 选对 true
+      await dragTo(wlPage, '#wlTray', '#wlNatureBed', 0.5, 0.5);
+      await wlPage.click('#btnFlow'); // 完成 -> 412
+      await wlPage.click('#btnSummaryClose'); // 413 choice=2
+      await wlPage.click('#btnFlow'); // 重看总结，不得重复报 412
+      await wlPage.click('#btnSummaryRestart'); // 413 choice=1
+      await wlPage.click('#btnConfirmReset'); // 从报告重做，不得重复报 409
+      await wlPage.click('#btnBack'); // exitRequested，宿主存在时不弹本地兜底 Toast
+
+      const wlCheck = await wlPage.evaluate(() => {
+        const toastText = (document.getElementById('toast') || {}).textContent || '';
+        window.dispatchEvent(new CustomEvent('nbLabWillClose'));
+        return { toastText, msgs: window.__HOST_MSGS__.slice() };
+      });
+      assert.equal(wlCheck.toastText.includes('当前已是实验首屏页面'), false);
+      assert.ok(wlCheck.msgs.some(m => m.token === 'tok-wl' && m.type === 'nbLabFunReady' && m.detail.contractVersion === 1));
+      assert.ok(wlCheck.msgs.some(m => m.token === 'tok-wl' && m.type === 'exitRequested'));
+
+      const wlTracks = wlCheck.msgs.filter(m => m.type === 'nbLabTrack').map(m => m.detail);
+      const wlBy = (c) => wlTracks.filter(t => t.opCode === c);
+
+      assert.equal(wlBy('FT64773401').length, 1);
+      assert.equal(wlBy('FT64773402').length, 8);
+      assert.equal(wlBy('FT64773402')[0].fields.i_sub_task_cnt, '2');
+      assert.equal(wlBy('FT64773402')[0].fields.i_sub_task_num, '1');
+      assert.ok(wlBy('FT64773402')[0].fields.i_sub_task_name.length > 0);
+      assert.equal(wlBy('FT64773405').length, 3);
+      assert.equal(wlBy('FT64773403').length, 1);
+      assert.equal(wlBy('FT64773403')[0].fields.i_subtask_num, '1');
+      assert.equal(wlBy('FT64773404').length, 2);
+      assert.deepEqual(wlBy('FT64773404').map(e => e.fields.i_answer_result), ['false', 'true']);
+      assert.equal(wlBy('FT64773409').length, 0);
+      assert.equal(wlBy('FT64773412').length, 1);
+      assert.match(wlBy('FT64773412')[0].fields.i_time_cost, /^\d+$/);
+      const wlTaskInfo = JSON.parse(wlBy('FT64773412')[0].fields.i_achieve_task_info);
+      assert.equal(wlTaskInfo.length, 4);
+      assert.equal(wlTaskInfo[0].sub_task_info.length, 2);
+      assert.equal(wlTaskInfo[0].sub_task_info[0].subtask_state, '1');
+      assert.deepEqual(wlBy('FT64773413').map(e => e.fields.i_choice_result), ['2', '1']);
+      assert.equal(wlBy('FT64773414').length, 1);
+    } finally {
+      await wlPage.close();
+    }
+
+    // === B. 单层全通关（earthworm-light）：锁死 402(单层)/406/407/408/409(顶栏)/403/404/412 ===
+    const ewRes = buildExperiment('earthworm-light', { outDir: tmpEw });
+    const ewPage = await openMockHostPage(ewRes.outHtmlPath);
+    try {
+      await ewPage.evaluate(() => {
+        window.__nbLabFunBind('tok-ew', 1);
+        window.dispatchEvent(new CustomEvent('nbLabLifecycle', { detail: { state: 'foreground' } }));
+        window.__EXPERIMENT_SHELL__.setReducedMotion(true);
+      });
+      await dragTo(ewPage, '#ewDish', '#ewBox', 0.5, 0.5);
+      await ewPage.click('#btnResetExp');
+      await ewPage.click('#btnConfirmReset'); // 顶栏重置 -> 409
+      await ewPage.waitForTimeout(80);
+
+      await dragTo(ewPage, '#ewDish', '#ewBox', 0.5, 0.5);
+      await dragTo(ewPage, '#ewDarkCover', '#ewBox', 0.72, 0.5);
+      await dragTo(ewPage, '#ewClearCover', '#ewBox', 0.28, 0.5);
+      await ewPage.click('#btnFlow');
+
+      await ewPage.click('[data-choice-id="dark"]'); // 406 + 407
+      for (const counts of [{ light: 1, mid: 1, dark: 8 }, { light: 1, mid: 0, dark: 9 }, { light: 2, mid: 1, dark: 7 }]) {
+        await ewPage.click('[data-action-id="btn-timer"]');
+        await ewPage.waitForTimeout(260);
+        await ewPage.click('[data-action-id="btn-uncover"]');
+        for (const k of ['light', 'mid', 'dark']) {
+          for (let i = 0; i < counts[k]; i++) await ewPage.click(`[data-zone-inc="${k}"]`);
+        }
+        await ewPage.click('[data-action-id="btn-record-trial"]');
+      }
+      await ewPage.click('#btnFlow');
+      await ewPage.click('[data-choice-id="opt-light"]'); // 403 + 404(false)
+      await ewPage.click('[data-choice-id="opt-dark"]'); // 404(true)
+      await ewPage.click('#btnFlow');
+      await dragTo(ewPage, '#ewBox', '#ewHabitat', 0.5, 0.5);
+      await ewPage.click('#btnFlow'); // 412
+
+      const ewTracks = await ewPage.evaluate(() =>
+        window.__HOST_MSGS__.filter(m => m.type === 'nbLabTrack').map(m => m.detail)
+      );
+      const ewBy = (c) => ewTracks.filter(t => t.opCode === c);
+
+      assert.equal(ewBy('FT64773409').length, 1);
+      assert.equal(ewBy('FT64773402').length, 4);
+      assert.equal(ewBy('FT64773402')[0].fields.i_sub_task_cnt, '0');
+      assert.equal(ewBy('FT64773402')[0].fields.i_sub_task_num, '');
+      assert.equal(ewBy('FT64773402')[0].fields.i_sub_task_name, '');
+      assert.equal(ewBy('FT64773406').length, 1);
+      assert.equal(ewBy('FT64773407').length, 1);
+      assert.equal(ewBy('FT64773407')[0].fields.i_choice_content, '黑暗一端');
+      assert.equal(ewBy('FT64773408').length, 1);
+      assert.equal(ewBy('FT64773408')[0].fields.i_choice_result, 'true');
+      assert.equal(ewBy('FT64773403').length, 1);
+      assert.deepEqual(ewBy('FT64773404').map(e => e.fields.i_answer_result), ['false', 'true']);
+      assert.equal(ewBy('FT64773412').length, 1);
+    } finally {
+      await ewPage.close();
+    }
+
+    // === C. 预留埋点与协议边界探针：410/411/413(3)/409(step)/nbLabFunError/pageTimer 后台暂停/4096 上限 ===
+    let stepHtml = readFileSync(wlRes.outHtmlPath, 'utf8')
+      .replace('data-reset-mode="experiment"', 'data-reset-mode="step"')
+      .replace('"resetMode":"experiment"', '"resetMode":"step"')
+      .replace(
+        'global.ExperimentShell.mount({',
+        'window.__CAPTURE_API__ = null; var _origMount = global.ExperimentShell.mount; global.ExperimentShell.mount = function(m){ window.__CAPTURE_API__ = _origMount(m); return window.__CAPTURE_API__; }; global.ExperimentShell.mount({'
+      );
+    const probeHtmlPath = join(tmpProbe, 'step-probe.html');
+    writeFileSync(probeHtmlPath, stepHtml, 'utf8');
+
+    const probePage = await openMockHostPage(probeHtmlPath);
+    try {
+      const probeRes = await probePage.evaluate(async () => {
+        window.__nbLabFunBind('tok-probe', 1);
+        window.dispatchEvent(new CustomEvent('nbLabLifecycle', { detail: { state: 'foreground' } }));
+        const api = window.__CAPTURE_API__;
+
+        // 1. 白名单与 4096 长度校验
+        const rejectFunCode = window.NBLabScienceBridge.track('FT64773301', { i_exit_step: '1' });
+        const allowLongInfo = window.NBLabScienceBridge.track('FT64773412', {
+          i_task_cnt: '4', i_achieve_task_cnt: '4', i_achieve_task_info: '[' + 'x'.repeat(2500) + ']', i_time_cost: '5'
+        });
+        const rejectOverOther = window.NBLabScienceBridge.track('FT64773401', {
+          i_task_cnt: '4', i_task_name: 'a'.repeat(1200)
+        });
+
+        // 2. FT64773410（原理标注 API + 顶栏 trackKind='principle' 开关）与 FT64773411（点击步骤）
+        api.trackPrincipleAnnotation();
+        api.setTopToggles([{ id: 'sw-principle', label: '原理标注', checked: false, trackKind: 'principle' }]);
+        document.querySelector('[data-toggle-id="sw-principle"]').click();
+        api.trackStepClick(1);
+
+        // 3. resetMode='step' 单步重置 -> FT64773409
+        api.reportDirty(true);
+        document.getElementById('btnResetStep').click();
+
+        // 4. FT64773413 choice='3'（总结弹窗退出 -> 先报 413 再发 exitRequested）
+        api.trackSummaryChoice('3');
+
+        // 5. pageTimer 切后台暂停验证（用 performance.now 增量模拟）
+        let fakeNow = 10000;
+        const origNow = performance.now.bind(performance);
+        performance.now = () => fakeNow;
+        window.dispatchEvent(new CustomEvent('nbLabLifecycle', { detail: { state: 'background' } }));
+        const tBgStart = window.NBLabScienceBridge.pageTimer.seconds();
+        fakeNow += 5000; // 后台停留 5 秒，不得计入
+        const tBgEnd = window.NBLabScienceBridge.pageTimer.seconds();
+        window.dispatchEvent(new CustomEvent('nbLabLifecycle', { detail: { state: 'foreground' } }));
+        fakeNow += 3000; // 前台 3 秒，应计入
+        const tFgEnd = window.NBLabScienceBridge.pageTimer.seconds();
+        performance.now = origNow;
+
+        // 6. nbLabFunError（已 ready 后仍可报一次 runtime_fatal，重复报被拦截）
+        const errFirst = window.NBLabScienceBridge.error('runtime_fatal');
+        const errSecond = window.NBLabScienceBridge.error('init_failed');
+
+        return {
+          rejectFunCode, allowLongInfo, rejectOverOther,
+          tBgStart, tBgEnd, tFgEnd, errFirst, errSecond,
+          msgs: window.__HOST_MSGS__.slice()
+        };
+      });
+
+      assert.equal(probeRes.rejectFunCode, false);
+      assert.equal(probeRes.allowLongInfo, true);
+      assert.equal(probeRes.rejectOverOther, false);
+      assert.equal(probeRes.tBgEnd, probeRes.tBgStart);
+      assert.equal(probeRes.tFgEnd - probeRes.tBgEnd, 3);
+      assert.equal(probeRes.errFirst, true);
+      assert.equal(probeRes.errSecond, false);
+
+      const pTracks = probeRes.msgs.filter(m => m.type === 'nbLabTrack').map(m => m.detail);
+      const pBy = (c) => pTracks.filter(t => t.opCode === c);
+
+      assert.equal(pBy('FT64773410').length, 2);
+      assert.equal(pBy('FT64773410')[0].fields.i_sub_task_cnt, '2');
+      assert.equal(pBy('FT64773411').length, 1);
+      assert.equal(pBy('FT64773411')[0].fields.i_task_num, '2');
+      assert.equal(pBy('FT64773409').length, 1);
+      assert.equal(pBy('FT64773409')[0].fields.i_sub_task_num, '1');
+      assert.equal(pBy('FT64773413').length, 1);
+      assert.equal(pBy('FT64773413')[0].fields.i_choice_result, '3');
+
+      // 确认 413(choice=3) 在 exitRequested 之前发出，且 nbLabFunError(runtime_fatal) 准确到达宿主
+      const idx413 = probeRes.msgs.findIndex(m => m.type === 'nbLabTrack' && m.detail.opCode === 'FT64773413');
+      const idxExit = probeRes.msgs.findIndex(m => m.type === 'exitRequested');
+      assert.ok(idx413 >= 0 && idxExit > idx413);
+      assert.ok(probeRes.msgs.some(m => m.type === 'nbLabFunError' && m.detail.code === 'runtime_fatal'));
+    } finally {
+      await probePage.close();
+    }
+  } finally {
+    await browser.close();
+    rmSync(tmpWl, { recursive: true, force: true });
+    rmSync(tmpEw, { recursive: true, force: true });
+    rmSync(tmpProbe, { recursive: true, force: true });
+  }
+});

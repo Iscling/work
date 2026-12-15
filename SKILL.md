@@ -229,7 +229,8 @@ node tools/validate.mjs <experiment-id>
 - **锁定壳提供给 Stage 的 `api` 方法**：
   - 流程与面板：`api.completeSubstep(substepId?)`、`api.setFlowButton({ visible, mode: 'next'|'finish', disabled })`、`api.updateTaskContent(taskId, { description?, infoBlock?, tableBlock? })`、`api.reportDirty(true|false)`、`api.enterCompletedState(summaryOverride?)`
   - 控件与提示：`api.setTopToggles([...])`、`api.setBottomActions([...], { sequential })`、`api.setBottomWidget(domNode)`、`api.toast({ message, priority: 'hint'|'feedback', tone: 'info'|'success'|'danger' })`、`api.clearToast()`
-  - 探究与记录：`api.trials.{record,list,count,clear,toTableBlock}`、`api.inquiry.{setPrediction,getPrediction,renderPredict,createCounterGuard,renderEvidenceChoice}`
+  - 探究与记录：`api.trials.{record,list,count,clear,toTableBlock}`、`api.inquiry.{setPrediction,getPrediction,renderPredict,resolvePrediction,createCounterGuard,renderEvidenceChoice}`
+  - 埋点与宿主桥（`tx-bridge.js`）：壳层已自动接入小学科学&生物实验 14 个埋点（`FT64773401`–`FT64773414`）、`ready()`/`error()`、`nbLabWillClose` 与左上角返回键 `requestExit()`；自定义非猜想题型/原理标注/步骤点击可通过 `api.trackQuizShown`、`api.trackQuizAnswer`、`api.trackPrincipleAnnotation`（或顶栏开关 `trackKind: 'principle'`）、`api.trackStepClick` 触发。后续 App 升级 JSBridge 协议时仅需改 `template/runtime/tx-bridge.js` 的 `TRANSPORT_CONFIG`。
   - 交互与素材：`api.registerDraggable(...)`、`api.setActiveDropTarget(...)`、`api.setGuideTarget(...)`、`api.syncObserverLabel(id, spec | null)`、`api.asset(filename)`
   - 时钟与状态：`api.isReducedMotion()`、`api.getViewport()`、`api.after(fn, ms)` / `api.cancelAfter(id)` / `api.now()`（所有推演定时必须走 `api.after` 且单次 `<= 10000 ms`）
   - **可选公共交互引擎（`meta.engines` 按需注入）**：在 `content.json` 的 `meta.engines` 中声明 `["variable-lab"]` 或 `["lens", "turntable-anatomy"]`，`build.mjs` 自动从 `template/engines/` 按需内联，避免各实验重复复制引擎代码。

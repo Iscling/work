@@ -804,6 +804,7 @@
       if (!state.predicted) {
         engine.renderPredict({
           prompt: '猜想 5 分钟后蚯蚓大多停在：',
+          expectedId: 'dark',
           options: [
             { id: 'light', label: '明亮一端' },
             { id: 'mid', label: '盒子中间' },
@@ -1162,6 +1163,9 @@
       renderStepView();
     } else {
       state.allTrialsDone = true;
+      if (api.inquiry && typeof api.inquiry.resolvePrediction === 'function') {
+        api.inquiry.resolvePrediction('dark');
+      }
       api.completeSubstep();
       api.setFlowButton({ visible: true, mode: 'next' });
       api.toast({

@@ -101,6 +101,7 @@ export function buildExperiment(expId, opts = {}) {
   const shellCss = readFileSync(join(tplDir, 'styles', 'shell.css'), 'utf8');
   const stageCss = existsSync(stageCssPath) ? readFileSync(stageCssPath, 'utf8') : '';
 
+  const bridgeJs = readFileSync(join(tplDir, 'runtime', 'tx-bridge.js'), 'utf8');
   const clockJs = readFileSync(join(tplDir, 'runtime', 'tx-clock.js'), 'utf8');
   const toastJs = readFileSync(join(tplDir, 'runtime', 'tx-toast.js'), 'utf8');
   const dragJs = readFileSync(join(tplDir, 'runtime', 'tx-drag.js'), 'utf8');
@@ -208,6 +209,7 @@ export function buildExperiment(expId, opts = {}) {
     .replace('{{GUIDE_HAND_URI}}', () => guideHandUri)
     .replace('{{CONTENT_JSON}}', () => serializeJsonForScript(content))
     .replace('{{ASSETS_JSON}}', () => serializeJsonForScript(assetsMap))
+    .replace('{{RUNTIME_BRIDGE_JS}}', () => bridgeJs)
     .replace('{{RUNTIME_CLOCK_JS}}', () => clockJs)
     .replace('{{RUNTIME_TOAST_JS}}', () => toastJs)
     .replace('{{RUNTIME_DRAG_JS}}', () => dragJs)

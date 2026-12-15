@@ -36,7 +36,7 @@ science-lab-workflow/
 │   ├── shell.html
 │   ├── assets/guide-hand.png       # 官方小手原图（G1 SHA-256 校验）
 │   ├── styles/                     # tokens.css / tablet-guard.css / shell.css（含 .tx-inquiry-*）
-│   ├── runtime/                    # tx-clock / tx-toast / tx-drag / tx-guide / tx-shell（含 trials/inquiry）
+│   ├── runtime/                    # tx-bridge / tx-clock / tx-toast / tx-drag / tx-guide / tx-shell（含 trials/inquiry 与 FT64773401-414 埋点）
 │   └── engines/                    # 按 meta.engines 按需注入：variable-lab / lens / turntable-anatomy
 ├── tools/                          # 环境体检、初始化、契约校验、棚拍抠图、核验板、构建、8 门验收与自测
 │   ├── doctor.mjs                  # 一键体检 7 项环境依赖并自动输出对应平台安装命令（零外部依赖）

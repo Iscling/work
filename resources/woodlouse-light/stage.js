@@ -648,11 +648,15 @@
         { id: 'btn-record', label: '记录第 ' + nextIdx + ' 次分布（' + minLabel + '分钟）', kind: 'blocking' }
       ], { sequential: true });
     } else if (tid === 'analyze-release' && !state.qaSolved) {
-      api.setBottomActions([
+      var qaOpts = [
         { id: 'opt-a', label: 'A. 凑够整数方便计算', kind: 'secondary' },
         { id: 'opt-b', label: 'B. 减小偶然性误差', kind: 'secondary' },
         { id: 'opt-c', label: 'C. 让鼠妇爬行更快', kind: 'secondary' }
-      ]);
+      ];
+      api.setBottomActions(qaOpts);
+      if (typeof api.trackQuizShown === 'function') {
+        api.trackQuizShown({ title: '为什么要计算多次实验的平均值？', options: qaOpts });
+      }
     } else {
       api.setBottomActions([]);
     }
@@ -1002,6 +1006,19 @@
       }
 
       if (state.taskId === 'analyze-release' && !state.qaSolved) {
+        var qaLabels = {
+          'opt-a': 'A. 凑够整数方便计算',
+          'opt-b': 'B. 减小偶然性误差',
+          'opt-c': 'C. 让鼠妇爬行更快'
+        };
+        if (typeof api.trackQuizAnswer === 'function') {
+          api.trackQuizAnswer({
+            title: '为什么要计算多次实验的平均值？',
+            options: [qaLabels['opt-a'], qaLabels['opt-b'], qaLabels['opt-c']],
+            choiceLabel: qaLabels[actionId] || actionId,
+            passed: actionId === 'opt-b'
+          });
+        }
         if (actionId === 'opt-b') {
           state.qaSolved = true;
           api.reportDirty(true);
