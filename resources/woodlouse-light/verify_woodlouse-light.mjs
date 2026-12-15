@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { mkdirSync } from 'fs';
+import { join } from 'path';
 import { loadPlaywright, toFileUrl } from '../../tools/lib/common.mjs';
 
 const htmlPath = process.argv[2];
@@ -6,6 +8,9 @@ if (!htmlPath) {
   console.error('用法: node verify_woodlouse-light.mjs <dist/index.html>');
   process.exit(2);
 }
+
+const shotsDir = process.env.TX_SHOTS_DIR || '';
+if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
 const pw = await loadPlaywright();
 if (!pw) {
@@ -18,6 +23,12 @@ const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+
+async function snap(filename) {
+  if (shotsDir) {
+    await page.screenshot({ path: join(shotsDir, filename) });
+  }
+}
 
 async function dragFromTo(fromSel, toSel, offsetRatioX = 0.5, offsetRatioY = 0.5) {
   const f = await page.locator(fromSel).boundingBox();
@@ -62,6 +73,7 @@ try {
     await page.click('[data-action-id="btn-record"]');
     await page.waitForTimeout(160);
   }
+  await snap('step3-record-table.png');
   const tableText = await page.textContent('#taskList .task-card.is-current .task-table-block');
   if (!tableText || !tableText.includes('9条') || !tableText.includes('7条')) {
     throw new Error(`任务3 左侧黄底表格未实时写入 3 次计数数据，实测: ${tableText}`);
@@ -79,6 +91,7 @@ try {
   await dragFromTo('#wlTray', '#wlNatureBed', 0.5, 0.5);
   await page.click('#btnFlow');
   await page.waitForTimeout(100);
+  await snap('step5-report-modal.png');
 
   const doneCheck = await page.evaluate(() => {
     const cards = Array.from(document.querySelectorAll('#taskList .task-card'));

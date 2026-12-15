@@ -264,7 +264,7 @@ export function printDoctorReport(report, asJson = false) {
     return;
   }
   console.log('==================================================');
-  console.log('  science-lab 工作流 · 本机运行环境一键体检');
+  console.log('  science-lab-workflow v1.3 · 本机运行环境一键体检');
   console.log('==================================================');
   for (const c of report.checks) {
     const mark = c.ok ? '✓' : '✗';

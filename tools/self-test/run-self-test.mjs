@@ -11,7 +11,7 @@ import { validateContent } from '../lib/content-validator.mjs';
 import { createZipBuffer } from '../lib/zip-pack.mjs';
 import { runG1 } from '../gates/g1-static-contract.mjs';
 import { runG2 } from '../gates/g2-cr94-baseline.mjs';
-import { auditStageTimers } from '../gates/g8-resource-verify-budget.mjs';
+import { auditStageTimers, isVerifyStubScript } from '../gates/g8-resource-verify-budget.mjs';
 import { evaluateEnvironmentChecks } from '../doctor.mjs';
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'science-lab-selftest-'));
@@ -336,6 +336,29 @@ const cases = [
         rep.fixCommands.some(c => c.includes('npm install')) &&
         rep.fixCommands.some(c => c.includes('npx playwright install chromium')) &&
         rep.fixCommands.some(c => c.includes('pip install pillow'));
+    }
+  },
+  {
+    name: '19. G8 在 ES2022 语法下不得绕过 ≤10s 审计、语法坏块不得静默吞错且必须拦截 TX_VERIFY_STUB 占位脚本',
+    run: () => {
+      const es22 = join(tmpDir, 'es22-slow.html');
+      writeFileSync(es22, makeMinimalHtml({
+        stageJs: '(function(){ class Box { ms = 11_500; } let v = 0; v ??= 1; api.after(() => {}, 11_500); })();'
+      }));
+      const rEs22 = auditStageTimers(es22);
+
+      const broken = join(tmpDir, 'broken-timer.html');
+      writeFileSync(broken, makeMinimalHtml({ stageJs: 'function ( broken {' }));
+      const rBroken = auditStageTimers(broken);
+
+      const stub = join(tmpDir, 'verify_demo.mjs');
+      writeFileSync(stub, '// TX_VERIFY_STUB\nthrow new Error("stub");');
+
+      return rEs22.parseErrors.length === 0 &&
+        rEs22.violations.length === 1 &&
+        rEs22.maxTimerMs === 11500 &&
+        rBroken.parseErrors.length === 1 &&
+        isVerifyStubScript(stub) === true;
     }
   }
 ];

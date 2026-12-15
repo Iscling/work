@@ -11,8 +11,8 @@ import {
   toFileUrl
 } from '../lib/common.mjs';
 import { validateContent } from '../lib/content-validator.mjs';
-import { buildExperiment } from '../build.mjs';
-import { auditStageTimers } from '../gates/g8-resource-verify-budget.mjs';
+import { buildExperiment, findUnusedAssets } from '../build.mjs';
+import { auditStageTimers, isVerifyStubScript } from '../gates/g8-resource-verify-budget.mjs';
 import { generatePedagogyReview } from '../lib/pedagogy-review.mjs';
 import { readZipBuffer } from '../lib/zip-pack.mjs';
 import { runG1 } from '../gates/g1-static-contract.mjs';
@@ -179,7 +179,7 @@ test('content-validator: 教研标准报告单 summary.report、防自由探索�
   assert.ok(wCodes.has('PEDAGOGY_ABSOLUTE_CONCLUSION'));
 });
 
-test('G8 auditStageTimers & pedagogy-review: 10s 单次推演门禁与教研自查单生成', () => {
+test('G8 auditStageTimers & stub拦截 & 死素材检测: ES2022 语法不绕过计时审计、占位脚本必拦、死素材可识别', () => {
   const tmp = mkdtempSync(join(tmpdir(), 'science-lab-timer-'));
   try {
     const slowHtml = join(tmp, 'slow.html');
@@ -187,12 +187,42 @@ test('G8 auditStageTimers & pedagogy-review: 10s 单次推演门禁与教研自�
     const slowRes = auditStageTimers(slowHtml);
     assert.equal(slowRes.violations.length, 2);
     assert.equal(slowRes.maxTimerMs, 15000);
+    assert.equal(slowRes.parseErrors.length, 0);
+
+    // 验证 Chromium 94 合法 ES2022 语法（类字段 / 逻辑赋值 / 数字分隔符）不会静默绕过 ≤10s 审计
+    const es2022Html = join(tmp, 'es2022-slow.html');
+    writeFileSync(es2022Html, '<script id="tx-stage-script">class Sim { delay = 12_000; } let x = 0; x ??= 1; api.after(() => {}, 12_000);</script>');
+    const es2022Res = auditStageTimers(es2022Html);
+    assert.equal(es2022Res.parseErrors.length, 0);
+    assert.equal(es2022Res.violations.length, 1);
+    assert.equal(es2022Res.maxTimerMs, 12000);
+
+    // 验证语法错误不会静默吞错
+    const brokenHtml = join(tmp, 'broken.html');
+    writeFileSync(brokenHtml, '<script id="tx-stage-script">function ( { broken</script>');
+    const brokenRes = auditStageTimers(brokenHtml);
+    assert.equal(brokenRes.parseErrors.length, 1);
 
     const fastHtml = join(tmp, 'fast.html');
     writeFileSync(fastHtml, '<script id="tx-stage-script">api.after(function(){}, api.isReducedMotion() ? 10 : 2500);</script>');
     const fastRes = auditStageTimers(fastHtml);
     assert.equal(fastRes.violations.length, 0);
     assert.equal(fastRes.maxTimerMs, 2500);
+
+    // 占位通关脚本识别
+    const stubFile = join(tmp, 'verify_stub.mjs');
+    writeFileSync(stubFile, '// TX_VERIFY_STUB\nconsole.log("stub");');
+    assert.equal(isVerifyStubScript(stubFile), true);
+    assert.equal(isVerifyStubScript(resolve(ROOT_DIR, 'resources', 'onion-epidermis-slide', 'verify_onion-epidermis-slide.mjs')), false);
+
+    // 冗余未引用死素材检测
+    const unused = findUnusedAssets({
+      assetFiles: ['beaker.webp', 'old-draft.webp', 'used-in-js.webp'],
+      equipmentAssets: [{ asset: 'beaker.webp' }],
+      stageJs: 'api.asset("used-in-js.webp")',
+      stageCss: ''
+    });
+    assert.deepEqual(unused, ['old-draft.webp']);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

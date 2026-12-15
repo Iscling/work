@@ -39,6 +39,21 @@ function guardInlineTag(name, text, tag) {
   }
 }
 
+export function findUnusedAssets({ assetFiles = [], equipmentAssets = [], teacherImage = '', stageJs = '', stageCss = '' }) {
+  const declared = new Set();
+  if (Array.isArray(equipmentAssets)) {
+    for (const ea of equipmentAssets) {
+      if (ea && typeof ea.asset === 'string' && ea.asset.trim()) {
+        declared.add(ea.asset.trim());
+      }
+    }
+  }
+  if (typeof teacherImage === 'string' && teacherImage.trim()) {
+    declared.add(teacherImage.trim().replace(/^\.?\/?assets\//, ''));
+  }
+  return assetFiles.filter(name => !declared.has(name) && !stageJs.includes(name) && !stageCss.includes(name));
+}
+
 export function buildExperiment(expId, opts = {}) {
   const resDir = resolve(ROOT_DIR, 'resources', expId);
   const contentPath = join(resDir, 'content.json');
@@ -110,6 +125,7 @@ export function buildExperiment(expId, opts = {}) {
     '.svg': 'image/svg+xml'
   };
   const assetsMap = {};
+  const bundledFiles = [];
   const resAssetsDir = join(resDir, 'assets');
   if (existsSync(resAssetsDir)) {
     const entries = readdirSync(resAssetsDir).sort();
@@ -119,6 +135,7 @@ export function buildExperiment(expId, opts = {}) {
       if (!statSync(fullPath).isFile()) continue;
       const mime = MIME_BY_EXT[extname(name).toLowerCase()];
       if (!mime) continue;
+      bundledFiles.push(name);
       if (opts.externalAssets) {
         mkdirSync(join(outDir, 'assets'), { recursive: true });
         cpSync(fullPath, join(outDir, 'assets', name));
@@ -129,6 +146,13 @@ export function buildExperiment(expId, opts = {}) {
       }
     }
   }
+  const unusedAssets = findUnusedAssets({
+    assetFiles: bundledFiles,
+    equipmentAssets: content.equipmentAssets,
+    teacherImage: content.summary && content.summary.teacherImage,
+    stageJs,
+    stageCss
+  });
 
   // 确定性替换（无时间戳、无随机值）
   const finalHtml = shellHtml
@@ -161,6 +185,7 @@ export function buildExperiment(expId, opts = {}) {
     bytes: Buffer.byteLength(finalHtml, 'utf8'),
     zipBytes: zipInfo.bytes,
     zipEntries: zipInfo.entryNames,
+    unusedAssets,
     hierarchyMode: validation.computedHierarchy,
     resetMode: content.meta.resetMode
   };
@@ -178,6 +203,12 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
     console.log(
       `构建完成: ${res.outHtmlPath} (${(res.bytes / 1024).toFixed(1)} KB) + ZIP包: ${res.outZipPath} (${(res.zipBytes / 1024).toFixed(1)} KB, 层级: ${res.hierarchyMode}, resetMode: ${res.resetMode})`
     );
+    if (res.unusedAssets.length > 0) {
+      console.warn(`  ! 警告: 检测到 ${res.unusedAssets.length} 个未在 equipmentAssets 或舞台脚本中引用的冗余素材（${res.unusedAssets.join(', ')}），建议清理以减小包体积`);
+    }
+    if (!args.externalAssets && res.bytes > 800 * 1024) {
+      console.warn(`  ! 提示: 内联单文件 HTML 已达 ${(res.bytes / 1024).toFixed(1)} KB（> 800 KB）；若通过 .zip 上传平台，可加 --external-assets 去除 Base64 体积膨胀`);
+    }
     process.exit(0);
   } catch (err) {
     console.error('构建失败:', err.message);

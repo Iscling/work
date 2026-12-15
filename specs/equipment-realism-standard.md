@@ -1,6 +1,6 @@
 # 真实专业实验器材制作规范（SSOT）
 
-> 本规范为 `science-lab` 任务式互动实验工作流的**强制视觉与科学保真标准**，由 `content.json`（`equipmentAssets` 契约）、`tools/validate.mjs`、`G1` 静态门禁与 `SKILL.md` Stage 1.5 共同强制执行。
+> 本规范为 `science-lab-workflow` 任务式互动实验工作流的**强制视觉与科学保真标准**，由 `content.json`（`equipmentAssets` 契约）、`tools/validate.mjs`、`G1` 静态门禁与 `SKILL.md` Stage 1.5 共同强制执行。
 
 ---
 

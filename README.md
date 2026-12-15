@@ -1,4 +1,4 @@
-# 科学互动实验制作与教研验收工作流（science-lab v1.2）
+# 科学互动实验制作与教研验收工作流（science-lab-workflow v1.3）
 
 面向 **小学科学（3–6 年级）与初高中生物学/科学** 的学习机离线单文件互动实验生产与验收工程体系。目标运行环境为 **学习机 Android WebView（客户端确认最低内核 Chromium 94，零外链依赖）**。
 
@@ -23,7 +23,7 @@
 ## 仓库目录结构
 
 ```text
-science-lab/
+science-lab-workflow/
 ├── 使用指南.md                     # 老师/教研从 0 到 1 七步实战手册 + 7 类提示词模板库
 ├── SKILL.md                        # AI 制作与验收总编排技能（含按需加载路由表与扩展架构）
 ├── README.md                       # 本文件（架构总览、命令与门禁速查）
@@ -43,12 +43,13 @@ science-lab/
 │   ├── validate.mjs                # 校验结构契约 + 教研语义告警扫描
 │   ├── prepare-asset.py            # 写实棚拍白底素材透明抠图与 WebP 压缩（opaque/glass/rect）
 │   ├── make-asset-review-sheet.py  # 自动生成 AI 器材素材科学复核拼图板（红线 10）
-│   ├── build.mjs                   # 确定性构建离线单文件 HTML 并同步生成根目录平铺 <id>.zip
-│   ├── verify-all.mjs              # 一键跑满 G1–G8（含 ZIP 验包）+ 4 视口截图 + 素材拼图板 + 教研自查单
+│   ├── build.mjs                   # 确定性构建离线单文件 HTML + 根目录平铺 <id>.zip + 死素材检测
+│   ├── verify-all.mjs              # 一键跑满 G1–G8（含 ZIP 验包与过程截图）+ 4 视口截图 + 素材拼图板 + 教研自查单
+│   ├── run-all.mjs                 # 全仓批量构建与 8 门回归脚本（npm run build:all / verify:all）
 │   ├── capture-review.mjs          # 4 视口截图与孤字换行扫查
 │   ├── lib/                        # content-validator.mjs / pedagogy-review.mjs / zip-pack.mjs / common.mjs
-│   ├── gates/                      # g1 ~ g8（含 g2-cr94-baseline.mjs、g8 10s/1s 响应预算）
-│   ├── self-test/                  # 19 项负向防放水回归测试
+│   ├── gates/                      # g1 ~ g8（含 g2-cr94-baseline.mjs、g8 ES2022 推演时长/响应预算与占位拦截）
+│   ├── self-test/                  # 20 项负向防放水回归测试
 │   └── __tests__/                  # Node 内置单元测试（9 组用例）
 ├── resources/                      # 各实验源工程（仅编辑此处）
 │   ├── onion-epidermis-slide/      # 初中生物全流程标杆：8 件写实器材 + 三重教学试错 + 倒立成像 + 4 卡报告单
@@ -67,7 +68,7 @@ science-lab/
 # 0. 一键体检 7 项运行环境（缺项自动给出对应平台安装命令）
 npm run doctor
 
-# 1. 运行工作流自身单元测试（9 组）+ 19 项负向门禁自测
+# 1. 运行工作流自身单元测试（9 组）+ 20 项负向门禁自测
 npm test
 
 # 2. 初始化新实验脚手架（resetMode 必填：experiment | step | none）
@@ -82,8 +83,11 @@ npm run review-assets -- <experiment-id>
 # 5. 确定性构建离线单文件 dist/<id>/index.html + 根目录平铺压缩包 dist/<id>/<id>.zip
 npm run build -- <experiment-id>
 
-# 6. 一键运行 8 道硬门 + 4 视口截图 + 素材核验板 + 教研自查单
+# 6. 一键运行 8 道硬门 + 4 视口截图 + 关键步骤截图 + 素材核验板 + 教研自查单
 npm run verify -- <experiment-id>
+
+# 7. 改动公共 template/ 或 tools/ 后，一键回归全仓全部实验
+npm run verify:all
 ```
 
 ---
@@ -99,7 +103,7 @@ npm run verify -- <experiment-id>
 | **G5** | 任务卡三态、单行无状态胶囊头部、斜叶圆角、虚线连线、多步骤严格隔离、320ms 连续无跳位收起与折叠态子步骤补偿 |
 | **G6** | 器材直操入口、5 秒一次性小手引导（含 reduced-motion 兜底）、边缘接触吸附与异常防卡死 |
 | **G7** | `resetMode` 三态严格 DOM 互斥、二次确认弹窗焦点管理与标准实验报告单（`summary.report` / `conclusionCards`）契约 |
-| **G8** | 单实验专属业务通关脚本（含误操作纠偏）+ 体积/DOM 预算 + **交互响应 `<= 1s` + 单次推演等待 `<= 10s`**（智慧教育平台标准） |
+| **G8** | 单实验专属业务通关脚本（含误操作纠偏，拒绝 `TX_VERIFY_STUB` 占位假绿，自动采集 `TX_SHOTS_DIR` 过程截图）+ HTML/ZIP 体积与 DOM 预算 + **交互响应 `<= 1s` + 单次推演等待 `<= 10s`**（ES2022 AST 审查，智慧教育平台标准） |
 | **R1 + R2** | 自动产出 4 张多视口人审截图 + 孤字换行扫查 + `assets-review-sheet.png` 素材核验板 + `pedagogy-review.md` 教研审核自查单 |
 
 > **实机与教研终核声明**：本地自动化验收无法替代学习机真机 `HYZhengYuan` 字体宽度、真机触控手感与教研 P0 科学/AI 素材复核，请按 [使用指南.md](使用指南.md) 完成上线前终审。

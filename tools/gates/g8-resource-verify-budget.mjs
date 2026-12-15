@@ -1,13 +1,30 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, statSync } from 'fs';
-import { resolve, basename, dirname } from 'path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'fs';
+import { resolve, join, basename, dirname } from 'path';
 import { spawnSync } from 'child_process';
-import * as acorn from 'acorn';
 import { ROOT_DIR, toFileUrl, loadPlaywright, extractInlineBlocks, makeIssue, printGateResult, resolveDistHtml } from '../lib/common.mjs';
+
+let acorn;
+try {
+  acorn = await import('acorn');
+} catch (e) {
+  console.error('[环境未就绪] 缺少必需依赖 "acorn"（G8 推演时长 AST 扫描引擎）。');
+  console.error('请先在仓库根目录执行安装命令：\n  npm install\n（也可运行 npm run doctor 检查全部环境依赖）');
+  process.exit(2);
+}
 
 const MAX_SINGLE_DEDUCTION_MS = 10000; // 《智慧教育平台技术要求》单次推演等待时长 ≤ 10s
 const MAX_INTERACTION_LATENCY_MS = 1000; // 《智慧教育平台技术要求》人机交互响应速度 ≤ 1s
 const MAX_FIRST_LOAD_MS = 180000; // 首次运行等待时长 ≤ 3mins
+const MAX_ZIP_BYTES = 1500 * 1024; // 交付 .zip 包体积上限 1500 KB
+
+export const VERIFY_STUB_MARKER = 'TX_VERIFY_STUB';
+
+export function isVerifyStubScript(scriptPath) {
+  if (!scriptPath || !existsSync(scriptPath)) return false;
+  const text = readFileSync(scriptPath, 'utf8');
+  return text.includes(VERIFY_STUB_MARKER);
+}
 
 function extractNumericDelays(node, out) {
   if (!node || typeof node !== 'object') return;
@@ -54,12 +71,18 @@ export function auditStageTimers(htmlPath) {
   const stageBlocks = blocks.scripts.filter(s => s.id === 'tx-stage-script');
   let maxTimerMs = 0;
   const violations = [];
+  const parseErrors = [];
 
   for (const sc of stageBlocks) {
     let ast;
     try {
-      ast = acorn.parse(sc.content, { ecmaVersion: 2020, sourceType: 'script', locations: true });
+      // 与 G2 Chromium 94 基线严格对齐：ecmaVersion 必须为 2022，杜绝 ES2021/ES2022 合法语法导致静默跳过计时审查
+      ast = acorn.parse(sc.content, { ecmaVersion: 2022, sourceType: 'script', locations: true });
     } catch (e) {
+      parseErrors.push({
+        id: sc.id,
+        message: e && e.message ? e.message : String(e)
+      });
       continue;
     }
     walkAst(ast, (node) => {
@@ -85,7 +108,7 @@ export function auditStageTimers(htmlPath) {
     });
   }
 
-  return { maxTimerMs, violations };
+  return { maxTimerMs, violations, parseErrors };
 }
 
 export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
@@ -101,13 +124,28 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
   const expId = expIdOpt || basename(dirname(htmlPath));
   const issues = [];
 
-  // 1. 体积、单次推演延时上限（≤ 10s）检测
+  // 1. HTML / ZIP 体积与单次推演延时上限（≤ 10s）检测
   const bytes = statSync(htmlPath).size;
   if (bytes > 1500 * 1024) {
-    issues.push(makeIssue('G8_HTML_SIZE', 'G8', 'dist/index.html', `单页 HTML 体积 ${(bytes / 1024).toFixed(1)}KB 超出 1500KB 上限`, '优化内嵌资源或将大图拆至 assets/'));
+    issues.push(makeIssue('G8_HTML_SIZE', 'G8', 'dist/index.html', `单页 HTML 体积 ${(bytes / 1024).toFixed(1)}KB 超出 1500KB 上限`, '优化内嵌资源或改用 --external-assets 去除 Base64 膨胀'));
+  }
+
+  const zipPath = join(dirname(htmlPath), `${expId}.zip`);
+  const zipBytes = existsSync(zipPath) ? statSync(zipPath).size : 0;
+  if (zipBytes > MAX_ZIP_BYTES) {
+    issues.push(makeIssue('G8_ZIP_SIZE', 'G8', `dist/${expId}/${expId}.zip`, `交付压缩包体积 ${(zipBytes / 1024).toFixed(1)}KB 超出 1500KB 上限`, '压缩写实器材 WebP 分辨率/质量或清理未引用素材'));
   }
 
   const timerAudit = auditStageTimers(htmlPath);
+  for (const pe of timerAudit.parseErrors) {
+    issues.push(makeIssue(
+      'G8_TIMER_AST_PARSE_FAIL',
+      'G8',
+      pe.id || 'tx-stage-script',
+      `舞台脚本 AST 解析失败导致无法完成 ≤10s 推演时长审查: ${pe.message}`,
+      '修复 stage.js 语法错误（需符合 ES2022/Chromium 94 经典脚本规范）'
+    ));
+  }
   for (const v of timerAudit.violations) {
     issues.push(makeIssue(
       'G8_DEDUCTION_WAIT_BUDGET',
@@ -177,13 +215,15 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
 
   const metrics = {
     bytes,
+    zipBytes,
     domCount,
     loadMs,
     interactionMs,
-    maxTimerMs: timerAudit.maxTimerMs
+    maxTimerMs: timerAudit.maxTimerMs,
+    stepShots: []
   };
 
-  // 3. 执行单实验专属业务通关断言脚本 verify_<id>.mjs
+  // 3. 执行单实验专属业务通关断言脚本 verify_<id>.mjs（严禁占位脚本假通关）
   const verifyScript = resolve(ROOT_DIR, 'resources', expId, `verify_${expId}.mjs`);
   if (!existsSync(verifyScript)) {
     return {
@@ -194,10 +234,32 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
       metrics
     };
   }
+  if (isVerifyStubScript(verifyScript)) {
+    issues.push(makeIssue(
+      'G8_VERIFY_STUB',
+      'G8',
+      `verify_${expId}.mjs`,
+      `resources/${expId}/verify_${expId}.mjs 仍是脚手架占位脚本（含 ${VERIFY_STUB_MARKER}），未编写全步骤与误操作通关断言`,
+      `补全全部步骤正向操作、典型误操作纠偏/试错、重置恢复与实验报告单断言，并删除 ${VERIFY_STUB_MARKER} 标记`
+    ));
+    return {
+      gate: 'G8-单实验通关与性能预算',
+      status: 'SKIPPED',
+      summary: `单实验通关脚本仍为占位模板（${VERIFY_STUB_MARKER}，拒绝假绿，记 INCOMPLETE）`,
+      issues,
+      metrics
+    };
+  }
+
+  // 注入标准关键步骤截图输出目录 TX_SHOTS_DIR，便于 verify_<id>.mjs 顺带落盘中间态/试错态/报告单截图
+  const shotsDir = resolve(ROOT_DIR, 'reports', expId, 'shots');
+  mkdirSync(shotsDir, { recursive: true });
+  const beforePngs = new Set(readdirSync(shotsDir).filter(f => f.toLowerCase().endsWith('.png')));
+  const runStartMs = Date.now() - 50;
 
   const run = spawnSync('node', [verifyScript, htmlPath], {
     encoding: 'utf8',
-    env: process.env,
+    env: { ...process.env, TX_SHOTS_DIR: shotsDir },
     timeout: 120000
   });
 
@@ -210,13 +272,23 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
       `业务通关断言失败 (exit=${run.status}): ${detail || '无输出'}`,
       '修复实验交互逻辑或核对 verify 脚本断言'
     ));
+  } else {
+    const afterPngs = readdirSync(shotsDir).filter(f => f.toLowerCase().endsWith('.png')).sort();
+    for (const f of afterPngs) {
+      const full = join(shotsDir, f);
+      if (!beforePngs.has(f) || statSync(full).mtimeMs >= runStartMs) {
+        metrics.stepShots.push(full);
+      }
+    }
   }
 
+  const zipText = zipBytes > 0 ? ` / ZIP ${(zipBytes / 1024).toFixed(1)}KB` : '';
+  const shotText = metrics.stepShots.length > 0 ? `，过程截图 ${metrics.stepShots.length} 张` : '';
   return {
     gate: 'G8-单实验通关与性能预算',
     status: issues.length === 0 ? 'PASS' : 'FAIL',
     summary: issues.length === 0
-      ? `业务全步骤+误操作通关通过（HTML ${(bytes / 1024).toFixed(1)}KB，交互响应 ${interactionMs}ms≤1s，最大推演 ${timerAudit.maxTimerMs}ms≤10s）`
+      ? `业务全步骤+误操作通关通过（HTML ${(bytes / 1024).toFixed(1)}KB${zipText}，交互响应 ${interactionMs}ms≤1s，最大推演 ${timerAudit.maxTimerMs}ms≤10s${shotText}）`
       : `发现 ${issues.length} 项业务通关/性能预算问题`,
     issues,
     metrics

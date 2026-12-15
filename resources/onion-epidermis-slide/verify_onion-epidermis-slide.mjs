@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { mkdirSync } from 'fs';
+import { join } from 'path';
 import { loadPlaywright, toFileUrl } from '../../tools/lib/common.mjs';
 
 const htmlPath = process.argv[2];
@@ -6,6 +8,9 @@ if (!htmlPath) {
   console.error('用法: node verify_onion-epidermis-slide.mjs <dist/index.html>');
   process.exit(2);
 }
+
+const shotsDir = process.env.TX_SHOTS_DIR || '';
+if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
 const pw = await loadPlaywright();
 if (!pw) {
@@ -18,6 +23,12 @@ const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
 const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+
+async function snap(filename) {
+  if (shotsDir) {
+    await page.screenshot({ path: join(shotsDir, filename) });
+  }
+}
 
 async function dragFromTo(fromSel, toSel, rx = 0.5, ry = 0.5) {
   const f = await page.locator(fromSel).boundingBox();
@@ -56,6 +67,7 @@ try {
   if (!bubbleWarn || !bubbleWarn.includes('气泡')) {
     throw new Error(`任务2 水平平扣盖片应触发气泡试错 Toast，实测: ${bubbleWarn}`);
   }
+  await snap('step2-bubbles-trial.png');
   await page.click('[data-action-id="cover-45"]');
   await page.waitForTimeout(680);
   const overflowWarn = await page.textContent('#toast');
@@ -90,6 +102,7 @@ try {
   for (let i = 0; i < 4; i++) await page.click('[data-dir="right"]');
   for (let i = 0; i < 3; i++) await page.click('[data-dir="down"]');
   await page.waitForTimeout(120);
+  await snap('step3-microscope-10x.png');
   // 切 40× 高倍并微调细准焦螺旋至 64
   await page.click('#oeLens40');
   await page.locator('#oeFocusRange').fill('64');
@@ -115,6 +128,7 @@ try {
   await page.click('#oeSpotNucleus');
   await page.waitForTimeout(100);
   await page.click('[data-toggle-id="sw-labels"]');
+  await snap('step4-40x-labeled.png');
   await page.click('[data-action-id="opt-ul"]');
   const wrongQaWarn = await page.textContent('#toast');
   if (!wrongQaWarn || !wrongQaWarn.includes('倒立')) {
@@ -124,6 +138,7 @@ try {
   await page.waitForTimeout(100);
   await page.click('#btnFlow');
   await page.waitForTimeout(120);
+  await snap('step5-report-modal.png');
 
   const doneCheck = await page.evaluate(() => {
     const cards = Array.from(document.querySelectorAll('#taskList .task-card'));

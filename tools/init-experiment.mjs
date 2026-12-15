@@ -162,6 +162,9 @@ const stageJs = `(function (global) {
 `;
 
 const verifyJs = `#!/usr/bin/env node
+// TX_VERIFY_STUB: 请补全全步骤正向交互、误操作防呆/试错、重置恢复与实验报告单断言后删除本行标记
+import { mkdirSync } from 'fs';
+import { join } from 'path';
 import { loadPlaywright, toFileUrl } from '../../tools/lib/common.mjs';
 
 const htmlPath = process.argv[2];
@@ -169,6 +172,9 @@ if (!htmlPath) {
   console.error('用法: node verify_${args.id}.mjs <dist/index.html>');
   process.exit(2);
 }
+
+const shotsDir = process.env.TX_SHOTS_DIR || '';
+if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 
 const pw = await loadPlaywright();
 if (!pw) {
@@ -182,14 +188,21 @@ const errors = [];
 page.on('pageerror', e => errors.push(String(e)));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 
+async function snap(filename) {
+  if (shotsDir) {
+    await page.screenshot({ path: join(shotsDir, filename) });
+  }
+}
+
 try {
   await page.goto(toFileUrl(htmlPath), { waitUntil: 'load' });
   const state = await page.evaluate(() => window.__EXPERIMENT_SHELL__.getState());
   if (!state || state.taskCount < 1) throw new Error('壳未成功挂载');
-  if (errors.length) throw new Error('控制台存在错误: ' + errors.join('; '));
-  console.log('PASS verify_${args.id}: 基础挂载通过（请补全完整业务步骤与误操作断言）');
-  await browser.close();
-  process.exit(0);
+
+  // 示例：在关键交互态/试错态/实验报告弹窗处调用 await snap('step2-trial.png') 自动落盘供人工读图核查
+  await snap('step1-ready.png');
+
+  throw new Error('TX_VERIFY_STUB: 尚未编写完整业务步骤、误操作纠偏、重置与报告单断言，请完善后删除占位抛错与顶部标记');
 } catch (err) {
   console.error('FAIL verify_${args.id}:', err.message);
   await browser.close();

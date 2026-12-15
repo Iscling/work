@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
-import { resolve } from 'path';
+import { basename, resolve } from 'path';
 import { ROOT_DIR } from './common.mjs';
 import { validateContent } from './content-validator.mjs';
 
@@ -43,7 +43,7 @@ function extractStageToasts(stageJs) {
 /**
  * 自动产出面向教研老师的一页《教研审核自查单》reports/<expId>/pedagogy-review.md
  */
-export function generatePedagogyReview({ expId, content, stageJsPath, assetSheetPath, zipPath, zipBytes, g8Metrics, hardPassed, hardTotal }) {
+export function generatePedagogyReview({ expId, content, stageJsPath, assetSheetPath, zipPath, zipBytes, stepShots = [], g8Metrics, hardPassed, hardTotal }) {
   const reportDir = resolve(ROOT_DIR, 'reports', expId);
   mkdirSync(reportDir, { recursive: true });
   const outPath = resolve(reportDir, 'pedagogy-review.md');
@@ -64,7 +64,7 @@ export function generatePedagogyReview({ expId, content, stageJsPath, assetSheet
   const lines = [];
   lines.push(`# 教研审核自查单 · ${meta.title || expId}`);
   lines.push('');
-  lines.push(`> 自动生成自 \`science-lab\` 工作流（v1.2），对照 [specs/pedagogy-and-qa-standard.md](../../specs/pedagogy-and-qa-standard.md) 与 [specs/equipment-realism-standard.md](../../specs/equipment-realism-standard.md)。`);
+  lines.push(`> 自动生成自 \`science-lab-workflow\` 工作流（v1.3），对照 [specs/pedagogy-and-qa-standard.md](../../specs/pedagogy-and-qa-standard.md) 与 [specs/equipment-realism-standard.md](../../specs/equipment-realism-standard.md)。`);
   lines.push('');
 
   // 1. 基础信息与变量控制
@@ -168,6 +168,9 @@ export function generatePedagogyReview({ expId, content, stageJsPath, assetSheet
     lines.push(`- **人机交互响应耗时**：\`${g8Metrics.interactionMs} ms\`（标准 ≤ 1,000 ms）`);
     lines.push(`- **舞台脚本最大单次推演延时**：\`${g8Metrics.maxTimerMs} ms\`（标准 ≤ 10,000 ms）`);
     lines.push(`- **单页体积 / DOM 节点数**：\`${(g8Metrics.bytes / 1024).toFixed(1)} KB\` / \`${g8Metrics.domCount}\` 节点`);
+  }
+  if (Array.isArray(stepShots) && stepShots.length > 0) {
+    lines.push(`- **关键交互态/试错态自动截图**：\`reports/${expId}/shots/\`（${stepShots.map(s => '`' + basename(s) + '`').join('、')}）`);
   }
   lines.push('');
   if (warnings.length === 0) {

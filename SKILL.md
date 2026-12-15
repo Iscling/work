@@ -3,7 +3,7 @@ name: science-lab-task-experiment
 description: 面向小学科学（3–6年级）与初高中生物/科学的学习机 WebView 互动实验 HTML 制作与教研验收工作流（Chromium 94 离线单文件）。当前 UI 规范与锁定壳已覆盖「任务式互动实验（task-experiment）」，其他实验类型待补充 UI 规范后按扩展架构接入。
 ---
 
-# 学习机科学互动实验制作与验收工作流使用指南（v1.2）
+# 学习机科学互动实验制作与验收工作流使用指南（v1.3）
 
 > **核心定位与当前支持范围（先看这里）**
 > 本工作流采用 **「跨类型通用底座 + 分类型 UI 规范与锁定壳」** 架构：
@@ -238,7 +238,8 @@ node tools/validate.mjs <experiment-id>
 - 旋转/对调器材（如明暗盒盖对调、物镜转换）确保把手、刻度与光学成像方向物理准确。
 
 > 参考标杆实现：
-> - **v1.2 教研 + 写实棚拍标杆**：[resources/woodlouse-light/](resources/woodlouse-light/)（纯白舞台 + 8 张棚拍透明 WebP + Canvas 鼠妇爬行 + 实时统计表 + 标准 3 卡实验报告单 `summary.report`）
+> - **初中生物全流程标杆（v1.3）**：[resources/onion-epidermis-slide/](resources/onion-epidermis-slide/)（8 张棚拍写实透明 WebP + 溢水/气泡/40×脱靶三重教学试错 + 倒立成像 + 防答案前置 + 4 卡标准实验报告单 + 过程截图自动入自查单）
+> - **小学科学全流程标杆（v1.3）**：[resources/woodlouse-light/](resources/woodlouse-light/)（纯白舞台 + 8 张棚拍透明 WebP + Canvas 鼠妇爬行 + 实时统计表 + 标准 3 卡实验报告单 `summary.report`）
 > - **单层按步重置样板**：[resources/bacteria-colony/](resources/bacteria-colony/)（单层 + `resetMode=step` + Canvas 三区划线）
 > - **多步骤滑块开关样板**：[resources/plant-water-transport/](resources/plant-water-transport/)（多步骤 + `resetMode=experiment` + 时间轴 + 切面标记）
 
@@ -246,7 +247,7 @@ node tools/validate.mjs <experiment-id>
 
 ### Stage 3：通关脚本、单文件构建、8 门全验收与三栏式诚实交付
 
-1. 编写 `resources/<experiment-id>/verify_<experiment-id>.mjs`：在 `960×600` 下走完**每一步正向操作 + 至少 1 次典型误操作纠偏/试错 + 重置流程（若适用） + 完成态全卡片折叠与标准实验报告单断言**，断言零 `pageerror` / `console.error`。
+1. 编写 `resources/<experiment-id>/verify_<experiment-id>.mjs`（移除脚手架中的 `TX_VERIFY_STUB` 占位标记，否则 G8 拒绝假绿记 `INCOMPLETE`）：在 `960×600` 下走完**每一步正向操作 + 至少 1 次典型误操作纠偏/试错 + 重置流程（若适用） + 完成态全卡片折叠与标准实验报告单断言**，断言零 `pageerror` / `console.error`，并在关键中间态/试错态/报告单弹窗处通过 `process.env.TX_SHOTS_DIR` 落盘过程截图供读图复核。
 2. 构建与一键全验收：
    ```bash
    node tools/build.mjs <experiment-id>
@@ -272,9 +273,10 @@ node tools/validate.mjs <experiment-id>
 | `npm run validate -- <id>` | 校验 `content.json` 契约与教研语义告警 | `0`=通过，`1`=存在阻断项 |
 | `python3 tools/prepare-asset.py --in ... --out ... --mode <opaque\|glass\|rect>` | 棚拍原图去白底裁边并转透明 WebP | `resources/<id>/assets/*.webp` |
 | `npm run review-assets -- <id>` | 生成 AI 器材素材科学复核拼图板（红线 10） | `reports/<id>/assets-review-sheet.png` |
-| `npm run build -- <id> [--external-assets]` | 确定性组装离线单文件 HTML 并同步打包根目录平铺 ZIP | `dist/<id>/index.html` + `dist/<id>/<id>.zip`（外置模式含 `dist/<id>/assets/`） |
-| `npm run verify -- <id> [--no-capture]` | 一键跑满 G1–G8（含 ZIP 验包）+ 4 视口截图 + 素材拼图板 + 教研自查单 | `reports/<id>/{acceptance-report.json,pedagogy-review.md,assets-review-sheet.png,shots/*.png}` |
-| `npm test` | 跑工作流自身单测（9 组）+ 19 项负向门禁回归自测 | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |
+| `npm run build -- <id> [--external-assets]` | 确定性组装离线单文件 HTML 并同步打包根目录平铺 ZIP（同时检测未引用冗余素材） | `dist/<id>/index.html` + `dist/<id>/<id>.zip`（外置模式含 `dist/<id>/assets/`） |
+| `npm run verify -- <id> [--no-capture]` | 一键跑满 G1–G8（含 ZIP 验包与过程截图）+ 4 视口截图 + 素材拼图板 + 教研自查单 | `reports/<id>/{acceptance-report.json,pedagogy-review.md,assets-review-sheet.png,shots/*.png}` |
+| `npm run build:all` / `npm run verify:all` | 一键批量构建或全仓 8 门回归所有 `resources/*` 实验（改动 `template/` 或 `tools/` 后必跑） | 全仓汇总表与零回归退出码 |
+| `npm test` | 跑工作流自身单测（9 组）+ 20 项负向门禁回归自测 | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |
 
 ### 典型阻断报错速查
 - `RESET_MODE_REQUIRED` → 先向老师询问 `experiment / step / none`，写入 `meta.resetMode`。
@@ -285,6 +287,7 @@ node tools/validate.mjs <experiment-id>
 - `G1_STAGE_BENCH_BAND` → 舞台设 `background: transparent`，不要画全宽灰蓝桌面色带。
 - `G1_ZIP_*` → 禁止手改 `dist/` 或手工套壳打包，重跑 `npm run build -- <id>` 同步生成根目录平铺的 `dist/<id>/<id>.zip`。
 - `G2_*` → 移除了 Cr97+ JS API 或 Cr99+ CSS 特性（如 `:has()`、`dvh`、`color-mix()`、`structuredClone`、`toSorted`）。
+- `G8_VERIFY_STUB` → `verify_<id>.mjs` 仍是脚手架占位脚本，须补全全步骤与误操作断言并删除 `TX_VERIFY_STUB` 标记。
 - `G8_DEDUCTION_WAIT_BUDGET` / `G8_INTERACTION_LATENCY` → 压缩单次推演延时至 `<= 10000 ms` 并显标时间尺度；优化交互主线程耗时至 `<= 1000 ms`。
 
 ---

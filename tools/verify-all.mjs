@@ -36,7 +36,7 @@ if (!htmlPath || !existsSync(htmlPath)) {
 const expId = basename(dirname(htmlPath));
 
 console.log('==================================================');
-console.log(`  任务式互动实验 · 一键验收（v1.2 · 教研融合） · ${expId}`);
+console.log(`  任务式互动实验 · 一键验收（v1.3 · 教研融合） · ${expId}`);
 console.log('==================================================');
 
 // ② 环境预检先行（检查 Node >= 18.17 / acorn / Playwright；Chromium 留到下方真实 launch 时一次性探测并兜底，避免双重启动）
@@ -176,6 +176,8 @@ if (cfgObj && cfgObj.meta && cfgObj.meta.visualMode !== 'schematic-only' && exis
 const zipPath = resolve(dirname(htmlPath), `${expId}.zip`);
 const zipBytes = existsSync(zipPath) ? statSync(zipPath).size : 0;
 const g8Result = results.find(r => r.gate.startsWith('G8'));
+const stepShots = (g8Result && g8Result.metrics && Array.isArray(g8Result.metrics.stepShots)) ? g8Result.metrics.stepShots : [];
+const allShots = Array.from(new Set([...(reviewNotes.shots || []), ...stepShots])).sort();
 if (cfgObj) {
   const pr = generatePedagogyReview({
     expId,
@@ -184,6 +186,7 @@ if (cfgObj) {
     assetSheetPath,
     zipPath: existsSync(zipPath) ? zipPath : null,
     zipBytes,
+    stepShots,
     g8Metrics: g8Result ? g8Result.metrics : null,
     hardPassed: passCount,
     hardTotal: TOTAL_GATES
@@ -271,7 +274,8 @@ writeFileSync(
     gates: results,
     reviewItems,
     pedagogyWarnings,
-    shots: reviewNotes.shots || []
+    shots: allShots,
+    stepShots
   }, null, 2) + '\n',
   'utf8'
 );

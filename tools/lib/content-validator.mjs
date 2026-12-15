@@ -34,7 +34,7 @@ function isNearDuplicate(a, b) {
 }
 
 /**
- * 零依赖 content.json 结构、写实器材与教研规范校验器（v1.2）
+ * 零依赖 content.json 结构、写实器材与教研规范校验器（v1.3）
  * 返回 { valid, issues, warnings, computedHierarchy }
  */
 export function validateContent(content) {
