@@ -1,0 +1,392 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import {
+  ROOT_DIR,
+  stripJsComments,
+  stripCssComments,
+  loadPlaywright,
+  toFileUrl,
+  getPythonCandidates,
+  detectPython3
+} from '../lib/common.mjs';
+import { validateContent } from '../lib/content-validator.mjs';
+import { buildExperiment, findUnusedAssets } from '../build.mjs';
+import { auditStageTimers, isVerifyStubScript } from '../gates/g8-resource-verify-budget.mjs';
+import { generatePedagogyReview } from '../lib/pedagogy-review.mjs';
+import { readZipBuffer } from '../lib/zip-pack.mjs';
+import { runG1 } from '../gates/g1-static-contract.mjs';
+import { evaluateEnvironmentChecks, checkEnvironment } from '../doctor.mjs';
+
+function makeBaseContent() {
+  return {
+    meta: {
+      id: 'unit-sample',
+      title: '单元测试样板实验',
+      resetMode: 'none',
+      visualMode: 'photorealistic',
+      showBackButton: true
+    },
+    equipmentAssets: [
+      {
+        id: 'beaker',
+        name: '250 mL 高硼硅玻璃烧杯',
+        spec: '透明硼硅玻璃带倾倒嘴与清晰刻度线',
+        asset: 'beaker.webp',
+        perspective: 'front'
+      }
+    ],
+    tasks: [
+      {
+        id: 't1',
+        title: '第一步器材操作',
+        description: '点击烧杯开始操作',
+        interaction: { kind: 'equipment-click', target: 'beaker' }
+      },
+      {
+        id: 't2',
+        title: '第二步观察记录',
+        description: '拖动滴管滴加试剂',
+        interaction: { kind: 'equipment-drag', target: 'beaker' }
+      }
+    ],
+    summary: {
+      title: '实验完成',
+      coreConclusion: '核心实验结论。',
+      conclusionCards: [
+        { title: '要点一', content: '实验现象记录说明。' },
+        { title: '要点二', content: '对应原理解释说明。' }
+      ]
+    }
+  };
+}
+
+test('content-validator: 合法单层与多步骤配置均可稳定通过', () => {
+  const single = makeBaseContent();
+  const r1 = validateContent(single);
+  assert.equal(r1.valid, true);
+  assert.equal(r1.computedHierarchy, 'single');
+
+  const multi = makeBaseContent();
+  multi.meta.resetMode = 'experiment';
+  multi.tasks[0].substeps = [{ id: 's1', title: '子步骤一' }, { id: 's2', title: '子步骤二' }];
+  multi.tasks[1].substeps = [{ id: 's3', title: '子步骤三' }, { id: 's4', title: '子步骤四' }];
+  const r2 = validateContent(multi);
+  assert.equal(r2.valid, true);
+  assert.equal(r2.computedHierarchy, 'multi-step');
+});
+
+test('content-validator: 拦截缺失/非法 resetMode、混合层级、伪互动与超限总结卡', () => {
+  const noReset = makeBaseContent();
+  delete noReset.meta.resetMode;
+  assert.equal(validateContent(noReset).valid, false);
+
+  const badReset = makeBaseContent();
+  badReset.meta.resetMode = 'auto';
+  assert.equal(validateContent(badReset).valid, false);
+
+  const partialSub = makeBaseContent();
+  partialSub.tasks[0].substeps = [{ id: 's1', title: '仅一个子步' }];
+  const rPart = validateContent(partialSub);
+  assert.equal(rPart.valid, false);
+  assert.ok(rPart.issues.some(i => i.code === 'MULTISTEP_PARTIAL'));
+
+  const onlyBtn = makeBaseContent();
+  onlyBtn.tasks[0].interaction = { kind: 'blocking-button' };
+  onlyBtn.tasks[1].interaction = { kind: 'blocking-button', reason: '无器材' };
+  const rBtn = validateContent(onlyBtn);
+  assert.equal(rBtn.valid, false);
+  assert.ok(rBtn.issues.some(i => i.code === 'BUTTON_NEEDS_REASON'));
+  assert.ok(rBtn.issues.some(i => i.code === 'NO_EQUIPMENT_INTERACTION'));
+
+  const tooManyCards = makeBaseContent();
+  tooManyCards.summary.conclusionCards.push(
+    { title: '要点三', content: '说明三' },
+    { title: '要点四', content: '说明四' },
+    { title: '要点五', content: '超出四张上限' }
+  );
+  assert.equal(validateContent(tooManyCards).valid, false);
+
+  const noAssets = makeBaseContent();
+  delete noAssets.equipmentAssets;
+  const rNoAssets = validateContent(noAssets);
+  assert.equal(rNoAssets.valid, false);
+  assert.ok(rNoAssets.issues.some(i => i.code === 'EQUIPMENT_ASSETS_REQUIRED'));
+
+  const badSchematic = makeBaseContent();
+  delete badSchematic.equipmentAssets;
+  badSchematic.meta.visualMode = 'schematic-only';
+  const rBadSch = validateContent(badSchematic);
+  assert.equal(rBadSch.valid, false);
+  assert.ok(rBadSch.issues.some(i => i.code === 'SCHEMATIC_REASON_REQUIRED'));
+});
+
+test('content-validator: 教研标准报告单 summary.report、防自由探索与教研语义告警', () => {
+  const ped = makeBaseContent();
+  ped.meta.subject = 'primary-science';
+  ped.meta.gradeBand = 'primary-3-6';
+  ped.meta.learningGoal = '观察光照对植物或动物行为的影响';
+  ped.meta.coreQuestion = '光照条件会改变观察对象的位置分布吗？';
+  ped.meta.variables = {
+    independent: '光照有无',
+    dependent: '分布数量',
+    controlled: ['湿度一致', '温度适宜']
+  };
+  delete ped.summary.conclusionCards;
+  ped.summary.coreConclusion = '在湿度与温度相同且适宜时，对象通常倾向停留在阴暗区域。';
+  ped.summary.report = {
+    phenomenon: '多次观察中大多数个体聚集在遮光区域。',
+    conclusion: '光照会影响对象分布，对象对光照具有选择性。',
+    cautions: '保持其余条件相同且适宜，观察后妥善安置。'
+  };
+  const rOk = validateContent(ped);
+  assert.equal(rOk.valid, true);
+  assert.equal(rOk.warnings.length, 0);
+
+  // 禁止出现“自由探索”
+  const freeExplore = JSON.parse(JSON.stringify(ped));
+  freeExplore.summary.report.cautions = '完成后可点击自由探索继续尝试。';
+  const rFree = validateContent(freeExplore);
+  assert.equal(rFree.valid, false);
+  assert.ok(rFree.issues.some(i => i.code === 'PEDAGOGY_NO_FREE_EXPLORE'));
+
+  // 非法学段 / 非法 report 字段 / 未支持的实验类型 / 单卡堆叠双数据块阻断
+  const badGrade = JSON.parse(JSON.stringify(ped));
+  badGrade.meta.gradeBand = 'college';
+  badGrade.meta.experimentType = 'free-lab';
+  badGrade.summary.report.extraBadKey = '未知槽位';
+  badGrade.tasks[0].infoBlock = { title: '状态', items: [{ value: '正常' }] };
+  badGrade.tasks[0].tableBlock = { columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], rows: [] };
+  const rBadGrade = validateContent(badGrade);
+  assert.equal(rBadGrade.valid, false);
+  assert.ok(rBadGrade.issues.some(i => i.code === 'META_GRADE_BAND'));
+  assert.ok(rBadGrade.issues.some(i => i.code === 'UNSUPPORTED_EXPERIMENT_TYPE'));
+  assert.ok(rBadGrade.issues.some(i => i.code === 'SUMMARY_REPORT_KEY'));
+  assert.ok(rBadGrade.issues.some(i => i.code === 'TASK_CARD_OVERLOAD'));
+
+  // 触发防答案前置 / 模拟冒充实测 / 绝对化结论 / 重复文案 教研警告
+  const warnCase = JSON.parse(JSON.stringify(ped));
+  warnCase.meta.subtitle = '请先将器材摆放整齐并按顺序完成操作观察记录';
+  warnCase.tasks[0].description = '请先将器材摆放整齐并按顺序完成操作观察记录，结论是它一定喜欢暗处，参考实测数据。';
+  warnCase.summary.coreConclusion = '结果必然永远成立。';
+  warnCase.summary.report.conclusion = '所有情况下都一定是这样。';
+  const rWarn = validateContent(warnCase);
+  assert.equal(rWarn.valid, true);
+  const wCodes = new Set(rWarn.warnings.map(w => w.code));
+  assert.ok(wCodes.has('PEDAGOGY_DUP_COPY'));
+  assert.ok(wCodes.has('PEDAGOGY_SPOILER_RISK'));
+  assert.ok(wCodes.has('PEDAGOGY_SIMULATED_AS_REAL'));
+  assert.ok(wCodes.has('PEDAGOGY_ABSOLUTE_CONCLUSION'));
+});
+
+test('G8 auditStageTimers & stub拦截 & 死素材检测: ES2022 语法不绕过计时审计、占位脚本必拦、死素材可识别', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'science-lab-timer-'));
+  try {
+    const slowHtml = join(tmp, 'slow.html');
+    writeFileSync(slowHtml, '<script id="tx-stage-script">api.after(function(){}, 12000); setTimeout(function(){}, 15 * 1000);</script>');
+    const slowRes = auditStageTimers(slowHtml);
+    assert.equal(slowRes.violations.length, 2);
+    assert.equal(slowRes.maxTimerMs, 15000);
+    assert.equal(slowRes.parseErrors.length, 0);
+
+    // 验证 Chromium 94 合法 ES2022 语法（类字段 / 逻辑赋值 / 数字分隔符）不会静默绕过 ≤10s 审计
+    const es2022Html = join(tmp, 'es2022-slow.html');
+    writeFileSync(es2022Html, '<script id="tx-stage-script">class Sim { delay = 12_000; } let x = 0; x ??= 1; api.after(() => {}, 12_000);</script>');
+    const es2022Res = auditStageTimers(es2022Html);
+    assert.equal(es2022Res.parseErrors.length, 0);
+    assert.equal(es2022Res.violations.length, 1);
+    assert.equal(es2022Res.maxTimerMs, 12000);
+
+    // 验证语法错误不会静默吞错
+    const brokenHtml = join(tmp, 'broken.html');
+    writeFileSync(brokenHtml, '<script id="tx-stage-script">function ( { broken</script>');
+    const brokenRes = auditStageTimers(brokenHtml);
+    assert.equal(brokenRes.parseErrors.length, 1);
+
+    const fastHtml = join(tmp, 'fast.html');
+    writeFileSync(fastHtml, '<script id="tx-stage-script">api.after(function(){}, api.isReducedMotion() ? 10 : 2500);</script>');
+    const fastRes = auditStageTimers(fastHtml);
+    assert.equal(fastRes.violations.length, 0);
+    assert.equal(fastRes.maxTimerMs, 2500);
+
+    // 占位通关脚本识别
+    const stubFile = join(tmp, 'verify_stub.mjs');
+    writeFileSync(stubFile, '// TX_VERIFY_STUB\nconsole.log("stub");');
+    assert.equal(isVerifyStubScript(stubFile), true);
+    assert.equal(isVerifyStubScript(resolve(ROOT_DIR, 'resources', 'onion-epidermis-slide', 'verify_onion-epidermis-slide.mjs')), false);
+
+    // 冗余未引用死素材检测
+    const unused = findUnusedAssets({
+      assetFiles: ['beaker.webp', 'old-draft.webp', 'used-in-js.webp'],
+      equipmentAssets: [{ asset: 'beaker.webp' }],
+      stageJs: 'api.asset("used-in-js.webp")',
+      stageCss: ''
+    });
+    assert.deepEqual(unused, ['old-draft.webp']);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('stripJsComments & stripCssComments: 剥离注释同时保留行号与字符串字面量', () => {
+  const js = [
+    'var u = "https://example.com/*not-comment*/";',
+    '// single line comment with ResizeObserver',
+    'var b = /* inline block */ 42;'
+  ].join('\n');
+  const stripped = stripJsComments(js);
+  assert.equal(stripped.split('\n').length, 3);
+  assert.ok(stripped.includes('https://example.com/*not-comment*/'));
+  assert.equal(stripped.includes('ResizeObserver'), false);
+  assert.ok(stripped.includes('var b ='));
+
+  const css = '/* display: grid;\n gap: 8px; */\n.ok { color: #3C94FF; }';
+  const strippedCss = stripCssComments(css);
+  assert.equal(strippedCss.split('\n').length, 3);
+  assert.equal(strippedCss.includes('display: grid'), false);
+  assert.ok(strippedCss.includes('#3C94FF'));
+});
+
+test('buildExperiment: 构建完全确定性（HTML 与根目录平铺 ZIP 二次构建字节均完全一致）', () => {
+  const dir1 = mkdtempSync(join(tmpdir(), 'science-lab-det1-'));
+  const dir2 = mkdtempSync(join(tmpdir(), 'science-lab-det2-'));
+  try {
+    const r1 = buildExperiment('bacteria-colony', { outDir: dir1 });
+    const r2 = buildExperiment('bacteria-colony', { outDir: dir2 });
+    const h1 = readFileSync(r1.outHtmlPath);
+    const h2 = readFileSync(r2.outHtmlPath);
+    assert.ok(h1.equals(h2));
+    assert.ok(h1.toString('utf8').includes('data-reset-mode="step"'));
+    assert.ok(h1.toString('utf8').includes('data:image/png;base64,'));
+
+    // 同步产出的 <id>.zip 字节级确定性 + 根目录平铺校验
+    assert.ok(existsSync(r1.outZipPath));
+    assert.ok(r1.outZipPath.endsWith('bacteria-colony.zip'));
+    const z1 = readFileSync(r1.outZipPath);
+    const z2 = readFileSync(r2.outZipPath);
+    assert.ok(z1.equals(z2));
+    const entries = readZipBuffer(z1);
+    assert.deepEqual(Array.from(entries.keys()), ['index.html']);
+    assert.ok(entries.get('index.html').data.equals(h1));
+    assert.equal(runG1(r1.outHtmlPath, { expId: 'bacteria-colony', requireZip: true }).status, 'PASS');
+  } finally {
+    rmSync(dir1, { recursive: true, force: true });
+    rmSync(dir2, { recursive: true, force: true });
+  }
+});
+
+test('buildExperiment(--external-assets): 外置资源模式 ZIP 同级含 assets/ 且切回内联自动清理', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'science-lab-extzip-'));
+  try {
+    const extRes = buildExperiment('onion-epidermis-slide', { outDir: dir, externalAssets: true });
+    const extEntries = readZipBuffer(readFileSync(extRes.outZipPath));
+    assert.ok(extEntries.has('index.html'));
+    assert.ok(extEntries.has('assets/guide-hand.png'));
+    assert.ok(extEntries.has('assets/microscope.webp'));
+    assert.equal(runG1(extRes.outHtmlPath, { expId: 'onion-epidermis-slide', requireZip: true }).status, 'PASS');
+
+    // 切回默认单文件内联模式后，旧 assets/ 自动清除，ZIP 仅含根目录 index.html
+    const inlineRes = buildExperiment('onion-epidermis-slide', { outDir: dir });
+    const inlineEntries = readZipBuffer(readFileSync(inlineRes.outZipPath));
+    assert.deepEqual(Array.from(inlineEntries.keys()), ['index.html']);
+    assert.equal(runG1(inlineRes.outHtmlPath, { expId: 'onion-epidermis-slide', requireZip: true }).status, 'PASS');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('doctor: 环境缺失时按平台输出对应安装命令，且当前开发机体检全绿', async () => {
+  const allMissingMac = evaluateEnvironmentChecks({
+    nodeVersion: '16.20.2',
+    hasAcorn: false,
+    hasPlaywright: false,
+    hasChromium: false,
+    hasPython3: false,
+    hasPillow: false,
+    pillowHasWebp: false,
+    hasCwebp: false
+  }, 'darwin');
+  assert.equal(allMissingMac.ok, false);
+  assert.equal(allMissingMac.missingCount, 7);
+  assert.ok(allMissingMac.fixCommands.some(c => c.includes('npm install')));
+  assert.ok(allMissingMac.fixCommands.some(c => c.includes('npx playwright install chromium')));
+  assert.ok(allMissingMac.fixCommands.some(c => c.includes('python3 -m pip install pillow')));
+  assert.ok(allMissingMac.fixCommands.some(c => c.includes('brew install webp')));
+
+  // 仅缺 Chromium 与 Pillow 时精准只报这几项
+  const partialWin = evaluateEnvironmentChecks({
+    nodeVersion: '20.11.0',
+    hasAcorn: true,
+    hasPlaywright: true,
+    hasChromium: false,
+    hasPython3: true,
+    hasPillow: false,
+    pillowHasWebp: false,
+    hasCwebp: true
+  }, 'win32');
+  assert.equal(partialWin.ok, false);
+  assert.deepEqual(
+    partialWin.checks.filter(c => !c.ok).map(c => c.id),
+    ['chromium-browser', 'python-pillow']
+  );
+  assert.ok(partialWin.fixCommands.includes('npx playwright install chromium'));
+  assert.ok(partialWin.fixCommands.includes('python -m pip install pillow'));
+
+  // 跨平台 Python 3 探测候选：Windows 优先 python / py -3，避免误撞商店占位 python3.exe
+  const winCands = getPythonCandidates('win32');
+  assert.deepEqual(winCands.map(c => `${c.bin}${c.prefixArgs.length ? ' ' + c.prefixArgs.join(' ') : ''}`), ['python', 'py -3', 'python3']);
+  assert.deepEqual(getPythonCandidates('darwin').map(c => c.bin), ['python3']);
+  const hostPy = detectPython3();
+  assert.ok(hostPy && /^Python\s+3\./i.test(hostPy.version));
+
+  // 素材核验拼图板需包含 Windows 常见中文字体，避免中文标注回退乱码
+  const reviewSheetSrc = readFileSync(resolve(ROOT_DIR, 'tools', 'make-asset-review-sheet.py'), 'utf8');
+  assert.ok(reviewSheetSrc.includes('msyh.ttc') && reviewSheetSrc.includes('simhei.ttf'));
+
+  // 当前机器真实探测应全绿就绪
+  const realReport = await checkEnvironment();
+  assert.equal(realReport.ok, true, JSON.stringify(realReport.checks));
+});
+
+test('runtime resetMode=none: 顶栏、底栏与完成总结弹窗中零重置入口（严格互斥）', async () => {
+  const pw = await loadPlaywright();
+  assert.ok(pw, '测试环境应已安装 Playwright');
+
+  const tmp = mkdtempSync(join(tmpdir(), 'science-lab-none-'));
+  try {
+    // 复用 plant-water-transport 构建结果并改写为 resetMode=none 进行运行时隔离测试
+    const res = buildExperiment('bacteria-colony', { outDir: tmp });
+    let html = readFileSync(res.outHtmlPath, 'utf8');
+    html = html
+      .replace('data-reset-mode="step"', 'data-reset-mode="none"')
+      .replace('"resetMode":"step"', '"resetMode":"none"');
+    const noneHtml = join(tmp, 'none-mode.html');
+    writeFileSync(noneHtml, html, 'utf8');
+
+    const browser = await pw.chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+      await page.goto(toFileUrl(noneHtml), { waitUntil: 'load' });
+      const check = await page.evaluate(() => {
+        return {
+          mode: document.documentElement.getAttribute('data-reset-mode'),
+          hasResetExp: !!document.getElementById('btnResetExp'),
+          hasResetStep: !!document.getElementById('btnResetStep'),
+          hasResetModal: !!document.getElementById('resetModal'),
+          hasSummaryRestart: !!document.getElementById('btnSummaryRestart')
+        };
+      });
+      assert.equal(check.mode, 'none');
+      assert.equal(check.hasResetExp, false);
+      assert.equal(check.hasResetStep, false);
+      assert.equal(check.hasResetModal, false);
+      assert.equal(check.hasSummaryRestart, false);
+    } finally {
+      await browser.close();
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
