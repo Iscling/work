@@ -1,0 +1,499 @@
+/* earthworm-light 写实棚拍舞台样式（纯白通透背景，Chromium 94 安全基线，字号 >= 12px，交互热区 >= 44px） */
+.ew-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+.ew-top-status {
+  position: absolute;
+  top: 4px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.ew-status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 12px;
+  margin-left: 8px;
+  border-radius: 999px;
+  background: #F4F8FF;
+  border: 1px solid rgba(60, 148, 255, 0.28);
+  color: #1F6FD6;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ew-status-pill:first-child {
+  margin-left: 0;
+}
+
+.ew-status-pill.is-timer {
+  background: #FFF9EB;
+  border-color: rgba(255, 161, 0, 0.36);
+  color: #B86B00;
+}
+
+.ew-status-pill.is-timer.is-running {
+  background: #FFF3D1;
+  border-color: rgba(245, 158, 11, 0.56);
+}
+
+.ew-light-beam {
+  position: absolute;
+  width: 136px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.ew-light-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 244, 212, 0.96);
+  border: 1px solid rgba(255, 161, 0, 0.34);
+  color: #B86B00;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ew-light-rays {
+  width: 104px;
+  height: 18px;
+  display: block;
+}
+
+.ew-equip {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.ew-equip.is-clickable {
+  cursor: pointer;
+}
+
+.ew-equip.is-dragging {
+  z-index: 20;
+  cursor: grabbing;
+}
+
+.ew-equip.is-selected-drag {
+  outline: 2px dashed #3C94FF;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.ew-prop-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.ew-prop-tag {
+  margin-top: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(247, 251, 255, 0.96);
+  border: 1px solid rgba(11, 18, 36, 0.12);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.80);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 主体带把手实验盒（固定像素尺寸，保证侧栏 320ms 收起时零形变、对调明暗时把手不动） */
+.ew-box {
+  width: 348px;
+  height: 228px;
+  z-index: 5;
+  border-radius: 12px;
+}
+
+.ew-box.is-drag-ready {
+  cursor: grab;
+}
+
+.ew-box.is-mark-ready {
+  cursor: pointer;
+}
+
+.ew-box-frame {
+  position: relative;
+  width: 348px;
+  height: 228px;
+}
+
+.ew-box-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 348px;
+  height: 228px;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.ew-box-handle {
+  position: absolute;
+  top: 64px;
+  left: 0;
+  width: 37px;
+  height: 100px;
+  pointer-events: none;
+}
+
+.ew-box-canvas {
+  position: absolute;
+  top: 12px;
+  left: 46px;
+  width: 290px;
+  height: 204px;
+  display: block;
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.ew-zone-bar {
+  position: absolute;
+  top: -22px;
+  left: 46px;
+  width: 290px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.ew-zone-pill {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.ew-zone-pill.is-light {
+  background: rgba(255, 161, 0, 0.14);
+  color: #B86B00;
+}
+
+.ew-zone-pill.is-mid {
+  background: rgba(11, 18, 36, 0.07);
+  color: rgba(11, 18, 36, 0.70);
+}
+
+.ew-zone-pill.is-dark {
+  background: rgba(30, 41, 59, 0.12);
+  color: #334155;
+}
+
+/* 左侧蚯蚓培养皿与右侧双盒盖 */
+.ew-dish {
+  width: 104px;
+  height: 124px;
+  z-index: 9;
+  cursor: grab;
+}
+
+.ew-dish .ew-prop-img {
+  width: 92px;
+  height: 92px;
+}
+
+.ew-cover-prop {
+  width: 102px;
+  height: 108px;
+  z-index: 9;
+  cursor: grab;
+}
+
+.ew-cover-prop .ew-prop-img {
+  width: 62px;
+  height: 82px;
+  border-radius: 3px;
+}
+
+.ew-cover-prop.is-dark .ew-prop-img {
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.18);
+}
+
+/* 步骤 2 揭盖后逐区标记计数条（3 组步进器，所有按钮严格 44x44px） */
+.ew-counter-bar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.ew-zone-counter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 186px;
+  height: 50px;
+  padding: 3px;
+  margin-left: 10px;
+  border-radius: 25px;
+  background: #F8FAFC;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+}
+
+.ew-zone-counter:first-child {
+  margin-left: 0;
+}
+
+.ew-zone-counter.is-light {
+  border-color: rgba(255, 161, 0, 0.34);
+  background: #FFFDF7;
+}
+
+.ew-zone-counter.is-dark {
+  border-color: rgba(51, 65, 85, 0.24);
+  background: #F6F8FB;
+}
+
+.ew-step-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(11, 18, 36, 0.12);
+  background: #FFFFFF;
+  color: rgba(11, 18, 36, 0.84);
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.ew-step-btn:not(:disabled):hover {
+  border-color: #3C94FF;
+  background: #EDF5FF;
+  color: #1F6FD6;
+}
+
+.ew-step-btn:disabled {
+  color: rgba(11, 18, 36, 0.28);
+  background: #F1F5F9;
+  cursor: default;
+}
+
+.ew-zone-readout {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  pointer-events: none;
+}
+
+.ew-zone-name {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.72);
+  white-space: nowrap;
+}
+
+.ew-zone-num {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  color: #0B1224;
+  white-space: nowrap;
+}
+
+/* 步骤 3 统计均值柱状图卡片 */
+.ew-chart-card {
+  position: absolute;
+  width: 226px;
+  height: 196px;
+  z-index: 6;
+  background: #FFFFFF;
+  border: 1px solid rgba(11, 18, 36, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+  padding: 12px;
+}
+
+.ew-chart-title {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.88);
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+/* 步骤 4 湿润土壤放归微生境 */
+.ew-habitat {
+  width: 206px;
+  height: 214px;
+  z-index: 4;
+}
+
+.ew-habitat-canvas {
+  width: 192px;
+  height: 188px;
+  display: block;
+  pointer-events: none;
+}
+
+/* 禁用态明暗对调开关统一使用柔和中性灰，避免亮蓝描边配浅灰字的反差违和 */
+#topSwitches .switch-btn[data-toggle-id="sw-swap-sides"]:disabled {
+  border-color: rgba(11, 18, 36, 0.14);
+  background: #F4F6F9;
+  color: rgba(11, 18, 36, 0.44);
+}
+
+/* 底部猜想与证据辨析选项栏（内聚兼容锁定壳 centerControls） */
+.tx-inquiry-box {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 1px 3px 1px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--system-gray-6);
+  border: 1px solid var(--system-gray-divider);
+  box-shadow: 0 2px 8px rgba(11, 18, 36, 0.06);
+}
+
+.tx-inquiry-box.is-no-prompt {
+  padding: 1px 3px;
+}
+
+.tx-inquiry-prompt {
+  flex: 0 0 auto;
+  margin-right: 10px;
+  font-size: var(--text-xs);
+  line-height: 18px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+  white-space: nowrap;
+}
+
+.tx-choice-group {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+}
+
+.tx-choice-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  margin-left: 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+  color: var(--system-gray-2);
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.tx-choice-btn:first-child {
+  margin-left: 0;
+}
+
+.tx-choice-btn:not(:disabled):hover {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+}
+
+.tx-choice-btn:disabled {
+  background: var(--system-gray-6);
+  border-color: var(--system-gray-divider);
+  color: var(--system-gray-disabled);
+}
+
+.tx-choice-btn.is-selected,
+.tx-choice-btn[aria-pressed="true"] {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+  box-shadow: inset 0 0 0 1px var(--system-blue);
+}
+
+.tx-choice-btn.is-correct,
+.tx-choice-btn.is-correct:not(:disabled):hover {
+  border-color: var(--color-success);
+  background: var(--task-state-complete-bg);
+  color: var(--color-success);
+  box-shadow: inset 0 0 0 1px var(--color-success);
+}
+
+.tx-choice-btn.is-wrong,
+.tx-choice-btn.is-wrong:not(:disabled):hover {
+  border-color: var(--color-danger);
+  background: rgba(252, 81, 85, 0.10);
+  color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.tx-choice-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tx-choice-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}

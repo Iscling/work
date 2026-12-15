@@ -52,10 +52,9 @@ science-lab-workflow/
 │   ├── self-test/                  # 20 项负向防放水回归测试
 │   └── __tests__/                  # Node 内置单元测试（9 组用例）
 ├── resources/                      # 各实验源工程（仅编辑此处）
-│   ├── onion-epidermis-slide/      # 初中生物全流程标杆：8 件写实器材 + 三重教学试错 + 倒立成像 + 4 卡报告单
-│   ├── woodlouse-light/            # 小学科学全流程标杆：写实棚拍 + 多步骤 + 统计表 + 标准 3 卡报告单
-│   ├── bacteria-colony/            # 单层原型：resetMode=step + 信息块/表格/Canvas 三区划线
-│   └── plant-water-transport/      # 多步骤原型：resetMode=experiment + 拖拽/滑块/开关
+│   ├── woodlouse-light/            # 多步骤对照标杆：8 件写实棚拍透明器材 + 多步骤 + 统计表 + 标准 3 卡报告单
+│   ├── earthworm-light/            # 单层对照标杆：7 件写实器材 + 猜想/计时/逐区标记/明暗对调 + 柱状图 + 标准 3 卡报告单
+│   └── animal-skeletons/           # 透视解剖标杆：10 件写实标本 + X 光透视镜/多角旋转/放大镜/脊柱描画/6 种分类 + 标准 4 卡报告单
 ├── dist/                           # 构建产物（dist/<id>/index.html + 平台交付包 dist/<id>/<id>.zip，已 gitignore）
 └── reports/                        # 验收 JSON、4 视口截图、素材核验板、教研自查单（已 gitignore）
 ```

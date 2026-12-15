@@ -1,0 +1,232 @@
+{
+  "meta": {
+    "id": "earthworm-light",
+    "experimentType": "task-experiment",
+    "title": "蚯蚓对光照的选择",
+    "subtitle": "保持其他条件相同，通过明暗对照观察并记录 10 条蚯蚓的分布变化。",
+    "subject": "primary-science",
+    "gradeBand": "primary-3-6",
+    "textbookRef": "教科版小学科学五年级下册（第一单元 第4课 蚯蚓的选择）",
+    "learningGoal": "通过单一变量对照实验，观察并统计蚯蚓在明亮与黑暗环境中的分布差异，根据多次实验记录得出结论。",
+    "coreQuestion": "光照会影响蚯蚓对生活环境的选择吗？",
+    "variables": {
+      "independent": "光照条件（一侧盖不透光黑纸盒盖形成黑暗端，另一侧盖透明玻璃盖形成明亮端）",
+      "dependent": "10 条蚯蚓在明亮端、中间与黑暗端的分布数量",
+      "controlled": [
+        "两侧实验盒底均匀铺设相同厚度的湿润土壤",
+        "环境温度与通风条件相同且适宜",
+        "每次实验均将 10 条蚯蚓从中央放入并静置 5 分钟"
+      ]
+    },
+    "resetMode": "experiment",
+    "hierarchyMode": "single",
+    "visualMode": "photorealistic",
+    "showBackButton": true
+  },
+  "equipmentAssets": [
+    {
+      "id": "exp-box",
+      "name": "带把手矩形实验盒",
+      "spec": "浅灰白色哑光模压矩形实验室观察盒，左侧外壁带固定提手与清晰内腔倒角",
+      "asset": "exp-box.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "soil-wet",
+      "name": "湿润有机腐殖土铺层",
+      "spec": "均匀铺设于实验盒底部的深褐色细颗粒湿润有机腐殖土",
+      "asset": "soil-wet.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "dark-cover",
+      "name": "不透光哑光黑纸盒盖",
+      "spec": "厚实炭黑哑光遮光半侧盒盖，具细腻纸纤维质感与整齐切边",
+      "asset": "dark-cover.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "clear-cover",
+      "name": "透明玻璃半侧盒盖",
+      "spec": "矩形透明光学实验室玻璃盖板，带微弱淡青切边折射与柔和反光",
+      "asset": "clear-cover.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "earthworm",
+      "name": "活体蚯蚓背视标本",
+      "spec": "红褐色分节圆柱形蚯蚓真实生物标本，体节与浅色环带清晰可辨",
+      "asset": "earthworm.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "earthworm-dish",
+      "name": "装有 10 条蚯蚓的玻璃培养皿",
+      "spec": "透明圆形玻璃培养皿，内衬湿润滤纸并盛有 10 条待投放活蚯蚓",
+      "asset": "earthworm-dish.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "soil-habitat",
+      "name": "湿润阴暗落叶土壤生境",
+      "spec": "由湿润深色园土、落叶与微湿碎枝组成的自然放归微生境",
+      "asset": "soil-habitat.webp",
+      "perspective": "top-down"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "setup-env",
+      "title": "放置蚯蚓与盒盖",
+      "description": "实验盒底已铺匀湿润的土壤（其他条件相同且适宜），请将 10 条活蚯蚓放到盒子中央，再盖好明暗对比盒盖。",
+      "infoBlock": {
+        "title": "单一变量控制核查",
+        "mode": "kv",
+        "items": [
+          {
+            "label": "底土湿度",
+            "value": "两侧湿润相同",
+            "tone": "success"
+          },
+          {
+            "label": "蚯蚓位置",
+            "value": "待放入盒中央",
+            "tone": "blue"
+          },
+          {
+            "label": "光照对比",
+            "value": "待盖明暗盒盖",
+            "tone": "default"
+          }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "exp-box"
+      }
+    },
+    {
+      "id": "predict-observe",
+      "title": "猜想、计时与记录",
+      "description": "先猜想 5 分钟后蚯蚓大多停在哪一端，点击「计时」观察变化，揭盖后逐区标记并完成 3 次实验记录。",
+      "tableBlock": {
+        "title": "蚯蚓分布实验记录表",
+        "columns": [
+          {
+            "key": "round",
+            "label": "次数"
+          },
+          {
+            "key": "light",
+            "label": "明亮端",
+            "align": "center"
+          },
+          {
+            "key": "mid",
+            "label": "中间",
+            "align": "center"
+          },
+          {
+            "key": "dark",
+            "label": "黑暗端",
+            "align": "right"
+          }
+        ],
+        "rows": [
+          {
+            "round": "第1次",
+            "light": "待记录",
+            "mid": "待记录",
+            "dark": "待记录"
+          },
+          {
+            "round": "第2次",
+            "light": "待记录",
+            "mid": "待记录",
+            "dark": "待记录"
+          },
+          {
+            "round": "第3次",
+            "light": "待记录",
+            "mid": "待记录",
+            "dark": "待记录"
+          }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-click",
+        "target": "exp-box"
+      }
+    },
+    {
+      "id": "analyze-conclude",
+      "title": "分析数据得结论",
+      "description": "根据实验记录表中的 3 次数据，你能得出什么结论？",
+      "tableBlock": {
+        "title": "蚯蚓分布实验记录表",
+        "columns": [
+          {
+            "key": "round",
+            "label": "次数"
+          },
+          {
+            "key": "light",
+            "label": "明亮端",
+            "align": "center"
+          },
+          {
+            "key": "mid",
+            "label": "中间",
+            "align": "center"
+          },
+          {
+            "key": "dark",
+            "label": "黑暗端",
+            "align": "right"
+          }
+        ],
+        "rows": [
+          {
+            "round": "第1次",
+            "light": "待记录",
+            "mid": "待记录",
+            "dark": "待记录"
+          },
+          {
+            "round": "第2次",
+            "light": "待记录",
+            "mid": "待记录",
+            "dark": "待记录"
+          },
+          {
+            "round": "第3次",
+            "light": "待记录",
+            "mid": "待记录",
+            "dark": "待记录"
+          }
+        ]
+      },
+      "interaction": {
+        "kind": "qa"
+      }
+    },
+    {
+      "id": "release-worms",
+      "title": "放回湿润土壤",
+      "description": "将实验盒拖到右侧湿润土壤中，把 10 条蚯蚓放回自然环境。",
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "soil-habitat"
+      }
+    }
+  ],
+  "summary": {
+    "title": "蚯蚓对光照的选择 · 实验报告",
+    "coreConclusion": "在土壤湿润、温度适宜等其他条件相同时，光照会影响蚯蚓的分布，蚯蚓适于生活在黑暗的环境中。",
+    "report": {
+      "phenomenon": "保持两侧土壤湿润相同，5 分钟后 3 次观察记录均显示绝大多数蚯蚓爬向并停留在黑暗一端，明亮一端与中间仅停留少数个体。",
+      "conclusion": "光照是影响蚯蚓生活环境选择的重要因素；重复进行多次实验并可对调明暗盒盖位置，能有效减小偶然因素带来的误差。",
+      "cautions": "对照实验须保证底土湿度、温度等其他条件相同且适宜；实验结束后应及时将蚯蚓放回阴暗潮湿的自然土壤中，爱护小动物。"
+    }
+  }
+}

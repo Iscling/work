@@ -1,25 +1,10 @@
 {
   "expId": "animal-skeletons",
   "shots": [
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/960x600-initial.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/960x600-collapsed.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/1280x800-wide.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/760x600-narrow.png"
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/960x600-initial.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/960x600-collapsed.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/1280x800-wide.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/760x600-narrow.png"
   ],
-  "allShots": [
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/760x600-narrow.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/960x600-collapsed.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/960x600-initial.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/1280x800-wide.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/error-wrong-bin.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/step-1-fish-spine.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/step-1-fish-xray.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/step-2-chicken.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/step-3-rabbit.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/step-4-compare.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/step-5-classify.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/summary-report.png"
-  ],
-  "orphans": [],
-  "reviewPackPath": "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/review-pack.html"
+  "orphans": []
 }

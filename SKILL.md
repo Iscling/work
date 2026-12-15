@@ -238,10 +238,9 @@ node tools/validate.mjs <experiment-id>
 - 旋转/对调器材（如明暗盒盖对调、物镜转换）确保把手、刻度与光学成像方向物理准确。
 
 > 参考标杆实现：
-> - **初中生物全流程标杆（v1.3）**：[resources/onion-epidermis-slide/](resources/onion-epidermis-slide/)（8 张棚拍写实透明 WebP + 溢水/气泡/40×脱靶三重教学试错 + 倒立成像 + 防答案前置 + 4 卡标准实验报告单 + 过程截图自动入自查单）
-> - **小学科学全流程标杆（v1.3）**：[resources/woodlouse-light/](resources/woodlouse-light/)（纯白舞台 + 8 张棚拍透明 WebP + Canvas 鼠妇爬行 + 实时统计表 + 标准 3 卡实验报告单 `summary.report`）
-> - **单层按步重置样板**：[resources/bacteria-colony/](resources/bacteria-colony/)（单层 + `resetMode=step` + Canvas 三区划线）
-> - **多步骤滑块开关样板**：[resources/plant-water-transport/](resources/plant-water-transport/)（多步骤 + `resetMode=experiment` + 时间轴 + 切面标记）
+> - **多步骤对照标杆（v1.3）**：[resources/woodlouse-light/](resources/woodlouse-light/)（纯白舞台 + 8 张棚拍透明 WebP + 多步骤 + Canvas 鼠妇爬行 + 实时统计表 + 标准 3 卡实验报告单 `summary.report` + 过程截图自动入自查单）
+> - **单层变量对照标杆（v1.3）**：[resources/earthworm-light/](resources/earthworm-light/)（7 张棚拍透明 WebP + 单层 4 步 + 猜想/计时/逐区点标/明暗对调/防超 10 条计数 + 均值柱状图 + 放归自然 + 标准 3 卡实验报告单）
+> - **透视观察与分类标杆（v1.3）**：[resources/animal-skeletons/](resources/animal-skeletons/)（10 张写实动物与骨骼 WebP + X 光透视镜 + 多角旋转 + 2× 放大镜 + 脊柱描画纠偏 + 点选骨节 + 6 种动物分类归箱 + 标准 4 卡实验报告单）
 
 ---
 

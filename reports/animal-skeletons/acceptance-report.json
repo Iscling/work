@@ -1,25 +1,29 @@
 {
   "expId": "animal-skeletons",
-  "htmlPath": "/Users/iscling/workSpace/science-lab/dist/animal-skeletons/index.html",
-  "release": false,
-  "result": "PASS_WITH_REVIEW",
-  "hardPassed": 10,
-  "hardTotal": 10,
+  "htmlPath": "/Users/iscling/workSpace/science-lab-workflow/dist/animal-skeletons/index.html",
+  "zipPath": "/Users/iscling/workSpace/science-lab-workflow/dist/animal-skeletons/animal-skeletons.zip",
+  "zipBytes": 477693,
+  "result": "PASS",
+  "hardPassed": 8,
+  "hardTotal": 8,
   "failed": 0,
   "skipped": 0,
   "unverified": 0,
-  "reviewCount": 10,
+  "reviewCount": 0,
+  "pedagogyWarningCount": 0,
+  "pedagogyReviewPath": "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/pedagogy-review.md",
+  "assetSheetPath": "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/assets-review-sheet.png",
   "gates": [
     {
       "gate": "G1-结构与离线基线",
       "status": "PASS",
-      "summary": "离线结构、契约、emoji 与原图哈希全部通过",
+      "summary": "离线结构、契约、emoji、原图哈希与 ZIP 交付包全部通过",
       "issues": []
     },
     {
       "gate": "G2-Chromium94产物直扫",
       "status": "PASS",
-      "summary": "JS(ES2021/Cr95+AST黑名单)、CSS94(7项Cr95+禁区)与平板触控守卫全部通过",
+      "summary": "JS(ES2022/Cr94)、CSS94(10项高版本拦截)与平板触控守卫全部通过",
       "issues": []
     },
     {
@@ -55,54 +59,52 @@
     {
       "gate": "G8-单实验通关与性能预算",
       "status": "PASS",
-      "summary": "业务全步骤+误操作通关通过（HTML 287.3KB，包体 685.5KB / 限 8MB）",
-      "issues": []
-    },
-    {
-      "gate": "G9-教研合规与口径",
-      "status": "PASS",
-      "summary": "教研红线与口径校验通过（另有 10 项素材待复核提醒，--release 模式强拦）",
-      "issues": [],
-      "advisories": [
-        "素材科学性待复核（红线10）：fish-body (fish-body.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：fish-skeleton (fish-skeleton.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：fish-skeleton-oblique (fish-skeleton-oblique.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：chicken-body (chicken-body.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：chicken-skeleton (chicken-skeleton.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：rabbit-body (rabbit-body.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：rabbit-skeleton (rabbit-skeleton.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：earthworm-specimen (earthworm-specimen.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：butterfly-specimen (butterfly-specimen.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：snail-specimen (snail-specimen.webp) 当前状态=pending（--release 模式将强制阻断）"
-      ]
-    },
-    {
-      "gate": "G10-交互性能与响应",
-      "status": "PASS",
-      "summary": "冷启动 23ms（≤5000ms），交互响应 56ms（≤1000ms），零脚本异常与外网请求",
+      "summary": "业务全步骤+误操作通关通过（HTML 802.5KB / ZIP 466.5KB，交互响应 25ms≤1s，最大推演 620ms≤10s，过程截图 8 张）",
       "issues": [],
       "metrics": {
-        "loadMs": 23,
-        "interactionMs": 56
+        "bytes": 821806,
+        "zipBytes": 477693,
+        "domCount": 197,
+        "loadMs": 26,
+        "interactionMs": 25,
+        "maxTimerMs": 620,
+        "stepShots": [
+          "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/error-wrong-bin.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-1-fish-spine.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-1-fish-xray.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-2-chicken.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-3-rabbit.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-4-compare.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-5-classify.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/summary-report.png"
+        ]
       }
     }
   ],
-  "reviewItems": [
-    "素材科学性待复核（红线10）：fish-body (fish-body.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：fish-skeleton (fish-skeleton.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：fish-skeleton-oblique (fish-skeleton-oblique.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：chicken-body (chicken-body.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：chicken-skeleton (chicken-skeleton.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：rabbit-body (rabbit-body.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：rabbit-skeleton (rabbit-skeleton.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：earthworm-specimen (earthworm-specimen.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：butterfly-specimen (butterfly-specimen.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：snail-specimen (snail-specimen.webp) 当前状态=pending（--release 模式将强制阻断）"
-  ],
+  "reviewItems": [],
+  "pedagogyWarnings": [],
   "shots": [
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/960x600-initial.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/960x600-collapsed.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/1280x800-wide.png",
-    "/Users/iscling/workSpace/science-lab/reports/animal-skeletons/shots/760x600-narrow.png"
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/1280x800-wide.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/760x600-narrow.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/960x600-collapsed.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/960x600-initial.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/error-wrong-bin.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-1-fish-spine.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-1-fish-xray.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-2-chicken.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-3-rabbit.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-4-compare.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-5-classify.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/summary-report.png"
+  ],
+  "stepShots": [
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/error-wrong-bin.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-1-fish-spine.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-1-fish-xray.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-2-chicken.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-3-rabbit.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-4-compare.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/step-5-classify.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/animal-skeletons/shots/summary-report.png"
   ]
 }

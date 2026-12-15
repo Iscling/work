@@ -1,25 +1,29 @@
 {
   "expId": "earthworm-light",
-  "htmlPath": "/Users/iscling/workSpace/science-lab/dist/earthworm-light/index.html",
-  "release": false,
-  "result": "PASS_WITH_REVIEW",
-  "hardPassed": 10,
-  "hardTotal": 10,
+  "htmlPath": "/Users/iscling/workSpace/science-lab-workflow/dist/earthworm-light/index.html",
+  "zipPath": "/Users/iscling/workSpace/science-lab-workflow/dist/earthworm-light/earthworm-light.zip",
+  "zipBytes": 305169,
+  "result": "PASS",
+  "hardPassed": 8,
+  "hardTotal": 8,
   "failed": 0,
   "skipped": 0,
   "unverified": 0,
-  "reviewCount": 7,
+  "reviewCount": 0,
+  "pedagogyWarningCount": 0,
+  "pedagogyReviewPath": "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/pedagogy-review.md",
+  "assetSheetPath": "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/assets-review-sheet.png",
   "gates": [
     {
       "gate": "G1-结构与离线基线",
       "status": "PASS",
-      "summary": "离线结构、契约、emoji 与原图哈希全部通过",
+      "summary": "离线结构、契约、emoji、原图哈希与 ZIP 交付包全部通过",
       "issues": []
     },
     {
       "gate": "G2-Chromium94产物直扫",
       "status": "PASS",
-      "summary": "JS(ES2021/Cr95+AST黑名单)、CSS94(7项Cr95+禁区)与平板触控守卫全部通过",
+      "summary": "JS(ES2022/Cr94)、CSS94(10项高版本拦截)与平板触控守卫全部通过",
       "issues": []
     },
     {
@@ -55,48 +59,49 @@
     {
       "gate": "G8-单实验通关与性能预算",
       "status": "PASS",
-      "summary": "业务全步骤+误操作通关通过（HTML 239.6KB，包体 479.0KB / 限 3MB）",
-      "issues": []
-    },
-    {
-      "gate": "G9-教研合规与口径",
-      "status": "PASS",
-      "summary": "教研红线与口径校验通过（另有 7 项素材待复核提醒，--release 模式强拦）",
-      "issues": [],
-      "advisories": [
-        "素材科学性待复核（红线10）：exp-box (exp-box.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：soil-wet (soil-wet.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：dark-cover (dark-cover.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：clear-cover (clear-cover.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：earthworm (earthworm.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：earthworm-dish (earthworm-dish.webp) 当前状态=pending（--release 模式将强制阻断）",
-        "素材科学性待复核（红线10）：soil-habitat (soil-habitat.webp) 当前状态=pending（--release 模式将强制阻断）"
-      ]
-    },
-    {
-      "gate": "G10-交互性能与响应",
-      "status": "PASS",
-      "summary": "冷启动 28ms（≤5000ms），交互响应 60ms（≤1000ms），零脚本异常与外网请求",
+      "summary": "业务全步骤+误操作通关通过（HTML 543.7KB / ZIP 298.0KB，交互响应 38ms≤1s，最大推演 0ms≤10s，过程截图 7 张）",
       "issues": [],
       "metrics": {
-        "loadMs": 28,
-        "interactionMs": 60
+        "bytes": 556750,
+        "zipBytes": 305169,
+        "domCount": 184,
+        "loadMs": 32,
+        "interactionMs": 38,
+        "maxTimerMs": 0,
+        "stepShots": [
+          "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/error-max-10.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-1-setup.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-2-count-trials.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-2-predict-timer.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-3-conclude.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-4-release.png",
+          "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/summary-report.png"
+        ]
       }
     }
   ],
-  "reviewItems": [
-    "素材科学性待复核（红线10）：exp-box (exp-box.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：soil-wet (soil-wet.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：dark-cover (dark-cover.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：clear-cover (clear-cover.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：earthworm (earthworm.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：earthworm-dish (earthworm-dish.webp) 当前状态=pending（--release 模式将强制阻断）",
-    "素材科学性待复核（红线10）：soil-habitat (soil-habitat.webp) 当前状态=pending（--release 模式将强制阻断）"
-  ],
+  "reviewItems": [],
+  "pedagogyWarnings": [],
   "shots": [
-    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/960x600-initial.png",
-    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/960x600-collapsed.png",
-    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/1280x800-wide.png",
-    "/Users/iscling/workSpace/science-lab/reports/earthworm-light/shots/760x600-narrow.png"
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/1280x800-wide.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/760x600-narrow.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/960x600-collapsed.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/960x600-initial.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/error-max-10.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-1-setup.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-2-count-trials.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-2-predict-timer.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-3-conclude.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-4-release.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/summary-report.png"
+  ],
+  "stepShots": [
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/error-max-10.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-1-setup.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-2-count-trials.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-2-predict-timer.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-3-conclude.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/step-4-release.png",
+    "/Users/iscling/workSpace/science-lab-workflow/reports/earthworm-light/shots/summary-report.png"
   ]
 }

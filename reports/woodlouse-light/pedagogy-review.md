@@ -73,8 +73,8 @@
 - **离线单页成品**：`dist/woodlouse-light/index.html`
 - **平台交付压缩包**：`dist/woodlouse-light/woodlouse-light.zip`（310.2 KB，根目录平铺含 `index.html`）
 - **工程硬门通过情况**：`8/8`
-- **首屏加载耗时**：`25 ms`（标准 ≤ 180,000 ms）
-- **人机交互响应耗时**：`22 ms`（标准 ≤ 1,000 ms）
+- **首屏加载耗时**：`24 ms`（标准 ≤ 180,000 ms）
+- **人机交互响应耗时**：`35 ms`（标准 ≤ 1,000 ms）
 - **舞台脚本最大单次推演延时**：`700 ms`（标准 ≤ 10,000 ms）
 - **单页体积 / DOM 节点数**：`519.0 KB` / `184` 节点
 - **关键交互态/试错态自动截图**：`reports/woodlouse-light/shots/`（`step3-record-table.png`、`step5-report-modal.png`）

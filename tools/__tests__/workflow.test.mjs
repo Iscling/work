@@ -215,7 +215,9 @@ test('G8 auditStageTimers & stub拦截 & 死素材检测: ES2022 语法不绕过
     const stubFile = join(tmp, 'verify_stub.mjs');
     writeFileSync(stubFile, '// TX_VERIFY_STUB\nconsole.log("stub");');
     assert.equal(isVerifyStubScript(stubFile), true);
-    assert.equal(isVerifyStubScript(resolve(ROOT_DIR, 'resources', 'onion-epidermis-slide', 'verify_onion-epidermis-slide.mjs')), false);
+    const realVerify = resolve(ROOT_DIR, 'resources', 'woodlouse-light', 'verify_woodlouse-light.mjs');
+    assert.equal(existsSync(realVerify), true);
+    assert.equal(isVerifyStubScript(realVerify), false);
 
     // 冗余未引用死素材检测
     const unused = findUnusedAssets({
@@ -253,24 +255,24 @@ test('buildExperiment: 构建完全确定性（HTML 与根目录平铺 ZIP 二�
   const dir1 = mkdtempSync(join(tmpdir(), 'science-lab-det1-'));
   const dir2 = mkdtempSync(join(tmpdir(), 'science-lab-det2-'));
   try {
-    const r1 = buildExperiment('bacteria-colony', { outDir: dir1 });
-    const r2 = buildExperiment('bacteria-colony', { outDir: dir2 });
+    const r1 = buildExperiment('woodlouse-light', { outDir: dir1 });
+    const r2 = buildExperiment('woodlouse-light', { outDir: dir2 });
     const h1 = readFileSync(r1.outHtmlPath);
     const h2 = readFileSync(r2.outHtmlPath);
     assert.ok(h1.equals(h2));
-    assert.ok(h1.toString('utf8').includes('data-reset-mode="step"'));
+    assert.ok(h1.toString('utf8').includes('data-reset-mode="experiment"'));
     assert.ok(h1.toString('utf8').includes('data:image/png;base64,'));
 
     // 同步产出的 <id>.zip 字节级确定性 + 根目录平铺校验
     assert.ok(existsSync(r1.outZipPath));
-    assert.ok(r1.outZipPath.endsWith('bacteria-colony.zip'));
+    assert.ok(r1.outZipPath.endsWith('woodlouse-light.zip'));
     const z1 = readFileSync(r1.outZipPath);
     const z2 = readFileSync(r2.outZipPath);
     assert.ok(z1.equals(z2));
     const entries = readZipBuffer(z1);
     assert.deepEqual(Array.from(entries.keys()), ['index.html']);
     assert.ok(entries.get('index.html').data.equals(h1));
-    assert.equal(runG1(r1.outHtmlPath, { expId: 'bacteria-colony', requireZip: true }).status, 'PASS');
+    assert.equal(runG1(r1.outHtmlPath, { expId: 'woodlouse-light', requireZip: true }).status, 'PASS');
   } finally {
     rmSync(dir1, { recursive: true, force: true });
     rmSync(dir2, { recursive: true, force: true });
@@ -280,18 +282,18 @@ test('buildExperiment: 构建完全确定性（HTML 与根目录平铺 ZIP 二�
 test('buildExperiment(--external-assets): 外置资源模式 ZIP 同级含 assets/ 且切回内联自动清理', () => {
   const dir = mkdtempSync(join(tmpdir(), 'science-lab-extzip-'));
   try {
-    const extRes = buildExperiment('onion-epidermis-slide', { outDir: dir, externalAssets: true });
+    const extRes = buildExperiment('woodlouse-light', { outDir: dir, externalAssets: true });
     const extEntries = readZipBuffer(readFileSync(extRes.outZipPath));
     assert.ok(extEntries.has('index.html'));
     assert.ok(extEntries.has('assets/guide-hand.png'));
-    assert.ok(extEntries.has('assets/microscope.webp'));
-    assert.equal(runG1(extRes.outHtmlPath, { expId: 'onion-epidermis-slide', requireZip: true }).status, 'PASS');
+    assert.ok(extEntries.has('assets/woodlouse.webp'));
+    assert.equal(runG1(extRes.outHtmlPath, { expId: 'woodlouse-light', requireZip: true }).status, 'PASS');
 
     // 切回默认单文件内联模式后，旧 assets/ 自动清除，ZIP 仅含根目录 index.html
-    const inlineRes = buildExperiment('onion-epidermis-slide', { outDir: dir });
+    const inlineRes = buildExperiment('woodlouse-light', { outDir: dir });
     const inlineEntries = readZipBuffer(readFileSync(inlineRes.outZipPath));
     assert.deepEqual(Array.from(inlineEntries.keys()), ['index.html']);
-    assert.equal(runG1(inlineRes.outHtmlPath, { expId: 'onion-epidermis-slide', requireZip: true }).status, 'PASS');
+    assert.equal(runG1(inlineRes.outHtmlPath, { expId: 'woodlouse-light', requireZip: true }).status, 'PASS');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -356,12 +358,12 @@ test('runtime resetMode=none: 顶栏、底栏与完成总结弹窗中零重置�
 
   const tmp = mkdtempSync(join(tmpdir(), 'science-lab-none-'));
   try {
-    // 复用 plant-water-transport 构建结果并改写为 resetMode=none 进行运行时隔离测试
-    const res = buildExperiment('bacteria-colony', { outDir: tmp });
+    // 复用 woodlouse-light 构建结果并改写为 resetMode=none 进行运行时隔离测试
+    const res = buildExperiment('woodlouse-light', { outDir: tmp });
     let html = readFileSync(res.outHtmlPath, 'utf8');
     html = html
-      .replace('data-reset-mode="step"', 'data-reset-mode="none"')
-      .replace('"resetMode":"step"', '"resetMode":"none"');
+      .replace('data-reset-mode="experiment"', 'data-reset-mode="none"')
+      .replace('"resetMode":"experiment"', '"resetMode":"none"');
     const noneHtml = join(tmp, 'none-mode.html');
     writeFileSync(noneHtml, html, 'utf8');
 

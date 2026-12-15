@@ -59,14 +59,14 @@
     {
       "gate": "G8-单实验通关与性能预算",
       "status": "PASS",
-      "summary": "业务全步骤+误操作通关通过（HTML 519.0KB / ZIP 310.2KB，交互响应 22ms≤1s，最大推演 700ms≤10s，过程截图 2 张）",
+      "summary": "业务全步骤+误操作通关通过（HTML 519.0KB / ZIP 310.2KB，交互响应 35ms≤1s，最大推演 700ms≤10s，过程截图 2 张）",
       "issues": [],
       "metrics": {
         "bytes": 531415,
         "zipBytes": 317669,
         "domCount": 184,
-        "loadMs": 25,
-        "interactionMs": 22,
+        "loadMs": 24,
+        "interactionMs": 35,
         "maxTimerMs": 700,
         "stepShots": [
           "/Users/iscling/workSpace/science-lab-workflow/reports/woodlouse-light/shots/step3-record-table.png",
