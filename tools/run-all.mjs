@@ -4,7 +4,7 @@
  * 用法：
  *   npm run build:all
  *   npm run verify:all
- *   node tools/run-all.mjs verify [--no-capture] [--external-assets]
+ *   node tools/run-all.mjs verify [--no-capture] [--inline]
  */
 import { existsSync, readdirSync, statSync } from 'fs';
 import { join, resolve } from 'path';
@@ -16,12 +16,12 @@ assertMinNodeVersion();
 
 const mode = process.argv[2] || 'verify';
 if (mode !== 'build' && mode !== 'verify') {
-  console.error('用法: node tools/run-all.mjs <build|verify> [--no-capture] [--external-assets]');
+  console.error('用法: node tools/run-all.mjs <build|verify> [--no-capture] [--inline]');
   process.exit(2);
 }
 
 const extraFlags = process.argv.slice(3);
-const externalAssets = extraFlags.includes('--external-assets');
+const externalAssets = !(extraFlags.includes('--inline') || extraFlags.includes('--inline-assets'));
 const noCapture = extraFlags.includes('--no-capture');
 
 const resourcesRoot = resolve(ROOT_DIR, 'resources');

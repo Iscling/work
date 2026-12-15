@@ -32,18 +32,19 @@ science-lab-workflow/
 │   ├── equipment-realism-standard.md # 写实棚拍器材形制、学科科学细节与红线 10 核验板规范
 │   ├── spec-overrides.md           # 工程裁决登记表（C1–C14）
 │   └── task-experiment-design/     # 任务式互动实验官方 UI/UX 规范（7–15 岁）
-├── template/                       # 任务式锁定视觉外壳与 5 个零依赖运行时模块
+├── template/                       # 任务式锁定视觉外壳、零依赖运行时与按需公共引擎
 │   ├── shell.html
 │   ├── assets/guide-hand.png       # 官方小手原图（G1 SHA-256 校验）
-│   ├── styles/                     # tokens.css / tablet-guard.css / shell.css
-│   └── runtime/                    # tx-clock / tx-toast / tx-drag / tx-guide / tx-shell
+│   ├── styles/                     # tokens.css / tablet-guard.css / shell.css（含 .tx-inquiry-*）
+│   ├── runtime/                    # tx-clock / tx-toast / tx-drag / tx-guide / tx-shell（含 trials/inquiry）
+│   └── engines/                    # 按 meta.engines 按需注入：variable-lab / lens / turntable-anatomy
 ├── tools/                          # 环境体检、初始化、契约校验、棚拍抠图、核验板、构建、8 门验收与自测
 │   ├── doctor.mjs                  # 一键体检 7 项环境依赖并自动输出对应平台安装命令（零外部依赖）
 │   ├── init-experiment.mjs         # 生成含学段/变量/标准报告单的源码脚手架
 │   ├── validate.mjs                # 校验结构契约 + 教研语义告警扫描
 │   ├── prepare-asset.py            # 写实棚拍白底素材透明抠图与 WebP 压缩（opaque/glass/rect）
 │   ├── make-asset-review-sheet.py  # 自动生成 AI 器材素材科学复核拼图板（红线 10）
-│   ├── build.mjs                   # 确定性构建离线单文件 HTML + 根目录平铺 <id>.zip + 死素材检测
+│   ├── build.mjs                   # 确定性构建（默认 ZIP 外置 assets/ 适配平台上传，--inline 切单文件 HTML）+ 死素材检测
 │   ├── verify-all.mjs              # 一键跑满 G1–G8（含 ZIP 验包与过程截图）+ 4 视口截图 + 素材拼图板 + 教研自查单
 │   ├── run-all.mjs                 # 全仓批量构建与 8 门回归脚本（npm run build:all / verify:all）
 │   ├── capture-review.mjs          # 4 视口截图与孤字换行扫查

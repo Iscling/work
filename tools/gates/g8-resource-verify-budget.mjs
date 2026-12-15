@@ -68,7 +68,7 @@ function walkAst(node, visitor) {
 export function auditStageTimers(htmlPath) {
   const rawHtml = readFileSync(htmlPath, 'utf8');
   const blocks = extractInlineBlocks(rawHtml);
-  const stageBlocks = blocks.scripts.filter(s => s.id === 'tx-stage-script');
+  const stageBlocks = blocks.scripts.filter(s => s.id === 'tx-stage-script' || (s.id && s.id.startsWith('tx-engine-')));
   let maxTimerMs = 0;
   const violations = [];
   const parseErrors = [];

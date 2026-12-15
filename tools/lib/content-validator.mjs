@@ -6,6 +6,7 @@ const VALID_VISUAL_MODES = ['photorealistic', 'schematic-only'];
 const VALID_PERSPECTIVES = ['front', 'top-down', 'micro'];
 const VALID_SUBJECTS = ['primary-science', 'biology', 'physics', 'chemistry', 'science'];
 const VALID_GRADE_BANDS = ['primary-3-6', 'middle-7-9', 'high-10-12'];
+const VALID_ENGINES = ['variable-lab', 'lens', 'turntable-anatomy'];
 const VALID_REPORT_KEYS = ['purpose', 'process', 'phenomenon', 'conclusion', 'cautions'];
 const VALID_INTERACTION_KINDS = [
   'equipment-click',
@@ -89,6 +90,17 @@ export function validateContent(content) {
         '声明 visualMode="schematic-only" 时必须填写不少于 6 字的理由（物理/生物/化学实体器材实验严禁使用纯示意图模式）',
         '改为默认写实模式并配置 equipmentAssets，或如实说明纯抽象示意图场景'
       ));
+    }
+    if (meta.engines !== undefined) {
+      if (!Array.isArray(meta.engines) || meta.engines.some(e => typeof e !== 'string' || VALID_ENGINES.indexOf(e) === -1)) {
+        issues.push(makeIssue(
+          'META_ENGINES',
+          'S1',
+          'meta.engines',
+          `meta.engines 必须是已注册引擎名数组（允许值：${VALID_ENGINES.join(' | ')}）`,
+          '检查 template/engines/ 中已注册的可复用引擎名称'
+        ));
+      }
     }
 
     // 1.1 教研适配元数据校验（学段、学科、变量控制）

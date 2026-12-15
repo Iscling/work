@@ -227,10 +227,12 @@ node tools/validate.mjs <experiment-id>
   - `onResetStep(taskId, substepId)` / `onResetExperiment()`（彻底清状态、清定时器、清画布，不弹成功 Toast）
 
 - **锁定壳提供给 Stage 的 `api` 方法**：
-  - 流程与面板：`api.completeSubstep(substepId?)`、`api.setFlowButton({ visible, mode: 'next'|'finish', disabled })`、`api.updateTaskContent(taskId, { description?, infoBlock?, tableBlock? })`、`api.reportDirty(true|false)`
+  - 流程与面板：`api.completeSubstep(substepId?)`、`api.setFlowButton({ visible, mode: 'next'|'finish', disabled })`、`api.updateTaskContent(taskId, { description?, infoBlock?, tableBlock? })`、`api.reportDirty(true|false)`、`api.enterCompletedState(summaryOverride?)`
   - 控件与提示：`api.setTopToggles([...])`、`api.setBottomActions([...], { sequential })`、`api.setBottomWidget(domNode)`、`api.toast({ message, priority: 'hint'|'feedback', tone: 'info'|'success'|'danger' })`、`api.clearToast()`
+  - 探究与记录：`api.trials.{record,list,count,clear,toTableBlock}`、`api.inquiry.{setPrediction,getPrediction,renderPredict,createCounterGuard,renderEvidenceChoice}`
   - 交互与素材：`api.registerDraggable(...)`、`api.setActiveDropTarget(...)`、`api.setGuideTarget(...)`、`api.syncObserverLabel(id, spec | null)`、`api.asset(filename)`
   - 时钟与状态：`api.isReducedMotion()`、`api.getViewport()`、`api.after(fn, ms)` / `api.cancelAfter(id)` / `api.now()`（所有推演定时必须走 `api.after` 且单次 `<= 10000 ms`）
+  - **可选公共交互引擎（`meta.engines` 按需注入）**：在 `content.json` 的 `meta.engines` 中声明 `["variable-lab"]` 或 `["lens", "turntable-anatomy"]`，`build.mjs` 自动从 `template/engines/` 按需内联，避免各实验重复复制引擎代码。
 
 #### Stage 2 编写中必查明细（对应 `task-experiment-design` 细节条款）
 - 逐状态核查：初始态、操作中、完成态、禁用/启用、长文案、弹窗、窗口缩放（`960 / 1280 / 760`）、侧栏展开/收起，仅对**同时可见**的控件做避让，绝不为隐藏控件占位。
@@ -272,7 +274,7 @@ node tools/validate.mjs <experiment-id>
 | `npm run validate -- <id>` | 校验 `content.json` 契约与教研语义告警 | `0`=通过，`1`=存在阻断项 |
 | `python3 tools/prepare-asset.py --in ... --out ... --mode <opaque\|glass\|rect>` | 棚拍原图去白底裁边并转透明 WebP | `resources/<id>/assets/*.webp` |
 | `npm run review-assets -- <id>` | 生成 AI 器材素材科学复核拼图板（红线 10） | `reports/<id>/assets-review-sheet.png` |
-| `npm run build -- <id> [--external-assets]` | 确定性组装离线单文件 HTML 并同步打包根目录平铺 ZIP（同时检测未引用冗余素材） | `dist/<id>/index.html` + `dist/<id>/<id>.zip`（外置模式含 `dist/<id>/assets/`） |
+| `npm run build -- <id> [--inline]` | 确定性构建离线产物并同步打包根目录平铺 ZIP（默认外置 `assets/` 适配平台 ZIP 上传、无 Base64 膨胀；传 `--inline` 产出单文件 HTML） | `dist/<id>/index.html` + `dist/<id>/assets/` + `dist/<id>/<id>.zip` |
 | `npm run verify -- <id> [--no-capture]` | 一键跑满 G1–G8（含 ZIP 验包与过程截图）+ 4 视口截图 + 素材拼图板 + 教研自查单 | `reports/<id>/{acceptance-report.json,pedagogy-review.md,assets-review-sheet.png,shots/*.png}` |
 | `npm run build:all` / `npm run verify:all` | 一键批量构建或全仓 8 门回归所有 `resources/*` 实验（改动 `template/` 或 `tools/` 后必跑） | 全仓汇总表与零回归退出码 |
 | `npm test` | 跑工作流自身单测（9 组）+ 20 项负向门禁回归自测 | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |

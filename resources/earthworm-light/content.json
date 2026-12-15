@@ -21,6 +21,7 @@
     "resetMode": "experiment",
     "hierarchyMode": "single",
     "visualMode": "photorealistic",
+    "engines": ["variable-lab"],
     "showBackButton": true
   },
   "equipmentAssets": [

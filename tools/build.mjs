@@ -1,15 +1,35 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, readdirSync, statSync, rmSync } from 'fs';
 import { resolve, join, extname } from 'path';
-import { ROOT_DIR, assertMinNodeVersion } from './lib/common.mjs';
+import { ROOT_DIR, assertMinNodeVersion, stripJsComments } from './lib/common.mjs';
 import { validateContent } from './lib/content-validator.mjs';
 import { packDistDirectory } from './lib/zip-pack.mjs';
 
+const ENGINE_DEPS = {
+  'turntable-anatomy': ['lens']
+};
+
+function resolveEngines(meta) {
+  const raw = meta && Array.isArray(meta.engines) ? meta.engines : [];
+  const ordered = [];
+  const seen = new Set();
+  function add(name) {
+    if (!name || seen.has(name)) return;
+    const deps = ENGINE_DEPS[name] || [];
+    for (const d of deps) add(d);
+    seen.add(name);
+    ordered.push(name);
+  }
+  for (const name of raw) add(name);
+  return ordered;
+}
+
 function parseArgs(argv) {
-  const res = { id: null, outDir: null, externalAssets: false };
+  const res = { id: null, outDir: null, externalAssets: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--out' && argv[i + 1]) res.outDir = argv[++i];
+    else if (a === '--inline' || a === '--inline-assets') res.externalAssets = false;
     else if (a === '--external-assets') res.externalAssets = true;
     else if (!a.startsWith('--') && !res.id) res.id = a;
   }
@@ -88,8 +108,25 @@ export function buildExperiment(expId, opts = {}) {
   const shellJs = readFileSync(join(tplDir, 'runtime', 'tx-shell.js'), 'utf8');
   const stageJs = readFileSync(stageJsPath, 'utf8');
 
-  // 防止动态 createElement('style') 绕过 CSS94 静态门禁
-  if (/createElement\s*\(\s*['"]style['"]\s*\)/i.test(stageJs)) {
+  // 按 meta.engines 声明按需注入 template/engines/<name>.js（零侵入、零多余体积）
+  const engineNames = resolveEngines(content.meta);
+  const engineBlocks = [];
+  for (const engName of engineNames) {
+    const engPath = join(tplDir, 'engines', `${engName}.js`);
+    if (!existsSync(engPath)) {
+      throw new Error(`找不到声明的公共交互引擎: ${engPath}`);
+    }
+    const engJs = readFileSync(engPath, 'utf8');
+    if (/createElement\s*\(\s*['"]style['"]\s*\)/i.test(stripJsComments(engJs))) {
+      throw new Error(`引擎 ${engName}.js 禁止使用 document.createElement("style") 动态注入样式`);
+    }
+    guardInlineTag(`engines/${engName}.js`, engJs, 'script');
+    engineBlocks.push(`\n  <script id="tx-engine-${engName}">\n${engJs}\n  </script>`);
+  }
+  const engineScriptsHtml = engineBlocks.join('');
+
+  // 防止动态 createElement('style') 绕过 CSS94 静态门禁（先剥离注释，与 G2 口径一致）
+  if (/createElement\s*\(\s*['"]style['"]\s*\)/i.test(stripJsComments(stageJs))) {
     throw new Error('stage.js 禁止使用 document.createElement("style") 动态注入样式；请将样式统一写入 stage.css');
   }
 
@@ -99,15 +136,21 @@ export function buildExperiment(expId, opts = {}) {
   guardInlineTag('stage.css', stageCss, 'style');
   guardInlineTag('stage.js', stageJs, 'script');
 
+  // 平台实际上传 .zip 包：默认外置 assets/（去除 33% Base64 膨胀）；传 --inline / { externalAssets: false } 可切单文件内联
+  const useExternalAssets = opts.inlineAssets === true
+    ? false
+    : (opts.externalAssets !== undefined ? Boolean(opts.externalAssets) : true);
+
   const outDir = opts.outDir ? resolve(opts.outDir) : resolve(ROOT_DIR, 'dist', expId);
   mkdirSync(outDir, { recursive: true });
-  if (!opts.externalAssets && existsSync(join(outDir, 'assets'))) {
+  // 每次构建先清理旧 assets/，避免删除素材或切换模式时残留旧文件混入 ZIP
+  if (existsSync(join(outDir, 'assets'))) {
     rmSync(join(outDir, 'assets'), { recursive: true, force: true });
   }
 
   const guidePngPath = join(tplDir, 'assets', 'guide-hand.png');
   let guideHandUri;
-  if (opts.externalAssets) {
+  if (useExternalAssets) {
     mkdirSync(join(outDir, 'assets'), { recursive: true });
     cpSync(guidePngPath, join(outDir, 'assets', 'guide-hand.png'));
     guideHandUri = './assets/guide-hand.png';
@@ -136,7 +179,7 @@ export function buildExperiment(expId, opts = {}) {
       const mime = MIME_BY_EXT[extname(name).toLowerCase()];
       if (!mime) continue;
       bundledFiles.push(name);
-      if (opts.externalAssets) {
+      if (useExternalAssets) {
         mkdirSync(join(outDir, 'assets'), { recursive: true });
         cpSync(fullPath, join(outDir, 'assets', name));
         assetsMap[name] = `./assets/${name}`;
@@ -170,6 +213,7 @@ export function buildExperiment(expId, opts = {}) {
     .replace('{{RUNTIME_DRAG_JS}}', () => dragJs)
     .replace('{{RUNTIME_GUIDE_JS}}', () => guideJs)
     .replace('{{RUNTIME_SHELL_JS}}', () => shellJs)
+    .replace('{{ENGINE_SCRIPTS}}', () => engineScriptsHtml)
     .replace('{{STAGE_JS}}', () => stageJs);
 
   const outHtmlPath = join(outDir, 'index.html');
@@ -186,6 +230,8 @@ export function buildExperiment(expId, opts = {}) {
     zipBytes: zipInfo.bytes,
     zipEntries: zipInfo.entryNames,
     unusedAssets,
+    engines: engineNames,
+    externalAssets: useExternalAssets,
     hierarchyMode: validation.computedHierarchy,
     resetMode: content.meta.resetMode
   };
@@ -195,19 +241,20 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
   assertMinNodeVersion();
   const args = parseArgs(process.argv.slice(2));
   if (!args.id) {
-    console.error('用法: node tools/build.mjs <experiment-id> [--out <目录>] [--external-assets]');
+    console.error('用法: node tools/build.mjs <experiment-id> [--out <目录>] [--inline]');
     process.exit(2);
   }
   try {
     const res = buildExperiment(args.id, args);
+    const modeLabel = res.externalAssets ? 'ZIP外置资源' : '单文件内联';
     console.log(
-      `构建完成: ${res.outHtmlPath} (${(res.bytes / 1024).toFixed(1)} KB) + ZIP包: ${res.outZipPath} (${(res.zipBytes / 1024).toFixed(1)} KB, 层级: ${res.hierarchyMode}, resetMode: ${res.resetMode})`
+      `构建完成(${modeLabel}): ${res.outHtmlPath} (${(res.bytes / 1024).toFixed(1)} KB) + ZIP包: ${res.outZipPath} (${(res.zipBytes / 1024).toFixed(1)} KB, 层级: ${res.hierarchyMode}, resetMode: ${res.resetMode}${res.engines.length ? `, 引擎: ${res.engines.join('+')}` : ''})`
     );
     if (res.unusedAssets.length > 0) {
       console.warn(`  ! 警告: 检测到 ${res.unusedAssets.length} 个未在 equipmentAssets 或舞台脚本中引用的冗余素材（${res.unusedAssets.join(', ')}），建议清理以减小包体积`);
     }
-    if (!args.externalAssets && res.bytes > 800 * 1024) {
-      console.warn(`  ! 提示: 内联单文件 HTML 已达 ${(res.bytes / 1024).toFixed(1)} KB（> 800 KB）；若通过 .zip 上传平台，可加 --external-assets 去除 Base64 体积膨胀`);
+    if (!res.externalAssets && res.bytes > 800 * 1024) {
+      console.warn(`  ! 提示: 内联单文件 HTML 已达 ${(res.bytes / 1024).toFixed(1)} KB（> 800 KB）；平台上传 ZIP 建议去掉 --inline 改用默认外置资源模式`);
     }
     process.exit(0);
   } catch (err) {

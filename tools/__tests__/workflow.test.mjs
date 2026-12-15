@@ -152,10 +152,11 @@ test('content-validator: 教研标准报告单 summary.report、防自由探索�
   assert.equal(rFree.valid, false);
   assert.ok(rFree.issues.some(i => i.code === 'PEDAGOGY_NO_FREE_EXPLORE'));
 
-  // 非法学段 / 非法 report 字段 / 未支持的实验类型 / 单卡堆叠双数据块阻断
+  // 非法学段 / 非法 report 字段 / 未支持的实验类型 / 非法引擎 / 单卡堆叠双数据块阻断
   const badGrade = JSON.parse(JSON.stringify(ped));
   badGrade.meta.gradeBand = 'college';
   badGrade.meta.experimentType = 'free-lab';
+  badGrade.meta.engines = ['unknown-engine'];
   badGrade.summary.report.extraBadKey = '未知槽位';
   badGrade.tasks[0].infoBlock = { title: '状态', items: [{ value: '正常' }] };
   badGrade.tasks[0].tableBlock = { columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], rows: [] };
@@ -163,6 +164,7 @@ test('content-validator: 教研标准报告单 summary.report、防自由探索�
   assert.equal(rBadGrade.valid, false);
   assert.ok(rBadGrade.issues.some(i => i.code === 'META_GRADE_BAND'));
   assert.ok(rBadGrade.issues.some(i => i.code === 'UNSUPPORTED_EXPERIMENT_TYPE'));
+  assert.ok(rBadGrade.issues.some(i => i.code === 'META_ENGINES'));
   assert.ok(rBadGrade.issues.some(i => i.code === 'SUMMARY_REPORT_KEY'));
   assert.ok(rBadGrade.issues.some(i => i.code === 'TASK_CARD_OVERLOAD'));
 
@@ -251,9 +253,10 @@ test('stripJsComments & stripCssComments: 剥离注释同时保留行号与字�
   assert.ok(strippedCss.includes('#3C94FF'));
 });
 
-test('buildExperiment: 构建完全确定性（HTML 与根目录平铺 ZIP 二次构建字节均完全一致）', () => {
+test('buildExperiment: 构建完全确定性（默认 ZIP 外置资源模式与按需引擎注入）', () => {
   const dir1 = mkdtempSync(join(tmpdir(), 'science-lab-det1-'));
   const dir2 = mkdtempSync(join(tmpdir(), 'science-lab-det2-'));
+  const dirAs = mkdtempSync(join(tmpdir(), 'science-lab-eng-'));
   try {
     const r1 = buildExperiment('woodlouse-light', { outDir: dir1 });
     const r2 = buildExperiment('woodlouse-light', { outDir: dir2 });
@@ -261,36 +264,50 @@ test('buildExperiment: 构建完全确定性（HTML 与根目录平铺 ZIP 二�
     const h2 = readFileSync(r2.outHtmlPath);
     assert.ok(h1.equals(h2));
     assert.ok(h1.toString('utf8').includes('data-reset-mode="experiment"'));
-    assert.ok(h1.toString('utf8').includes('data:image/png;base64,'));
+    assert.ok(h1.toString('utf8').includes('./assets/guide-hand.png'));
+    assert.equal(h1.toString('utf8').includes('tx-engine-'), false);
 
-    // 同步产出的 <id>.zip 字节级确定性 + 根目录平铺校验
+    // 同步产出的 <id>.zip 字节级确定性 + 根目录平铺（index.html + assets/*）校验
     assert.ok(existsSync(r1.outZipPath));
     assert.ok(r1.outZipPath.endsWith('woodlouse-light.zip'));
     const z1 = readFileSync(r1.outZipPath);
     const z2 = readFileSync(r2.outZipPath);
     assert.ok(z1.equals(z2));
     const entries = readZipBuffer(z1);
-    assert.deepEqual(Array.from(entries.keys()), ['index.html']);
+    assert.ok(entries.has('index.html'));
+    assert.ok(entries.has('assets/guide-hand.png'));
+    assert.ok(entries.has('assets/woodlouse.webp'));
     assert.ok(entries.get('index.html').data.equals(h1));
     assert.equal(runG1(r1.outHtmlPath, { expId: 'woodlouse-light', requireZip: true }).status, 'PASS');
+
+    // 按需引擎注入（animal-skeletons 自动按 lens -> turntable-anatomy 顺序注入）
+    const rAs = buildExperiment('animal-skeletons', { outDir: dirAs });
+    const hAs = readFileSync(rAs.outHtmlPath, 'utf8');
+    const lensPos = hAs.indexOf('id="tx-engine-lens"');
+    const ttPos = hAs.indexOf('id="tx-engine-turntable-anatomy"');
+    assert.ok(lensPos > 0 && ttPos > lensPos);
+    assert.equal(runG1(rAs.outHtmlPath, { expId: 'animal-skeletons', requireZip: true }).status, 'PASS');
   } finally {
     rmSync(dir1, { recursive: true, force: true });
     rmSync(dir2, { recursive: true, force: true });
+    rmSync(dirAs, { recursive: true, force: true });
   }
 });
 
-test('buildExperiment(--external-assets): 外置资源模式 ZIP 同级含 assets/ 且切回内联自动清理', () => {
+test('buildExperiment(--inline): 单文件内联模式切回自动清理旧 assets/ 且 ZIP 仅含根目录 index.html', () => {
   const dir = mkdtempSync(join(tmpdir(), 'science-lab-extzip-'));
   try {
-    const extRes = buildExperiment('woodlouse-light', { outDir: dir, externalAssets: true });
+    // 默认 ZIP 外置资源模式
+    const extRes = buildExperiment('woodlouse-light', { outDir: dir });
     const extEntries = readZipBuffer(readFileSync(extRes.outZipPath));
     assert.ok(extEntries.has('index.html'));
     assert.ok(extEntries.has('assets/guide-hand.png'));
     assert.ok(extEntries.has('assets/woodlouse.webp'));
     assert.equal(runG1(extRes.outHtmlPath, { expId: 'woodlouse-light', requireZip: true }).status, 'PASS');
 
-    // 切回默认单文件内联模式后，旧 assets/ 自动清除，ZIP 仅含根目录 index.html
-    const inlineRes = buildExperiment('woodlouse-light', { outDir: dir });
+    // 切到 --inline 单文件内联模式后，旧 assets/ 自动清除，HTML 含 Base64 且 ZIP 仅含根目录 index.html
+    const inlineRes = buildExperiment('woodlouse-light', { outDir: dir, inlineAssets: true });
+    assert.ok(readFileSync(inlineRes.outHtmlPath, 'utf8').includes('data:image/png;base64,'));
     const inlineEntries = readZipBuffer(readFileSync(inlineRes.outZipPath));
     assert.deepEqual(Array.from(inlineEntries.keys()), ['index.html']);
     assert.equal(runG1(inlineRes.outHtmlPath, { expId: 'woodlouse-light', requireZip: true }).status, 'PASS');

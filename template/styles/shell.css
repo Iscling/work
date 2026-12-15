@@ -1245,6 +1245,130 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   color: var(--system-gray-3);
 }
 
+/* 底部猜想与证据辨析探究控件（供 api.inquiry.renderPredict / renderEvidenceChoice 复用） */
+.tx-inquiry-box {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 1px 3px 1px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--system-gray-6);
+  border: 1px solid var(--system-gray-divider);
+  box-shadow: 0 2px 8px rgba(11, 18, 36, 0.06);
+}
+
+.tx-inquiry-box.is-no-prompt {
+  padding: 1px 3px;
+}
+
+.tx-inquiry-prompt {
+  flex: 0 0 auto;
+  margin-right: 10px;
+  font-size: var(--text-xs);
+  line-height: 18px;
+  font-weight: var(--font-weight-bold);
+  color: var(--system-gray-1);
+  white-space: nowrap;
+}
+
+.tx-choice-group {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+}
+
+.tx-choice-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  margin-left: 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--system-gray-divider);
+  background: var(--surface);
+  color: var(--system-gray-2);
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.tx-choice-btn:first-child {
+  margin-left: 0;
+}
+
+.tx-choice-btn:not(:disabled):hover {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+}
+
+.tx-choice-btn:disabled {
+  background: var(--system-gray-6);
+  border-color: var(--system-gray-divider);
+  color: var(--system-gray-disabled);
+}
+
+.tx-choice-btn.is-selected,
+.tx-choice-btn[aria-pressed="true"] {
+  border-color: var(--system-blue);
+  background: var(--system-blue-light);
+  color: var(--system-blue);
+  box-shadow: inset 0 0 0 1px var(--system-blue);
+}
+
+.tx-choice-btn.is-correct,
+.tx-choice-btn.is-correct:not(:disabled):hover {
+  border-color: var(--color-success);
+  background: var(--task-state-complete-bg);
+  color: var(--color-success);
+  box-shadow: inset 0 0 0 1px var(--color-success);
+}
+
+.tx-choice-btn.is-wrong,
+.tx-choice-btn.is-wrong:not(:disabled):hover {
+  border-color: var(--color-danger);
+  background: rgba(252, 81, 85, 0.10);
+  color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+
+.tx-choice-icon {
+  width: 14px;
+  height: 14px;
+  margin-right: 4px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tx-choice-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.tx-trial-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--radius-pill);
+  background: var(--system-blue-light);
+  border: 1px solid rgba(60, 148, 255, 0.24);
+  color: var(--system-blue);
+  font-size: var(--text-xs);
+  line-height: 1;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
 /* 响应式窄屏适配（900-959px / 760-899px） */
 @media (max-width: 959px) {
   .main-layout {

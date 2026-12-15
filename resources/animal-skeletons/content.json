@@ -12,6 +12,7 @@
     "resetMode": "experiment",
     "hierarchyMode": "single",
     "visualMode": "photorealistic",
+    "engines": ["lens", "turntable-anatomy"],
     "showBackButton": true
   },
   "equipmentAssets": [
