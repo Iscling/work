@@ -8,7 +8,9 @@ import {
   stripJsComments,
   stripCssComments,
   loadPlaywright,
-  toFileUrl
+  toFileUrl,
+  getPythonCandidates,
+  detectPython3
 } from '../lib/common.mjs';
 import { validateContent } from '../lib/content-validator.mjs';
 import { buildExperiment, findUnusedAssets } from '../build.mjs';
@@ -331,6 +333,17 @@ test('doctor: 环境缺失时按平台输出对应安装命令，且当前开发
   );
   assert.ok(partialWin.fixCommands.includes('npx playwright install chromium'));
   assert.ok(partialWin.fixCommands.includes('python -m pip install pillow'));
+
+  // 跨平台 Python 3 探测候选：Windows 优先 python / py -3，避免误撞商店占位 python3.exe
+  const winCands = getPythonCandidates('win32');
+  assert.deepEqual(winCands.map(c => `${c.bin}${c.prefixArgs.length ? ' ' + c.prefixArgs.join(' ') : ''}`), ['python', 'py -3', 'python3']);
+  assert.deepEqual(getPythonCandidates('darwin').map(c => c.bin), ['python3']);
+  const hostPy = detectPython3();
+  assert.ok(hostPy && /^Python\s+3\./i.test(hostPy.version));
+
+  // 素材核验拼图板需包含 Windows 常见中文字体，避免中文标注回退乱码
+  const reviewSheetSrc = readFileSync(resolve(ROOT_DIR, 'tools', 'make-asset-review-sheet.py'), 'utf8');
+  assert.ok(reviewSheetSrc.includes('msyh.ttc') && reviewSheetSrc.includes('simhei.ttf'));
 
   // 当前机器真实探测应全绿就绪
   const realReport = await checkEnvironment();

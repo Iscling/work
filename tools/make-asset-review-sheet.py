@@ -12,21 +12,31 @@ import sys
 try:
     from PIL import Image, ImageDraw, ImageFont
 except ImportError:
+    pip_cmd = "python -m pip install pillow" if os.name == "nt" else "python3 -m pip install pillow"
     sys.stderr.write(
         "[环境未就绪] 缺少 Python 图像处理库 Pillow (PIL)，无法生成红线 10 素材复核拼图板。\n"
         "请先执行安装命令：\n"
-        "  python3 -m pip install pillow\n"
-        "（安装后可运行 npm run doctor 检查全套环境是否就绪）\n"
+        "  %s\n"
+        "（安装后可运行 npm run doctor 检查全套环境是否就绪）\n" % pip_cmd
     )
     sys.exit(2)
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_WIN_FONTS = os.path.join(os.environ.get('WINDIR', r'C:\Windows'), 'Fonts')
 
 FONT_CANDIDATES = [
+    # macOS
     '/System/Library/Fonts/Hiragino Sans GB.ttc',
     '/System/Library/Fonts/STHeiti Medium.ttc',
     '/System/Library/Fonts/PingFang.ttc',
     '/System/Library/Fonts/Arial Unicode.ttf',
+    # Windows
+    os.path.join(_WIN_FONTS, 'msyh.ttc'),
+    os.path.join(_WIN_FONTS, 'msyhbd.ttc'),
+    os.path.join(_WIN_FONTS, 'simhei.ttf'),
+    os.path.join(_WIN_FONTS, 'simsun.ttc'),
+    os.path.join(_WIN_FONTS, 'Deng.ttf'),
+    # Linux
     '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
     '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
 ]
@@ -107,7 +117,7 @@ def main():
         print('SKIP: %s 为纯示意图模式或无写实器材清单，无需生成素材核验板' % args.exp_id)
         sys.exit(0)
 
-    out_path = args.out or os.path.join(ROOT_DIR, 'reports', args.exp_id, 'assets-review-sheet.png')
+    out_path = os.path.abspath(args.out or os.path.join(ROOT_DIR, 'reports', args.exp_id, 'assets-review-sheet.png'))
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
 
     cols = 3 if len(assets_list) >= 5 else max(1, min(len(assets_list), 2))

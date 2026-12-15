@@ -2,6 +2,8 @@ import { readFileSync, existsSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { pathToFileURL, fileURLToPath } from 'url';
 import { createHash } from 'crypto';
+import { spawnSync } from 'child_process';
+import { platform } from 'os';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = resolve(HERE, '..', '..');
@@ -205,5 +207,35 @@ export function resolveDistHtml(targetArg) {
   if (existsSync(resolve(p, 'index.html'))) return resolve(p, 'index.html');
   const distPath = resolve(ROOT_DIR, 'dist', targetArg, 'index.html');
   if (existsSync(distPath)) return distPath;
+  return null;
+}
+
+/**
+ * 跨平台 Python 3 可执行命令候选列表（Windows 优先 python / py -3，规避商店占位 python3.exe 误触发）
+ */
+export function getPythonCandidates(osPlatform = platform()) {
+  if (osPlatform === 'win32') {
+    return [
+      { bin: 'python', prefixArgs: [] },
+      { bin: 'py', prefixArgs: ['-3'] },
+      { bin: 'python3', prefixArgs: [] }
+    ];
+  }
+  return [{ bin: 'python3', prefixArgs: [] }];
+}
+
+/**
+ * 探测当前机器可用的 Python 3 解释器（返回 { bin, prefixArgs, version } 或 null）
+ */
+export function detectPython3(osPlatform = platform()) {
+  for (const cand of getPythonCandidates(osPlatform)) {
+    const res = spawnSync(cand.bin, [...cand.prefixArgs, '--version'], { encoding: 'utf8', timeout: 5000 });
+    if (!res.error && res.status === 0) {
+      const text = (res.stdout || res.stderr || '').trim();
+      if (/Python\s+3\./i.test(text)) {
+        return { bin: cand.bin, prefixArgs: cand.prefixArgs, version: text };
+      }
+    }
+  }
   return null;
 }

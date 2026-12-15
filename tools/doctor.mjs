@@ -12,7 +12,7 @@
 import { existsSync } from 'fs';
 import { spawnSync } from 'child_process';
 import { platform } from 'os';
-import { loadPlaywright } from './lib/common.mjs';
+import { loadPlaywright, detectPython3 } from './lib/common.mjs';
 
 export const MIN_NODE_MAJOR = 18;
 export const MIN_NODE_MINOR = 17;
@@ -161,20 +161,6 @@ export function evaluateEnvironmentChecks(probes, osPlatform = platform()) {
   };
 }
 
-function detectPython3() {
-  const candidates = platform() === 'win32' ? ['python3', 'python'] : ['python3'];
-  for (const bin of candidates) {
-    const res = spawnSync(bin, ['--version'], { encoding: 'utf8', timeout: 5000 });
-    if (!res.error && res.status === 0) {
-      const text = (res.stdout || res.stderr || '').trim();
-      if (/Python\s+3\./i.test(text)) {
-        return { bin, version: text };
-      }
-    }
-  }
-  return null;
-}
-
 /**
  * 探测本机真实环境依赖
  */
@@ -238,7 +224,7 @@ export async function checkEnvironment(opts = {}) {
       probes.pythonVersion = py.version;
       const pilRes = spawnSync(
         py.bin,
-        ['-c', 'import PIL, PIL.features; print(PIL.__version__ + "|" + ("1" if PIL.features.check("webp") else "0"))'],
+        [...py.prefixArgs, '-c', 'import PIL, PIL.features; print(PIL.__version__ + "|" + ("1" if PIL.features.check("webp") else "0"))'],
         { encoding: 'utf8', timeout: 8000 }
       );
       if (!pilRes.error && pilRes.status === 0) {

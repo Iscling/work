@@ -22,11 +22,12 @@ from collections import deque
 try:
     from PIL import Image
 except ImportError:
+    pip_cmd = "python -m pip install pillow" if os.name == "nt" else "python3 -m pip install pillow"
     sys.stderr.write(
         "[环境未就绪] 缺少 Python 图像处理库 Pillow (PIL)，无法执行写实器材透明抠图。\n"
         "请先执行安装命令：\n"
-        "  python3 -m pip install pillow\n"
-        "（安装后可运行 npm run doctor 检查全套环境是否就绪）\n"
+        "  %s\n"
+        "（安装后可运行 npm run doctor 检查全套环境是否就绪）\n" % pip_cmd
     )
     sys.exit(2)
 
@@ -159,11 +160,12 @@ def save_output(img, out_path, quality=86):
             except FileNotFoundError:
                 if os.path.exists(tmp_png):
                     os.remove(tmp_png)
+                pip_cmd = "python -m pip install --upgrade pillow" if os.name == "nt" else "python3 -m pip install --upgrade pillow"
                 sys.stderr.write(
                     "[环境未就绪] 当前 Pillow 未启用 WebP 编码且系统未安装 cwebp，无法导出 .webp 素材。\n"
                     "请任选以下一种方式修复：\n"
-                    "  1) 升级 Pillow（自带 libwebp）：python3 -m pip install --upgrade pillow\n"
-                    "  2) 安装系统 cwebp 工具：macOS 执行 brew install webp / Ubuntu 执行 sudo apt-get install -y webp\n"
+                    "  1) 升级 Pillow（自带 libwebp）：%s\n"
+                    "  2) 安装系统 cwebp 工具：macOS 执行 brew install webp / Ubuntu 执行 sudo apt-get install -y webp\n" % pip_cmd
                 )
                 sys.exit(2)
             finally:

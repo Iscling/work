@@ -75,7 +75,7 @@ for (const id of expIds) {
 
   const verifyArgs = [resolve(ROOT_DIR, 'tools', 'verify-all.mjs'), id];
   if (noCapture) verifyArgs.push('--no-capture');
-  const run = spawnSync('node', verifyArgs, { encoding: 'utf8', env: process.env, timeout: 180000 });
+  const run = spawnSync(process.execPath, verifyArgs, { encoding: 'utf8', env: process.env, timeout: 180000 });
   const combined = `${run.stdout || ''}\n${run.stderr || ''}`.trim();
   const anchorLine = combined.split('\n').reverse().find((l) => l.includes('RESULT=')) || '';
   const m = anchorLine.match(/RESULT=([A-Z_]+)/);

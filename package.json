@@ -16,7 +16,7 @@
     "verify": "node tools/verify-all.mjs",
     "verify:all": "node tools/run-all.mjs verify",
     "capture": "node tools/capture-review.mjs",
-    "review-assets": "python3 tools/make-asset-review-sheet.py",
+    "review-assets": "node tools/review-assets.mjs",
     "self-test": "node tools/self-test/run-self-test.mjs",
     "test": "node --test tools/__tests__/*.test.mjs && node tools/self-test/run-self-test.mjs"
   },

@@ -11,7 +11,8 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { resolve, basename, dirname } from 'path';
 import { spawnSync } from 'child_process';
-import { ROOT_DIR, loadPlaywright, resolveDistHtml } from './lib/common.mjs';
+import { platform } from 'os';
+import { ROOT_DIR, loadPlaywright, resolveDistHtml, detectPython3 } from './lib/common.mjs';
 import { checkEnvironment } from './doctor.mjs';
 import { runG1 } from './gates/g1-static-contract.mjs';
 import { generatePedagogyReview } from './lib/pedagogy-review.mjs';
@@ -161,14 +162,18 @@ const assetSheetScript = resolve(ROOT_DIR, 'tools', 'make-asset-review-sheet.py'
 const resContentPath = resolve(ROOT_DIR, 'resources', expId, 'content.json');
 if (cfgObj && cfgObj.meta && cfgObj.meta.visualMode !== 'schematic-only' && existsSync(assetSheetScript) && existsSync(resContentPath)) {
   const candidateOut = resolve(reportDir, 'assets-review-sheet.png');
-  const pyRun = spawnSync('python3', [assetSheetScript, expId, '--out', candidateOut], { encoding: 'utf8', timeout: 30000 });
-  if (pyRun.error && pyRun.error.code === 'ENOENT') {
-    reviewItems.push('未检测到 python3，已跳过素材核验拼图板生成（请先安装 Python 3 与 Pillow：python3 -m pip install pillow，可运行 npm run doctor 自检）');
-  } else if (pyRun.status === 0 && existsSync(candidateOut)) {
-    assetSheetPath = candidateOut;
-  } else if (pyRun.status !== 0) {
-    const errText = (pyRun.stderr || pyRun.stdout || '').trim().replace(/\s+/g, ' ');
-    reviewItems.push(`素材科学复核拼图板未生成（${errText || '退出码 ' + pyRun.status}）— 可运行 npm run doctor 检查 Python 3 / Pillow 环境`);
+  const py = detectPython3();
+  if (!py) {
+    const pipHint = platform() === 'win32' ? 'python -m pip install pillow' : 'python3 -m pip install pillow';
+    reviewItems.push(`未检测到 Python 3，已跳过素材核验拼图板生成（请先安装 Python 3 与 Pillow：${pipHint}，可运行 npm run doctor 自检）`);
+  } else {
+    const pyRun = spawnSync(py.bin, [...py.prefixArgs, assetSheetScript, expId, '--out', candidateOut], { encoding: 'utf8', timeout: 30000 });
+    if (pyRun.status === 0 && existsSync(candidateOut)) {
+      assetSheetPath = candidateOut;
+    } else if (pyRun.status !== 0) {
+      const errText = (pyRun.stderr || pyRun.stdout || '').trim().replace(/\s+/g, ' ');
+      reviewItems.push(`素材科学复核拼图板未生成（${errText || '退出码 ' + pyRun.status}）— 可运行 npm run doctor 检查 Python 3 / Pillow 环境`);
+    }
   }
 }
 

@@ -257,7 +257,7 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
   const beforePngs = new Set(readdirSync(shotsDir).filter(f => f.toLowerCase().endsWith('.png')));
   const runStartMs = Date.now() - 50;
 
-  const run = spawnSync('node', [verifyScript, htmlPath], {
+  const run = spawnSync(process.execPath, [verifyScript, htmlPath], {
     encoding: 'utf8',
     env: { ...process.env, TX_SHOTS_DIR: shotsDir },
     timeout: 120000
