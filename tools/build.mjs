@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, readdirSync, statSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, cpSync, readdirSync, statSync, rmSync } from 'fs';
 import { resolve, join, extname } from 'path';
-import { ROOT_DIR } from './lib/common.mjs';
+import { ROOT_DIR, assertMinNodeVersion } from './lib/common.mjs';
 import { validateContent } from './lib/content-validator.mjs';
+import { packDistDirectory } from './lib/zip-pack.mjs';
 
 function parseArgs(argv) {
   const res = { id: null, outDir: null, externalAssets: false };
@@ -85,6 +86,9 @@ export function buildExperiment(expId, opts = {}) {
 
   const outDir = opts.outDir ? resolve(opts.outDir) : resolve(ROOT_DIR, 'dist', expId);
   mkdirSync(outDir, { recursive: true });
+  if (!opts.externalAssets && existsSync(join(outDir, 'assets'))) {
+    rmSync(join(outDir, 'assets'), { recursive: true, force: true });
+  }
 
   const guidePngPath = join(tplDir, 'assets', 'guide-hand.png');
   let guideHandUri;
@@ -147,15 +151,23 @@ export function buildExperiment(expId, opts = {}) {
   const outHtmlPath = join(outDir, 'index.html');
   writeFileSync(outHtmlPath, finalHtml, 'utf8');
 
+  // 同步生成根目录平铺交付包 dist/<id>/<id>.zip（解压直接见 index.html，外置模式同级含 assets/）
+  const zipId = (content.meta && content.meta.id) || expId;
+  const zipInfo = packDistDirectory(outDir, `${zipId}.zip`);
+
   return {
     outHtmlPath,
+    outZipPath: zipInfo.zipPath,
     bytes: Buffer.byteLength(finalHtml, 'utf8'),
+    zipBytes: zipInfo.bytes,
+    zipEntries: zipInfo.entryNames,
     hierarchyMode: validation.computedHierarchy,
     resetMode: content.meta.resetMode
   };
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('build.mjs')) {
+  assertMinNodeVersion();
   const args = parseArgs(process.argv.slice(2));
   if (!args.id) {
     console.error('用法: node tools/build.mjs <experiment-id> [--out <目录>] [--external-assets]');
@@ -163,7 +175,9 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
   }
   try {
     const res = buildExperiment(args.id, args);
-    console.log(`构建完成: ${res.outHtmlPath} (${(res.bytes / 1024).toFixed(1)} KB, 层级: ${res.hierarchyMode}, resetMode: ${res.resetMode})`);
+    console.log(
+      `构建完成: ${res.outHtmlPath} (${(res.bytes / 1024).toFixed(1)} KB) + ZIP包: ${res.outZipPath} (${(res.zipBytes / 1024).toFixed(1)} KB, 层级: ${res.hierarchyMode}, resetMode: ${res.resetMode})`
+    );
     process.exit(0);
   } catch (err) {
     console.error('构建失败:', err.message);

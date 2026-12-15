@@ -8,6 +8,7 @@
     "node": ">=18.17.0"
   },
   "scripts": {
+    "doctor": "node tools/doctor.mjs",
     "init": "node tools/init-experiment.mjs",
     "validate": "node tools/validate.mjs",
     "build": "node tools/build.mjs",

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFileSync, existsSync } from 'fs';
-import { dirname, resolve, join } from 'path';
+import { readFileSync, existsSync, readdirSync, statSync } from 'fs';
+import { dirname, basename, resolve, join, posix } from 'path';
 import {
   ROOT_DIR,
   stripHtmlComments,
@@ -13,6 +13,7 @@ import {
   resolveDistHtml
 } from '../lib/common.mjs';
 import { validateContent } from '../lib/content-validator.mjs';
+import { readZipBuffer } from '../lib/zip-pack.mjs';
 import { createHash } from 'crypto';
 
 // 白名单状态符号（仅允许 8 枚安全字形，其余 emoji / 高位码位在学习机字体中可能变 tofu）
@@ -35,7 +36,24 @@ function findDisallowedEmoji(text) {
   return found;
 }
 
-export function runG1(htmlPath) {
+function listDiskAssets(assetsDir, relPrefix = 'assets') {
+  const files = new Map();
+  if (!existsSync(assetsDir) || !statSync(assetsDir).isDirectory()) return files;
+  for (const name of readdirSync(assetsDir).sort()) {
+    if (name.startsWith('.') || name === 'Thumbs.db' || name.toLowerCase().endsWith('.zip')) continue;
+    const full = join(assetsDir, name);
+    const st = statSync(full);
+    const rel = posix.join(relPrefix, name);
+    if (st.isDirectory()) {
+      for (const [k, v] of listDiskAssets(full, rel)) files.set(k, v);
+    } else if (st.isFile()) {
+      files.set(rel, readFileSync(full));
+    }
+  }
+  return files;
+}
+
+export function runG1(htmlPath, opts = {}) {
   const issues = [];
   if (!htmlPath || !existsSync(htmlPath)) {
     return {
@@ -46,8 +64,10 @@ export function runG1(htmlPath) {
     };
   }
 
-  const rawHtml = readFileSync(htmlPath, 'utf8');
+  const rawHtmlBuf = readFileSync(htmlPath);
+  const rawHtml = rawHtmlBuf.toString('utf8');
   const cleanHtml = stripHtmlComments(rawHtml);
+  let parsedContent = null;
 
   // 1. 壳标记与基础文档声明
   const shellStarts = (rawHtml.match(/<!--\s*tx-task-experiment-shell-start\s*-->/g) || []).length;
@@ -143,6 +163,7 @@ export function runG1(htmlPath) {
   } else {
     try {
       const parsed = JSON.parse(contentMatch[1]);
+      parsedContent = parsed;
       const v = validateContent(parsed);
       if (!v.valid) {
         for (const iss of v.issues) issues.push(iss);
@@ -257,10 +278,97 @@ export function runG1(htmlPath) {
     }
   }
 
+  // 7. 最终交付包 dist/<id>/<id>.zip 完整性与根目录平铺校验（真实产物默认必检）
+  const shouldCheckZip = opts.requireZip !== undefined ? Boolean(opts.requireZip) : basename(htmlPath) === 'index.html';
+  if (shouldCheckZip) {
+    const outDir = dirname(htmlPath);
+    const zipId = opts.expId || (parsedContent && parsedContent.meta && parsedContent.meta.id) || basename(outDir);
+    const zipPath = join(outDir, `${zipId}.zip`);
+    if (!existsSync(zipPath)) {
+      issues.push(makeIssue(
+        'G1_ZIP_MISSING',
+        'G1',
+        `dist/${zipId}/${zipId}.zip`,
+        `缺少最终交付压缩包: ${zipPath}`,
+        `运行 npm run build -- ${zipId} 同步生成 index.html 与 ${zipId}.zip`
+      ));
+    } else {
+      try {
+        const zipEntries = readZipBuffer(readFileSync(zipPath));
+        const rootIndex = zipEntries.get('index.html');
+        if (!rootIndex) {
+          issues.push(makeIssue(
+            'G1_ZIP_NO_ROOT_INDEX',
+            'G1',
+            `${zipId}.zip`,
+            `${zipId}.zip 根目录缺少 index.html（检测到条目: ${Array.from(zipEntries.keys()).slice(0, 5).join(', ') || '空'}）`,
+            '交付包必须根目录平铺，解压直接见 index.html，不得包一层顶层目录'
+          ));
+        } else if (!rootIndex.data.equals(rawHtmlBuf)) {
+          issues.push(makeIssue(
+            'G1_ZIP_INDEX_MISMATCH',
+            'G1',
+            `${zipId}.zip`,
+            `${zipId}.zip 内的 index.html 与磁盘 dist/${zipId}/index.html 字节不一致（疑似手改产物未重新构建）`,
+            `严禁直接手改 dist/，请改 resources/${zipId}/ 后重跑 npm run build -- ${zipId}`
+          ));
+        }
+
+        const diskAssets = listDiskAssets(join(outDir, 'assets'), 'assets');
+        for (const entryName of zipEntries.keys()) {
+          const isValidRootIndex = entryName === 'index.html';
+          const isValidAsset = entryName.startsWith('assets/') && !entryName.includes('..') && !entryName.split('/').some(seg => seg.startsWith('.') || seg === 'Thumbs.db') && !entryName.toLowerCase().endsWith('.zip');
+          if (!isValidRootIndex && !isValidAsset) {
+            issues.push(makeIssue(
+              'G1_ZIP_UNEXPECTED_ENTRY',
+              'G1',
+              `${zipId}.zip:${entryName}`,
+              `${zipId}.zip 包含非法或冗余条目 "${entryName}"（仅允许根目录 index.html 及外置模式下的 assets/）`,
+              `通过 npm run build -- ${zipId} 重新打包，勿手动打包带顶层目录或 .DS_Store`
+            ));
+          } else if (isValidAsset) {
+            const diskBuf = diskAssets.get(entryName);
+            if (!diskBuf || !zipEntries.get(entryName).data.equals(diskBuf)) {
+              issues.push(makeIssue(
+                'G1_ZIP_ASSET_MISMATCH',
+                'G1',
+                `${zipId}.zip:${entryName}`,
+                `${zipId}.zip 内的外置资源 "${entryName}" 与磁盘 dist/${zipId}/${entryName} 不一致`,
+                `重新运行 npm run build -- ${zipId}`
+              ));
+            }
+          }
+        }
+        for (const [relAsset, diskBuf] of diskAssets.entries()) {
+          const zEntry = zipEntries.get(relAsset);
+          if (!zEntry || !zEntry.data.equals(diskBuf)) {
+            issues.push(makeIssue(
+              'G1_ZIP_ASSET_MISMATCH',
+              'G1',
+              `${zipId}.zip:${relAsset}`,
+              `${zipId}.zip 缺失外置资源 "${relAsset}" 或内容不一致`,
+              `重新运行 npm run build -- ${zipId} --external-assets`
+            ));
+          }
+        }
+      } catch (e) {
+        issues.push(makeIssue(
+          'G1_ZIP_CORRUPT',
+          'G1',
+          `${zipId}.zip`,
+          `交付压缩包损坏或校验失败: ${e.message}`,
+          `删除损坏包并重跑 npm run build -- ${zipId}`
+        ));
+      }
+    }
+  }
+
   return {
     gate: 'G1-结构与离线基线',
     status: issues.length === 0 ? 'PASS' : 'FAIL',
-    summary: issues.length === 0 ? '离线结构、契约、emoji 与原图哈希全部通过' : `发现 ${issues.length} 项结构/契约违规`,
+    summary: issues.length === 0
+      ? (shouldCheckZip ? '离线结构、契约、emoji、原图哈希与 ZIP 交付包全部通过' : '离线结构、契约、emoji 与原图哈希全部通过')
+      : `发现 ${issues.length} 项结构/契约违规`,
     issues
   };
 }

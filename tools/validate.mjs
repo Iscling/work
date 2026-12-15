@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 import { readFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
-import { ROOT_DIR } from './lib/common.mjs';
+import { ROOT_DIR, assertMinNodeVersion } from './lib/common.mjs';
 import { validateContent } from './lib/content-validator.mjs';
+
+assertMinNodeVersion();
 
 const target = process.argv[2];
 if (!target) {

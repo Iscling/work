@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { readFileSync, existsSync } from 'fs';
-import * as acorn from 'acorn';
 import {
   stripCssComments,
   stripJsComments,
@@ -9,6 +8,15 @@ import {
   printGateResult,
   resolveDistHtml
 } from '../lib/common.mjs';
+
+let acorn;
+try {
+  acorn = await import('acorn');
+} catch (e) {
+  console.error('[环境未就绪] 缺少必需依赖 "acorn"（G2 Chromium 94 语法/API 扫描引擎）。');
+  console.error('请先在仓库根目录执行安装命令：\n  npm install\n（也可运行 npm run doctor 检查全部环境依赖）');
+  process.exit(2);
+}
 
 // Chromium 94（学习机 WebView 确认最低内核）运行期缺失的高版本 API 黑名单（Cr97–Cr123+）
 const BANNED_STATIC_METHODS = {

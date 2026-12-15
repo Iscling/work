@@ -8,7 +8,17 @@ import json
 import math
 import os
 import sys
-from PIL import Image, ImageDraw, ImageFont
+
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:
+    sys.stderr.write(
+        "[环境未就绪] 缺少 Python 图像处理库 Pillow (PIL)，无法生成红线 10 素材复核拼图板。\n"
+        "请先执行安装命令：\n"
+        "  python3 -m pip install pillow\n"
+        "（安装后可运行 npm run doctor 检查全套环境是否就绪）\n"
+    )
+    sys.exit(2)
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

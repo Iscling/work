@@ -1,6 +1,7 @@
 {
   "meta": {
     "id": "woodlouse-light",
+    "experimentType": "task-experiment",
     "title": "探究光对鼠妇分布的影响",
     "subtitle": "设置明亮与阴暗单一变量对照，观察并统计 10 只鼠妇在不同光照区域的分布规律。",
     "subject": "biology",

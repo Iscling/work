@@ -18,7 +18,17 @@ import os
 import subprocess
 import sys
 from collections import deque
-from PIL import Image
+
+try:
+    from PIL import Image
+except ImportError:
+    sys.stderr.write(
+        "[环境未就绪] 缺少 Python 图像处理库 Pillow (PIL)，无法执行写实器材透明抠图。\n"
+        "请先执行安装命令：\n"
+        "  python3 -m pip install pillow\n"
+        "（安装后可运行 npm run doctor 检查全套环境是否就绪）\n"
+    )
+    sys.exit(2)
 
 
 def is_bg_pixel(r, g, b, tol=22, sat_tol=18):
@@ -144,8 +154,21 @@ def save_output(img, out_path, quality=86):
         except Exception:
             tmp_png = out_path + ".tmp.png"
             img.save(tmp_png, format="PNG", optimize=True)
-            subprocess.run(["cwebp", "-q", str(quality), tmp_png, "-o", out_path], check=True)
-            os.remove(tmp_png)
+            try:
+                subprocess.run(["cwebp", "-q", str(quality), tmp_png, "-o", out_path], check=True)
+            except FileNotFoundError:
+                if os.path.exists(tmp_png):
+                    os.remove(tmp_png)
+                sys.stderr.write(
+                    "[环境未就绪] 当前 Pillow 未启用 WebP 编码且系统未安装 cwebp，无法导出 .webp 素材。\n"
+                    "请任选以下一种方式修复：\n"
+                    "  1) 升级 Pillow（自带 libwebp）：python3 -m pip install --upgrade pillow\n"
+                    "  2) 安装系统 cwebp 工具：macOS 执行 brew install webp / Ubuntu 执行 sudo apt-get install -y webp\n"
+                )
+                sys.exit(2)
+            finally:
+                if os.path.exists(tmp_png):
+                    os.remove(tmp_png)
     else:
         img.save(out_path, format="PNG", optimize=True)
 

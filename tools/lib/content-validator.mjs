@@ -1,5 +1,6 @@
 import { makeIssue } from './common.mjs';
 
+const VALID_EXPERIMENT_TYPES = ['task-experiment'];
 const VALID_RESET_MODES = ['experiment', 'step', 'none'];
 const VALID_VISUAL_MODES = ['photorealistic', 'schematic-only'];
 const VALID_PERSPECTIVES = ['front', 'top-down', 'micro'];
@@ -55,6 +56,15 @@ export function validateContent(content) {
     }
     if (!meta.title || typeof meta.title !== 'string' || meta.title.trim().length < 2 || meta.title.trim().length > 24) {
       issues.push(makeIssue('META_TITLE', 'S1', 'meta.title', 'meta.title 长度需为 2–24 字符', '填写精炼的实验名称'));
+    }
+    if (meta.experimentType !== undefined && VALID_EXPERIMENT_TYPES.indexOf(meta.experimentType) === -1) {
+      issues.push(makeIssue(
+        'UNSUPPORTED_EXPERIMENT_TYPE',
+        'TYPE-SCOPE',
+        'meta.experimentType',
+        `当前工作流仅提供 task-experiment（任务式互动实验）UI 规范与锁定壳，暂不支持 "${meta.experimentType}"`,
+        '先与产品/教研确认是否改按任务式承接，或待补充该类型专属 UI 规范与锁定壳后再接入'
+      ));
     }
     if (VALID_RESET_MODES.indexOf(meta.resetMode) === -1) {
       issues.push(makeIssue(
@@ -213,6 +223,17 @@ export function validateContent(content) {
             subIds.add(sub.id);
           }
         });
+      }
+
+      // C14：进行中卡片严禁同时堆叠 infoBlock 与 tableBlock（每卡至多 1 个数据模块）
+      if (t.infoBlock && t.tableBlock) {
+        issues.push(makeIssue(
+          'TASK_CARD_OVERLOAD',
+          'C14-PANEL',
+          path,
+          '同一任务卡片禁止同时包含 infoBlock 与 tableBlock（违反 task-panel-and-content.md §3 与 C14 信息克制约束）',
+          '按教学重点二选一保留信息块或表格块，或拆分为相邻步骤'
+        ));
       }
 
       // 校验嵌入文字信息块

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import { mkdirSync, writeFileSync, existsSync } from 'fs';
 import { resolve } from 'path';
-import { ROOT_DIR } from './lib/common.mjs';
+import { ROOT_DIR, assertMinNodeVersion } from './lib/common.mjs';
+
+assertMinNodeVersion();
 
 function parseArgs(argv) {
   const args = { id: null, title: null, resetMode: null, subject: 'biology', gradeBand: 'middle-7-9' };
@@ -44,6 +46,7 @@ mkdirSync(resolve(dir, 'assets'), { recursive: true });
 const content = {
   meta: {
     id: args.id,
+    experimentType: 'task-experiment',
     title,
     subtitle: '在此填写顶部实验总览简介（避免与步骤卡片说明逐字重复，且不提前剧透结论）。',
     subject: args.subject,

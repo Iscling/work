@@ -43,7 +43,7 @@ function extractStageToasts(stageJs) {
 /**
  * 自动产出面向教研老师的一页《教研审核自查单》reports/<expId>/pedagogy-review.md
  */
-export function generatePedagogyReview({ expId, content, stageJsPath, assetSheetPath, g8Metrics, hardPassed, hardTotal }) {
+export function generatePedagogyReview({ expId, content, stageJsPath, assetSheetPath, zipPath, zipBytes, g8Metrics, hardPassed, hardTotal }) {
   const reportDir = resolve(ROOT_DIR, 'reports', expId);
   mkdirSync(reportDir, { recursive: true });
   const outPath = resolve(reportDir, 'pedagogy-review.md');
@@ -158,6 +158,10 @@ export function generatePedagogyReview({ expId, content, stageJsPath, assetSheet
   // 5. 自动扫描结果与智慧教育平台响应指标
   lines.push('## 五、自动化门禁与教研自查线索');
   lines.push('');
+  lines.push(`- **离线单页成品**：\`dist/${expId}/index.html\``);
+  if (zipPath) {
+    lines.push(`- **平台交付压缩包**：\`dist/${expId}/${expId}.zip\`（${(zipBytes / 1024).toFixed(1)} KB，根目录平铺含 \`index.html\`）`);
+  }
   lines.push(`- **工程硬门通过情况**：\`${hardPassed}/${hardTotal}\``);
   if (g8Metrics) {
     lines.push(`- **首屏加载耗时**：\`${g8Metrics.loadMs} ms\`（标准 ≤ 180,000 ms）`);

@@ -3,14 +3,16 @@
  * 工作流自身负向回归测试（self-test）
  * 故意制造 10 类典型破损产物，断言 G1/G2/validator 必须 100% 精准拦截，防止门禁退化放水。
  */
-import { mkdtempSync, writeFileSync, rmSync, readFileSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 import { ROOT_DIR } from '../lib/common.mjs';
 import { validateContent } from '../lib/content-validator.mjs';
+import { createZipBuffer } from '../lib/zip-pack.mjs';
 import { runG1 } from '../gates/g1-static-contract.mjs';
 import { runG2 } from '../gates/g2-cr94-baseline.mjs';
 import { auditStageTimers } from '../gates/g8-resource-verify-budget.mjs';
+import { evaluateEnvironmentChecks } from '../doctor.mjs';
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'science-lab-selftest-'));
 
@@ -261,6 +263,79 @@ const cases = [
       }));
       const r = auditStageTimers(f);
       return r.violations.length === 1 && r.violations[0].ms === 12500;
+    }
+  },
+  {
+    name: '16. 未提供 UI 规范的实验类型与单卡堆叠 infoBlock+tableBlock（C14）必须被拦截',
+    run: () => {
+      const bad = JSON.parse(JSON.stringify(validContent));
+      bad.meta.experimentType = 'free-lab';
+      bad.tasks[0].infoBlock = { title: '状态', items: [{ value: '正常' }] };
+      bad.tasks[0].tableBlock = { columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], rows: [] };
+      const r = validateContent(bad);
+      return !r.valid &&
+        r.issues.some(i => i.code === 'UNSUPPORTED_EXPERIMENT_TYPE') &&
+        r.issues.some(i => i.code === 'TASK_CARD_OVERLOAD');
+    }
+  },
+  {
+    name: '17. 交付 ZIP 缺失、损坏、套层目录、与 index.html 失同步或混入垃圾文件必须被 G1 拦截',
+    run: () => {
+      const zipProbeDir = join(tmpDir, 'probe-exp');
+      mkdirSync(zipProbeDir, { recursive: true });
+      const htmlFile = join(zipProbeDir, 'index.html');
+      const zipFile = join(zipProbeDir, 'probe-exp.zip');
+      const htmlText = makeMinimalHtml();
+      writeFileSync(htmlFile, htmlText, 'utf8');
+
+      // 1) 缺 ZIP
+      const rMissing = runG1(htmlFile, { expId: 'probe-exp', requireZip: true });
+      // 2) 损坏 ZIP
+      writeFileSync(zipFile, Buffer.from('not-a-valid-zip-payload'));
+      const rCorrupt = runG1(htmlFile, { expId: 'probe-exp', requireZip: true });
+      // 3) 套了一层 probe-exp/index.html 顶层目录（非根目录平铺）
+      writeFileSync(zipFile, createZipBuffer([{ name: 'probe-exp/index.html', data: htmlText }]));
+      const rNested = runG1(htmlFile, { expId: 'probe-exp', requireZip: true });
+      // 4) ZIP 内 index.html 与磁盘失同步 + 混入 .DS_Store
+      writeFileSync(zipFile, createZipBuffer([
+        { name: 'index.html', data: htmlText + '<!-- tampered -->' },
+        { name: '.DS_Store', data: Buffer.from('junk') }
+      ]));
+      const rDrift = runG1(htmlFile, { expId: 'probe-exp', requireZip: true });
+      // 5) 正确根目录平铺 ZIP 放行
+      writeFileSync(zipFile, createZipBuffer([{ name: 'index.html', data: htmlText }]));
+      const rOk = runG1(htmlFile, { expId: 'probe-exp', requireZip: true });
+
+      return rMissing.status === 'FAIL' && rMissing.issues.some(i => i.code === 'G1_ZIP_MISSING') &&
+        rCorrupt.status === 'FAIL' && rCorrupt.issues.some(i => i.code === 'G1_ZIP_CORRUPT') &&
+        rNested.status === 'FAIL' && rNested.issues.some(i => i.code === 'G1_ZIP_NO_ROOT_INDEX') &&
+        rDrift.status === 'FAIL' && rDrift.issues.some(i => i.code === 'G1_ZIP_INDEX_MISMATCH') && rDrift.issues.some(i => i.code === 'G1_ZIP_UNEXPECTED_ENTRY') &&
+        rOk.status === 'PASS';
+    }
+  },
+  {
+    name: '18. 环境体检必须准确识别缺 Node/acorn/Playwright/Chromium/Python/Pillow/WebP 并输出安装命令',
+    run: () => {
+      const rep = evaluateEnvironmentChecks({
+        nodeVersion: '16.14.0',
+        hasAcorn: false,
+        hasPlaywright: true,
+        hasChromium: false,
+        hasPython3: true,
+        hasPillow: false,
+        pillowHasWebp: false,
+        hasCwebp: false
+      }, 'darwin');
+      const failedIds = new Set(rep.checks.filter(c => !c.ok).map(c => c.id));
+      return !rep.ok &&
+        failedIds.has('node-version') &&
+        failedIds.has('acorn-pkg') &&
+        failedIds.has('chromium-browser') &&
+        failedIds.has('python-pillow') &&
+        failedIds.has('webp-encoder') &&
+        rep.fixCommands.some(c => c.includes('npm install')) &&
+        rep.fixCommands.some(c => c.includes('npx playwright install chromium')) &&
+        rep.fixCommands.some(c => c.includes('pip install pillow'));
     }
   }
 ];

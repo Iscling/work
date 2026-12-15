@@ -187,6 +187,17 @@ export async function loadPlaywright() {
   return null;
 }
 
+export function assertMinNodeVersion(minMajor = 18, minMinor = 17) {
+  const m = String(process.versions.node || '').match(/^(\d+)\.(\d+)/);
+  const major = m ? Number(m[1]) : 0;
+  const minor = m ? Number(m[2]) : 0;
+  if (major < minMajor || (major === minMajor && minor < minMinor)) {
+    console.error(`[环境未就绪] 当前 Node.js 版本为 v${process.versions.node}，工作流要求 >= v${minMajor}.${minMinor}.0。`);
+    console.error('请升级 Node.js（如 nvm install 20 && nvm use 20，或运行 npm run doctor 查看全部环境状态）。');
+    process.exit(2);
+  }
+}
+
 export function resolveDistHtml(targetArg) {
   if (!targetArg) return null;
   const p = resolve(targetArg);

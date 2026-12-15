@@ -8,19 +8,12 @@
  *  4) 自动生成 AI 素材科学复核拼图板 (assets-review-sheet.png) 与教研审核自查单 (pedagogy-review.md)
  *  5) 明细先打，最后一行永远是六态机器锚点（★仅限真通过，△表示缺件/未验完）
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { resolve, basename, dirname } from 'path';
 import { spawnSync } from 'child_process';
 import { ROOT_DIR, loadPlaywright, resolveDistHtml } from './lib/common.mjs';
+import { checkEnvironment } from './doctor.mjs';
 import { runG1 } from './gates/g1-static-contract.mjs';
-import { runG2 } from './gates/g2-cr94-baseline.mjs';
-import { runG3 } from './gates/g3-viewport-layout.mjs';
-import { runG4 } from './gates/g4-safe-area-toast.mjs';
-import { runG5 } from './gates/g5-panel-collapse.mjs';
-import { runG6 } from './gates/g6-interaction-drag-guide.mjs';
-import { runG7 } from './gates/g7-reset-summary.mjs';
-import { runG8 } from './gates/g8-resource-verify-budget.mjs';
-import { runCaptureReview } from './capture-review.mjs';
 import { generatePedagogyReview } from './lib/pedagogy-review.mjs';
 
 const TOTAL_GATES = 8;
@@ -46,17 +39,39 @@ console.log('==================================================');
 console.log(`  任务式互动实验 · 一键验收（v1.2 · 教研融合） · ${expId}`);
 console.log('==================================================');
 
-// ② 环境预检（缺 Playwright 立即中止，避免误诊资源坏了）
-const pw = await loadPlaywright();
-if (!pw) {
+// ② 环境预检先行（检查 Node >= 18.17 / acorn / Playwright；Chromium 留到下方真实 launch 时一次性探测并兜底，避免双重启动）
+const envReport = await checkEnvironment({ nodeOnly: true, skipBrowserLaunch: true });
+const requiredIds = new Set(['node-version', 'acorn-pkg', 'playwright-pkg']);
+const missingEnv = envReport.checks.filter(c => requiredIds.has(c.id) && !c.ok);
+if (missingEnv.length > 0) {
   console.log('');
-  console.log('  [环境未就绪] 未检测到 Playwright，无法执行 G3–G8 真实浏览器门禁。');
-  console.log('  请先安装依赖后重跑：');
-  console.log('    npm i -D playwright && npx playwright install chromium');
+  console.log('  [环境未就绪] 检测到以下必需验收环境缺失，已中止验收以避免误报资源问题：');
+  for (const item of missingEnv) {
+    console.log(`    ✗ ${item.name}：${item.detail}`);
+  }
+  console.log('');
+  console.log('  请按顺序执行安装命令后重跑（或先运行 npm run doctor 查看全环境状态）：');
+  const cmds = [];
+  for (const item of missingEnv) {
+    if (item.fix && !cmds.includes(item.fix)) cmds.push(item.fix);
+  }
+  for (const cmd of cmds) {
+    console.log(`    ${cmd}`);
+  }
   console.log('--------------------------------------------------');
-  console.log('✗ 一键验收未开跑：缺少 Playwright  RESULT=ENV_NOT_READY HARD=0/8 UNVERIFIED=0 REVIEW=0 SKIPPED=8');
+  console.log(`✗ 一键验收未开跑：环境缺失(${missingEnv.map(i => i.id).join(',')})  RESULT=ENV_NOT_READY HARD=0/8 UNVERIFIED=0 REVIEW=0 SKIPPED=8`);
   process.exit(2);
 }
+
+const pw = await loadPlaywright();
+const { runG2 } = await import('./gates/g2-cr94-baseline.mjs');
+const { runG3 } = await import('./gates/g3-viewport-layout.mjs');
+const { runG4 } = await import('./gates/g4-safe-area-toast.mjs');
+const { runG5 } = await import('./gates/g5-panel-collapse.mjs');
+const { runG6 } = await import('./gates/g6-interaction-drag-guide.mjs');
+const { runG7 } = await import('./gates/g7-reset-summary.mjs');
+const { runG8 } = await import('./gates/g8-resource-verify-budget.mjs');
+const { runCaptureReview } = await import('./capture-review.mjs');
 
 const results = [];
 let browser = null;
@@ -65,11 +80,22 @@ let reviewFailed = false;
 
 try {
   // 静态门 G1 / G2
-  results.push(runG1(htmlPath));
+  results.push(runG1(htmlPath, { expId, requireZip: true }));
   results.push(runG2(htmlPath));
 
-  // 浏览器门 G3–G8（复用单浏览器提速）
-  browser = await pw.chromium.launch();
+  // 浏览器门 G3–G8（复用单浏览器提速；若 Chromium 启动失败则友好转为 ENV_NOT_READY）
+  try {
+    browser = await pw.chromium.launch();
+  } catch (launchErr) {
+    console.log('');
+    console.log(`  [环境未就绪] Playwright Chromium 浏览器启动失败：${launchErr.message}`);
+    console.log('  请先安装或修复 Chromium 内核后再重试：');
+    console.log('    npx playwright install chromium');
+    console.log('    # Linux 如缺系统动态库可补充：npx playwright install-deps chromium');
+    console.log('--------------------------------------------------');
+    console.log('✗ 一键验收未开跑：Chromium 启动失败  RESULT=ENV_NOT_READY HARD=0/8 UNVERIFIED=0 REVIEW=0 SKIPPED=8');
+    process.exit(2);
+  }
   results.push(await runG3(htmlPath, browser));
   results.push(await runG4(htmlPath, browser));
   results.push(await runG5(htmlPath, browser));
@@ -136,14 +162,19 @@ const resContentPath = resolve(ROOT_DIR, 'resources', expId, 'content.json');
 if (cfgObj && cfgObj.meta && cfgObj.meta.visualMode !== 'schematic-only' && existsSync(assetSheetScript) && existsSync(resContentPath)) {
   const candidateOut = resolve(reportDir, 'assets-review-sheet.png');
   const pyRun = spawnSync('python3', [assetSheetScript, expId, '--out', candidateOut], { encoding: 'utf8', timeout: 30000 });
-  if (pyRun.status === 0 && existsSync(candidateOut)) {
+  if (pyRun.error && pyRun.error.code === 'ENOENT') {
+    reviewItems.push('未检测到 python3，已跳过素材核验拼图板生成（请先安装 Python 3 与 Pillow：python3 -m pip install pillow，可运行 npm run doctor 自检）');
+  } else if (pyRun.status === 0 && existsSync(candidateOut)) {
     assetSheetPath = candidateOut;
   } else if (pyRun.status !== 0) {
-    reviewItems.push(`素材科学复核拼图板生成提示: ${(pyRun.stderr || pyRun.stdout || '').trim()}`);
+    const errText = (pyRun.stderr || pyRun.stdout || '').trim().replace(/\s+/g, ' ');
+    reviewItems.push(`素材科学复核拼图板未生成（${errText || '退出码 ' + pyRun.status}）— 可运行 npm run doctor 检查 Python 3 / Pillow 环境`);
   }
 }
 
 // 自动生成教研一页审核自查单 reports/<expId>/pedagogy-review.md
+const zipPath = resolve(dirname(htmlPath), `${expId}.zip`);
+const zipBytes = existsSync(zipPath) ? statSync(zipPath).size : 0;
 const g8Result = results.find(r => r.gate.startsWith('G8'));
 if (cfgObj) {
   const pr = generatePedagogyReview({
@@ -151,6 +182,8 @@ if (cfgObj) {
     content: cfgObj,
     stageJsPath: resolve(ROOT_DIR, 'resources', expId, 'stage.js'),
     assetSheetPath,
+    zipPath: existsSync(zipPath) ? zipPath : null,
+    zipBytes,
     g8Metrics: g8Result ? g8Result.metrics : null,
     hardPassed: passCount,
     hardTotal: TOTAL_GATES
@@ -223,6 +256,8 @@ writeFileSync(
   JSON.stringify({
     expId,
     htmlPath,
+    zipPath: existsSync(zipPath) ? zipPath : null,
+    zipBytes,
     result: resultCode,
     hardPassed: passCount,
     hardTotal: TOTAL_GATES,

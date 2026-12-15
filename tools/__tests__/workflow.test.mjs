@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
@@ -14,6 +14,9 @@ import { validateContent } from '../lib/content-validator.mjs';
 import { buildExperiment } from '../build.mjs';
 import { auditStageTimers } from '../gates/g8-resource-verify-budget.mjs';
 import { generatePedagogyReview } from '../lib/pedagogy-review.mjs';
+import { readZipBuffer } from '../lib/zip-pack.mjs';
+import { runG1 } from '../gates/g1-static-contract.mjs';
+import { evaluateEnvironmentChecks, checkEnvironment } from '../doctor.mjs';
 
 function makeBaseContent() {
   return {
@@ -147,14 +150,19 @@ test('content-validator: 教研标准报告单 summary.report、防自由探索�
   assert.equal(rFree.valid, false);
   assert.ok(rFree.issues.some(i => i.code === 'PEDAGOGY_NO_FREE_EXPLORE'));
 
-  // 非法学段 / 非法 report 字段阻断
+  // 非法学段 / 非法 report 字段 / 未支持的实验类型 / 单卡堆叠双数据块阻断
   const badGrade = JSON.parse(JSON.stringify(ped));
   badGrade.meta.gradeBand = 'college';
+  badGrade.meta.experimentType = 'free-lab';
   badGrade.summary.report.extraBadKey = '未知槽位';
+  badGrade.tasks[0].infoBlock = { title: '状态', items: [{ value: '正常' }] };
+  badGrade.tasks[0].tableBlock = { columns: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], rows: [] };
   const rBadGrade = validateContent(badGrade);
   assert.equal(rBadGrade.valid, false);
   assert.ok(rBadGrade.issues.some(i => i.code === 'META_GRADE_BAND'));
+  assert.ok(rBadGrade.issues.some(i => i.code === 'UNSUPPORTED_EXPERIMENT_TYPE'));
   assert.ok(rBadGrade.issues.some(i => i.code === 'SUMMARY_REPORT_KEY'));
+  assert.ok(rBadGrade.issues.some(i => i.code === 'TASK_CARD_OVERLOAD'));
 
   // 触发防答案前置 / 模拟冒充实测 / 绝对化结论 / 重复文案 教研警告
   const warnCase = JSON.parse(JSON.stringify(ped));
@@ -209,21 +217,94 @@ test('stripJsComments & stripCssComments: 剥离注释同时保留行号与字�
   assert.ok(strippedCss.includes('#3C94FF'));
 });
 
-test('buildExperiment: 构建完全确定性（同输入二次构建字节完全一致）', () => {
+test('buildExperiment: 构建完全确定性（HTML 与根目录平铺 ZIP 二次构建字节均完全一致）', () => {
   const dir1 = mkdtempSync(join(tmpdir(), 'science-lab-det1-'));
   const dir2 = mkdtempSync(join(tmpdir(), 'science-lab-det2-'));
   try {
     const r1 = buildExperiment('bacteria-colony', { outDir: dir1 });
     const r2 = buildExperiment('bacteria-colony', { outDir: dir2 });
-    const h1 = readFileSync(r1.outHtmlPath, 'utf8');
-    const h2 = readFileSync(r2.outHtmlPath, 'utf8');
-    assert.equal(h1, h2);
-    assert.ok(h1.includes('data-reset-mode="step"'));
-    assert.ok(h1.includes('data:image/png;base64,'));
+    const h1 = readFileSync(r1.outHtmlPath);
+    const h2 = readFileSync(r2.outHtmlPath);
+    assert.ok(h1.equals(h2));
+    assert.ok(h1.toString('utf8').includes('data-reset-mode="step"'));
+    assert.ok(h1.toString('utf8').includes('data:image/png;base64,'));
+
+    // 同步产出的 <id>.zip 字节级确定性 + 根目录平铺校验
+    assert.ok(existsSync(r1.outZipPath));
+    assert.ok(r1.outZipPath.endsWith('bacteria-colony.zip'));
+    const z1 = readFileSync(r1.outZipPath);
+    const z2 = readFileSync(r2.outZipPath);
+    assert.ok(z1.equals(z2));
+    const entries = readZipBuffer(z1);
+    assert.deepEqual(Array.from(entries.keys()), ['index.html']);
+    assert.ok(entries.get('index.html').data.equals(h1));
+    assert.equal(runG1(r1.outHtmlPath, { expId: 'bacteria-colony', requireZip: true }).status, 'PASS');
   } finally {
     rmSync(dir1, { recursive: true, force: true });
     rmSync(dir2, { recursive: true, force: true });
   }
+});
+
+test('buildExperiment(--external-assets): 外置资源模式 ZIP 同级含 assets/ 且切回内联自动清理', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'science-lab-extzip-'));
+  try {
+    const extRes = buildExperiment('onion-epidermis-slide', { outDir: dir, externalAssets: true });
+    const extEntries = readZipBuffer(readFileSync(extRes.outZipPath));
+    assert.ok(extEntries.has('index.html'));
+    assert.ok(extEntries.has('assets/guide-hand.png'));
+    assert.ok(extEntries.has('assets/microscope.webp'));
+    assert.equal(runG1(extRes.outHtmlPath, { expId: 'onion-epidermis-slide', requireZip: true }).status, 'PASS');
+
+    // 切回默认单文件内联模式后，旧 assets/ 自动清除，ZIP 仅含根目录 index.html
+    const inlineRes = buildExperiment('onion-epidermis-slide', { outDir: dir });
+    const inlineEntries = readZipBuffer(readFileSync(inlineRes.outZipPath));
+    assert.deepEqual(Array.from(inlineEntries.keys()), ['index.html']);
+    assert.equal(runG1(inlineRes.outHtmlPath, { expId: 'onion-epidermis-slide', requireZip: true }).status, 'PASS');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('doctor: 环境缺失时按平台输出对应安装命令，且当前开发机体检全绿', async () => {
+  const allMissingMac = evaluateEnvironmentChecks({
+    nodeVersion: '16.20.2',
+    hasAcorn: false,
+    hasPlaywright: false,
+    hasChromium: false,
+    hasPython3: false,
+    hasPillow: false,
+    pillowHasWebp: false,
+    hasCwebp: false
+  }, 'darwin');
+  assert.equal(allMissingMac.ok, false);
+  assert.equal(allMissingMac.missingCount, 7);
+  assert.ok(allMissingMac.fixCommands.some(c => c.includes('npm install')));
+  assert.ok(allMissingMac.fixCommands.some(c => c.includes('npx playwright install chromium')));
+  assert.ok(allMissingMac.fixCommands.some(c => c.includes('python3 -m pip install pillow')));
+  assert.ok(allMissingMac.fixCommands.some(c => c.includes('brew install webp')));
+
+  // 仅缺 Chromium 与 Pillow 时精准只报这几项
+  const partialWin = evaluateEnvironmentChecks({
+    nodeVersion: '20.11.0',
+    hasAcorn: true,
+    hasPlaywright: true,
+    hasChromium: false,
+    hasPython3: true,
+    hasPillow: false,
+    pillowHasWebp: false,
+    hasCwebp: true
+  }, 'win32');
+  assert.equal(partialWin.ok, false);
+  assert.deepEqual(
+    partialWin.checks.filter(c => !c.ok).map(c => c.id),
+    ['chromium-browser', 'python-pillow']
+  );
+  assert.ok(partialWin.fixCommands.includes('npx playwright install chromium'));
+  assert.ok(partialWin.fixCommands.includes('python -m pip install pillow'));
+
+  // 当前机器真实探测应全绿就绪
+  const realReport = await checkEnvironment();
+  assert.equal(realReport.ok, true, JSON.stringify(realReport.checks));
 });
 
 test('runtime resetMode=none: 顶栏、底栏与完成总结弹窗中零重置入口（严格互斥）', async () => {
