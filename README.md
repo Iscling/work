@@ -31,12 +31,13 @@ science-lab-workflow/
 │   ├── pedagogy-and-qa-standard.md # 小科 3-6 年级 + 初高中生物教研标准与 10 条红线
 │   ├── equipment-realism-standard.md # 写实棚拍器材形制、学科科学细节与红线 10 核验板规范
 │   ├── spec-overrides.md           # 工程裁决登记表（C1–C14）
+│   ├── jsbridge/                   # 小学科学与生物实验 JSBridge v1.0 协议（ExperimentHost.v1.d.ts / schema / 设计稿）
 │   └── task-experiment-design/     # 任务式互动实验官方 UI/UX 规范（7–15 岁）
 ├── template/                       # 任务式锁定视觉外壳、零依赖运行时与按需公共引擎
 │   ├── shell.html
 │   ├── assets/guide-hand.png       # 官方小手原图（G1 SHA-256 校验）
 │   ├── styles/                     # tokens.css / tablet-guard.css / shell.css（含 .tx-inquiry-*）
-│   ├── runtime/                    # tx-bridge / tx-clock / tx-toast / tx-drag / tx-guide / tx-shell（含 trials/inquiry 与 FT64773401-414 埋点）
+│   ├── runtime/                    # tx-bridge(ExperimentHost v1) / tx-clock / tx-toast / tx-drag / tx-guide / tx-shell（含 FT64773401-414 埋点）
 │   └── engines/                    # 按 meta.engines 按需注入：variable-lab / lens / turntable-anatomy
 ├── tools/                          # 环境体检、初始化、契约校验、棚拍抠图、核验板、构建、8 门验收与自测
 │   ├── doctor.mjs                  # 一键体检 7 项环境依赖并自动输出对应平台安装命令（零外部依赖）

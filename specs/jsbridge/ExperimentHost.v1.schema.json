@@ -1,0 +1,421 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:experiment-host:api:v1:data",
+  "title": "ExperimentHost API v1 公开参数与结果；不定义内部传输协议",
+  "$defs": {
+    "BridgeError": {
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_ARGUMENT",
+            "MESSAGE_TOO_LARGE",
+            "CONTEXT_UNAVAILABLE",
+            "QUEUE_UNAVAILABLE",
+            "TIMEOUT",
+            "DOCUMENT_CLOSED",
+            "INVALID_STATE",
+            "TRANSPORT_ERROR"
+          ]
+        }
+      }
+    },
+    "Accepted": {
+      "type": "object",
+      "required": [
+        "accepted"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "const": true
+        }
+      }
+    },
+    "User": {
+      "type": "object",
+      "required": [
+        "userId",
+        "phaseCode",
+        "gradeCode",
+        "areaCode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "userId": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "phaseCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "gradeCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "areaCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      }
+    },
+    "Experiment": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "subjectCode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "subjectCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      }
+    },
+    "Entry": {
+      "type": "object",
+      "required": [
+        "tabType",
+        "chapterType",
+        "chapterTab"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tabType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "chapterType": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "chapterTab": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        }
+      }
+    },
+    "Textbook": {
+      "type": "object",
+      "required": [
+        "subjectCode",
+        "bookCode",
+        "bookName",
+        "versionCode",
+        "gradeCode",
+        "phaseCode",
+        "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "subjectCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "bookCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "bookName": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "versionCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "gradeCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "phaseCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ]
+        },
+        "source": {
+          "enum": [
+            "entry",
+            "current"
+          ]
+        }
+      }
+    },
+    "ContextOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "textbookSubjectCode": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\S+$"
+            }
+          ]
+        }
+      }
+    },
+    "TrackEventInput": {
+      "type": "object",
+      "required": [
+        "opCode",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "opCode": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "$comment": "运行时另校验 JSON.stringify({opCode,fields}) 的 UTF-8 字节数 <= 262144；不是字符串字符数。"
+    },
+    "PageErrorCode": {
+      "enum": [
+        "init_failed",
+        "critical_asset_failed",
+        "runtime_fatal",
+        "unsupported_environment"
+      ]
+    },
+    "ExperimentContext": {
+      "type": "object",
+      "required": [
+        "user",
+        "experiment",
+        "entry",
+        "textbook"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "user": {
+          "$ref": "#/$defs/User"
+        },
+        "experiment": {
+          "$ref": "#/$defs/Experiment"
+        },
+        "entry": {
+          "$ref": "#/$defs/Entry"
+        },
+        "textbook": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/Textbook"
+            }
+          ]
+        }
+      }
+    },
+    "Failure": {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "$ref": "#/$defs/BridgeError"
+        }
+      }
+    },
+    "ContextResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "ok",
+            "data"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/ExperimentContext"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/Failure"
+        }
+      ]
+    },
+    "AcceptedResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "ok",
+            "data"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "data": {
+              "$ref": "#/$defs/Accepted"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/Failure"
+        }
+      ]
+    }
+  },
+  "anyOf": [
+    {
+      "$ref": "#/$defs/TrackEventInput"
+    },
+    {
+      "$ref": "#/$defs/ContextResult"
+    },
+    {
+      "$ref": "#/$defs/AcceptedResult"
+    }
+  ]
+}

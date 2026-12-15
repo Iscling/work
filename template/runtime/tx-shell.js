@@ -957,6 +957,9 @@
 
     // === 多次实验记录、探究猜想与 JSBridge 埋点状态 ===
     var bridge = TX.bridge || null;
+    if (bridge && typeof bridge.configureMeta === 'function') {
+      bridge.configureMeta(meta);
+    }
     var trialRecords = [];
     var predictionState = null;
     var predictionContext = null;
@@ -1267,18 +1270,12 @@
         cfg.onBack();
         return;
       }
-      if (bridge) {
+      // 遵循 ExperimentHost v1.0 §6：主动退出仅调用 requestClose() 交出意图，不伪造 history.back / window.close，不提前清空现场
+      if (bridge && bridge.hasHost()) {
         bridge.requestExit();
-        if (!bridge.hasHost()) {
-          toastManager.show({ message: '当前已是实验首屏页面', priority: 'hint', tone: 'info' });
-        }
         return;
       }
-      if (global.history && global.history.length > 1) {
-        global.history.back();
-      } else {
-        toastManager.show({ message: '当前已是实验首屏页面', priority: 'hint', tone: 'info' });
-      }
+      toastManager.show({ message: '当前已是实验首屏页面', priority: 'hint', tone: 'info' });
     });
 
     if (btnResetExp && resetModal) {
@@ -2112,10 +2109,9 @@
       throw mountErr;
     }
 
-    // 首屏完成装配后向宿主声明就绪，并在页面首次可见激活帧上报 FT64773401（进入实验）
+    // 首屏完成装配后立即向宿主声明 notifyReady（不等待 getContext）；待上下文就绪且页面可见后上报一次 FT64773401（进入实验）
     if (bridge) {
-      var emitReadyAndEnter = function () {
-        bridge.ready();
+      var armExperimentEnter = function () {
         if (bridge.lifecycle.isActive()) {
           reportExperimentEnter();
         } else {
@@ -2125,6 +2121,14 @@
               reportExperimentEnter();
             }
           });
+        }
+      };
+      var emitReadyAndEnter = function () {
+        bridge.ready();
+        if (typeof bridge.whenContextSettled === 'function') {
+          bridge.whenContextSettled(armExperimentEnter);
+        } else {
+          armExperimentEnter();
         }
       };
       if (typeof global.requestAnimationFrame === 'function') {

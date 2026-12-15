@@ -3,21 +3,14 @@
 
   var TX = global.TX = global.TX || {};
 
-  // Android 宿主 JSBridge 传输协议集中配置区：
-  // 当前暂复用趣味实验 Bridge v1 通道；后续 App 升级小科/生物专属 JSBridge 协议时，仅需修改此处映射即可全仓生效。
-  var TRANSPORT_CONFIG = {
-    contractVersion: 1,
-    transportGlobal: 'nbLabFunTransport',
-    bindGlobal: '__nbLabFunBind',
-    helloType: 'nbLabFunHello',
-    readyEvent: 'nbLabFunReady',
-    errorEvent: 'nbLabFunError',
-    exitEvent: 'exitRequested',
-    trackEvent: 'nbLabTrack',
-    lifecycleEvent: 'nbLabLifecycle',
-    hostLifecycleGlobal: 'nbLabHostLifecycle',
-    willCloseEvent: 'nbLabWillClose'
-  };
+  // 小学科学与生物实验 JSBridge API v1.0 资产侧适配层
+  // 严格遵循 specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md：
+  // - 宿主公开对象固定为 window.ExperimentHost（apiVersion === 1），资产绝不创建/替换/伪造宿主对象
+  // - 不兼容旧趣味 Bridge，不自动降级，普通浏览器等待 5 秒后按无宿主能力独立运行
+  // - H5 通过 getContext() 获取上下文并自行组装全部公共字段，再通过 trackEvent(opCode, fields) 原样交出
+  var EXPECTED_API_VERSION = 1;
+  var HOST_WAIT_TIMEOUT_MS = 5000;
+  var MAX_TRACK_UTF8_BYTES = 262144; // 256 KiB
 
   var ERROR_CODES = {
     init_failed: true,
@@ -26,122 +19,104 @@
     unsupported_environment: true
   };
 
-  // 小学科学&生物实验页面 14 个埋点操作码白名单（FT64773401 - FT64773414）
-  var OP_CODES = {};
-  for (var idx = 1; idx <= 14; idx++) {
-    OP_CODES['FT647734' + (idx < 10 ? '0' + idx : String(idx))] = true;
+  var SUBJECT_CODE_MAP = {
+    'primary-science': '19',
+    science: '19',
+    biology: '13'
+  };
+
+  function toText(val) {
+    return val === null || val === undefined ? '' : String(val);
   }
 
-  // 单字段长度上限：i_achieve_task_info 含全部任务与子任务 JSON 结构，放宽至 4096；其余字段 1024；总载荷 <= 16KB
-  var MAX_FIELD_KEYS = 32;
-  var DEFAULT_FIELD_MAX_LEN = 1024;
-  var LONG_FIELD_LIMITS = {
-    i_achieve_task_info: 4096
-  };
-  var MAX_DETAIL_BYTES = 16 * 1024;
+  function setOwnString(dict, key, value) {
+    Object.defineProperty(dict, key, {
+      value: value,
+      enumerable: true,
+      writable: true,
+      configurable: true
+    });
+  }
+
+  function utf8ByteLength(str) {
+    if (typeof TextEncoder === 'function') {
+      return new TextEncoder().encode(str).length;
+    }
+    var bytes = 0;
+    for (var i = 0; i < str.length; i++) {
+      var code = str.charCodeAt(i);
+      if (code <= 0x7F) bytes += 1;
+      else if (code <= 0x7FF) bytes += 2;
+      else if (code >= 0xD800 && code <= 0xDBFF && i + 1 < str.length) {
+        bytes += 4;
+        i++;
+      } else bytes += 3;
+    }
+    return bytes;
+  }
 
   function createBridge(target, page) {
     target = target || global;
     page = page || document;
 
-    var state = 'pending';
-    var errorSent = false;
-    var exitSent = false;
-    var willCloseSent = false;
-    var hostState;
-    var active;
-    var activeListeners = [];
-    var willCloseCallbacks = [];
+    var host = null;
+    var hostSettled = false;
+    var hostWaitTimer = 0;
+    var context = null;
+    var contextRequested = false;
+    var contextSettled = false;
+    var contextCallbacks = [];
 
-    var transport = target[TRANSPORT_CONFIG.transportGlobal];
-    var hasHostTransport = !!(transport && typeof transport.postMessage === 'function');
+    var metaFallback = {
+      title: '',
+      subjectCode: null
+    };
 
-    if (hasHostTransport && typeof target[TRANSPORT_CONFIG.bindGlobal] !== 'function') {
-      if (!target[TRANSPORT_CONFIG.hostLifecycleGlobal]) {
-        target[TRANSPORT_CONFIG.hostLifecycleGlobal] = { state: 'background' };
-      }
-      var token = null;
-      var bindingOrder = 0;
-      var pending = [];
-
-      function forward(type, detail) {
-        var item = { type: type, detail: detail };
-        if (!token) {
-          if (type === TRANSPORT_CONFIG.trackEvent) {
-            var trackCount = 0;
-            for (var p = 0; p < pending.length; p++) {
-              if (pending[p].type === type) trackCount++;
-            }
-            if (trackCount < 64) pending.push(item);
-          } else {
-            var exists = false;
-            for (var q = 0; q < pending.length; q++) {
-              if (pending[q].type === type) { exists = true; break; }
-            }
-            if (!exists) pending.push(item);
+    // #tx-content-data 在脚本前已落盘，提前读取学科/标题元数据，确保早到 ExperimentHost 也能带上正确的 textbookSubjectCode
+    try {
+      var contentNode = page.getElementById('tx-content-data');
+      if (contentNode && contentNode.textContent) {
+        var parsedMeta = (JSON.parse(contentNode.textContent) || {}).meta;
+        if (parsedMeta) {
+          if (typeof parsedMeta.title === 'string') metaFallback.title = parsedMeta.title;
+          if (typeof parsedMeta.subject === 'string' && SUBJECT_CODE_MAP[parsedMeta.subject]) {
+            metaFallback.subjectCode = SUBJECT_CODE_MAP[parsedMeta.subject];
           }
-          return;
         }
-        try {
-          transport.postMessage(JSON.stringify({ token: token, type: item.type, detail: item.detail }));
-        } catch (e) { /* 无宿主或通道异常时不阻断实验 */ }
       }
+    } catch (e) {}
 
-      var forwardTypes = [
-        TRANSPORT_CONFIG.readyEvent,
-        TRANSPORT_CONFIG.errorEvent,
-        TRANSPORT_CONFIG.exitEvent,
-        TRANSPORT_CONFIG.trackEvent
-      ];
-      for (var fi = 0; fi < forwardTypes.length; fi++) {
-        (function (evtType) {
-          target.addEventListener(evtType, function (event) {
-            forward(evtType, event && event.detail !== undefined ? event.detail : null);
-          });
-        })(forwardTypes[fi]);
-      }
+    var pageReady = false;
+    var readySent = false;
+    var errorSent = false;
+    var pendingErrorCode = null;
+    var beforeCloseFired = false;
+    var beforeCloseCallbacks = [];
+    var hostUnsubscribeBeforeClose = null;
+    var pendingTracks = [];
 
-      target[TRANSPORT_CONFIG.bindGlobal] = function (value, order) {
-        if (typeof value !== 'string' || !value || !Number.isSafeInteger(order) || order <= bindingOrder) {
-          return false;
-        }
-        bindingOrder = order;
-        token = value;
-        var queued = pending;
-        pending = [];
-        for (var qi = 0; qi < queued.length; qi++) {
-          forward(queued[qi].type, queued[qi].detail);
-        }
-        return true;
-      };
+    // 标准 visibilitychange 驱动可见前景时长计时（符合协议 §8）
+    var active = !page.hidden;
+    var activeListeners = [];
+    var accumulated = 0;
+    var since = active ? (target.performance ? target.performance.now() : Date.now()) : null;
 
-      try {
-        transport.postMessage(JSON.stringify({ type: TRANSPORT_CONFIG.helloType }));
-      } catch (e) { /* 提交后仍可由宿主主动绑定 */ }
-    }
-
-    function updateActive() {
-      var next = hostState !== 'background' && !page.hidden;
+    function handleVisibility() {
+      var next = !page.hidden;
       if (active === next) return;
+      var now = target.performance ? target.performance.now() : Date.now();
+      if (next && since === null) since = now;
+      if (!next && since !== null) {
+        accumulated += now - since;
+        since = null;
+      }
       active = next;
       var list = activeListeners.slice();
       for (var i = 0; i < list.length; i++) {
         try { list[i](next); } catch (e) { /* 单个监听异常不阻断其他订阅方 */ }
       }
     }
-
-    function acceptLifecycle(detail) {
-      if (!detail || (detail.state !== 'background' && detail.state !== 'foreground')) return;
-      hostState = detail.state;
-      updateActive();
-    }
-
-    target.addEventListener(TRANSPORT_CONFIG.lifecycleEvent, function (event) {
-      acceptLifecycle(event ? event.detail : null);
-    });
-    page.addEventListener('visibilitychange', updateActive);
-    acceptLifecycle(target[TRANSPORT_CONFIG.hostLifecycleGlobal]);
-    updateActive();
+    page.addEventListener('visibilitychange', handleVisibility);
 
     var lifecycle = Object.freeze({
       isActive: function () { return !!active; },
@@ -155,18 +130,6 @@
       }
     });
 
-    // 可见前景计时器：仅在页面可见且宿主非后台期间累计秒数
-    var accumulated = 0;
-    var since = active ? (target.performance ? target.performance.now() : Date.now()) : null;
-    lifecycle.subscribe(function (isNowActive) {
-      var now = target.performance ? target.performance.now() : Date.now();
-      if (isNowActive && since === null) since = now;
-      if (!isNowActive && since !== null) {
-        accumulated += now - since;
-        since = null;
-      }
-    });
-
     var pageTimer = Object.freeze({
       seconds: function () {
         var now = target.performance ? target.performance.now() : Date.now();
@@ -175,81 +138,276 @@
       }
     });
 
-    target.addEventListener(TRANSPORT_CONFIG.willCloseEvent, function () {
-      if (willCloseSent) return;
-      willCloseSent = true;
-      var cbs = willCloseCallbacks.slice();
+    function notifyContextSettled() {
+      if (contextSettled) return;
+      contextSettled = true;
+      var cbs = contextCallbacks.slice();
+      contextCallbacks = [];
       for (var i = 0; i < cbs.length; i++) {
-        try { cbs[i](); } catch (e) { /* 其余退出回调仍须交出 */ }
+        try { cbs[i](context); } catch (e) { /* 回调异常不阻断后续执行 */ }
       }
-    });
+    }
 
-    function emit(type, detail) {
+    function buildContextFields() {
+      var fields = Object.create(null);
+      if (!context) return fields;
+      var user = context.user || {};
+      var exp = context.experiment || {};
+      var entry = context.entry || {};
+      var book = context.textbook || null;
+
+      setOwnString(fields, 'i_user_id', toText(user.userId));
+      setOwnString(fields, 'd_uc_phase_code', toText(user.phaseCode));
+      setOwnString(fields, 'd_uc_grade_code', toText(user.gradeCode));
+      setOwnString(fields, 'd_uc_area_code', toText(user.areaCode));
+
+      // 宿主已提供的实验身份优先；名称缺失可用资源发布元数据补充，但严禁编造实验 ID
+      var effectiveSubject = exp.subjectCode || metaFallback.subjectCode || null;
+      setOwnString(fields, 'i_experiment_id', toText(exp.id));
+      setOwnString(fields, 'i_experiment_name', toText(exp.name || metaFallback.title));
+      setOwnString(fields, 'd_subject', toText(effectiveSubject));
+
+      setOwnString(fields, 'i_tab_type', toText(entry.tabType));
+      setOwnString(fields, 'i_chapter_type', toText(entry.chapterType));
+      setOwnString(fields, 'i_chapter_tab', toText(entry.chapterTab));
+
+      // 教材必须与最终采用的实验学科匹配，绝不混用不同学科教材
+      if (book && effectiveSubject && book.subjectCode === effectiveSubject) {
+        setOwnString(fields, 'd_version_code', toText(book.versionCode));
+        setOwnString(fields, 'd_book_code', toText(book.bookCode));
+        setOwnString(fields, 'd_book_name', toText(book.bookName));
+        setOwnString(fields, 'i_gradecode', toText(book.gradeCode));
+        setOwnString(fields, 'i_phasecode', toText(book.phaseCode));
+      }
+      return fields;
+    }
+
+    function mergeAndValidateFields(opCode, ownFields) {
+      if (typeof opCode !== 'string' || !/\S/.test(opCode)) return null;
+      if (ownFields !== undefined && (!ownFields || typeof ownFields !== 'object' || Array.isArray(ownFields))) {
+        return null;
+      }
+      var merged = buildContextFields();
+      if (ownFields) {
+        var keys = Object.keys(ownFields);
+        for (var i = 0; i < keys.length; i++) {
+          var key = keys[i];
+          var val = ownFields[key];
+          if (val === null || val === undefined || typeof val === 'object') {
+            return null;
+          }
+          setOwnString(merged, key, String(val));
+        }
+      }
+      var serialized = JSON.stringify({ opCode: opCode, fields: merged });
+      if (utf8ByteLength(serialized) > MAX_TRACK_UTF8_BYTES) return null;
+      return merged;
+    }
+
+    function dispatchToHost(opCode, fields) {
+      if (!host) return false;
       try {
-        var evt = detail === undefined
-          ? new CustomEvent(type)
-          : new CustomEvent(type, { detail: detail });
-        target.dispatchEvent(evt);
+        // 调用时同步发起投递，不依赖调用方 await
+        var p = host.trackEvent(opCode, fields);
+        if (p && typeof p.catch === 'function') p.catch(function () {});
         return true;
       } catch (e) {
         return false;
       }
     }
 
+    function flushPendingSignals() {
+      if (!host) return;
+      if (errorSent && pendingErrorCode) {
+        var errCode = pendingErrorCode;
+        pendingErrorCode = null;
+        try {
+          var pe = host.notifyError(errCode);
+          if (pe && typeof pe.catch === 'function') pe.catch(function () {});
+        } catch (e) {}
+      } else if (pageReady && !readySent && !errorSent) {
+        readySent = true;
+        try {
+          var pr = host.notifyReady();
+          if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+        } catch (e) {}
+      }
+      if (pendingTracks.length) {
+        var queued = pendingTracks.slice();
+        pendingTracks = [];
+        for (var i = 0; i < queued.length; i++) {
+          var fields = mergeAndValidateFields(queued[i].opCode, queued[i].ownFields);
+          if (fields) dispatchToHost(queued[i].opCode, fields);
+        }
+      }
+    }
+
+    function requestContextFromHost() {
+      if (!host || contextRequested) return;
+      contextRequested = true;
+      var opts = metaFallback.subjectCode
+        ? { textbookSubjectCode: metaFallback.subjectCode }
+        : {};
+      try {
+        var p = host.getContext(opts);
+        if (p && typeof p.then === 'function') {
+          p.then(function (result) {
+            if (result && result.ok && result.data) {
+              context = result.data;
+            }
+            notifyContextSettled();
+          }, function () {
+            notifyContextSettled();
+          });
+        } else {
+          notifyContextSettled();
+        }
+      } catch (e) {
+        notifyContextSettled();
+      }
+    }
+
+    function attachHost(candidate) {
+      if (hostSettled) return;
+      hostSettled = true;
+      if (hostWaitTimer) {
+        target.clearTimeout(hostWaitTimer);
+        hostWaitTimer = 0;
+      }
+      target.removeEventListener('experimentHostReady', checkHost);
+
+      if (!candidate || candidate.apiVersion !== EXPECTED_API_VERSION) {
+        host = null;
+        pendingTracks = [];
+        notifyContextSettled();
+        return;
+      }
+
+      host = candidate;
+
+      // 立即注册关闭前同步回调，并在 pagehide 自动退订
+      try {
+        hostUnsubscribeBeforeClose = host.onBeforeClose(function () {
+          if (beforeCloseFired) return;
+          beforeCloseFired = true;
+          var cbs = beforeCloseCallbacks.slice();
+          for (var i = 0; i < cbs.length; i++) {
+            try { cbs[i](); } catch (e) { /* 单个回调抛错不阻断其余退出日志 */ }
+          }
+        });
+        if (typeof hostUnsubscribeBeforeClose === 'function') {
+          target.addEventListener('pagehide', function () {
+            try { hostUnsubscribeBeforeClose(); } catch (e) {}
+          }, { once: true });
+        }
+      } catch (e) {}
+
+      // Ready 与 getContext 并行，不将 getContext 作为 notifyReady 前提（协议 §7）
+      flushPendingSignals();
+      requestContextFromHost();
+    }
+
+    function checkHost() {
+      var candidate = target.ExperimentHost;
+      if (!candidate) return;
+      if (candidate.apiVersion === EXPECTED_API_VERSION) {
+        attachHost(candidate);
+      } else {
+        // apiVersion !== 1 时本版资产不调用该对象（协议 §2）
+        attachHost(null);
+      }
+    }
+
+    // 先注册 experimentHostReady 监听，再同步检查 window.ExperimentHost（兼顾早到与晚到，5 秒超时）
+    hostWaitTimer = target.setTimeout(function () {
+      hostWaitTimer = 0;
+      attachHost(null);
+    }, HOST_WAIT_TIMEOUT_MS);
+    target.addEventListener('experimentHostReady', checkHost);
+    checkHost();
+
     return Object.freeze({
-      config: Object.freeze(Object.assign({}, TRANSPORT_CONFIG)),
+      apiVersion: EXPECTED_API_VERSION,
       hasHost: function () {
-        return !!(target[TRANSPORT_CONFIG.transportGlobal] && typeof target[TRANSPORT_CONFIG.transportGlobal].postMessage === 'function');
+        return !!host;
+      },
+      configureMeta: function (meta) {
+        if (!meta || typeof meta !== 'object') return;
+        if (typeof meta.title === 'string') metaFallback.title = meta.title;
+        if (typeof meta.subject === 'string' && SUBJECT_CODE_MAP[meta.subject]) {
+          metaFallback.subjectCode = SUBJECT_CODE_MAP[meta.subject];
+        }
+      },
+      getContext: function () {
+        return context;
+      },
+      whenContextSettled: function (callback) {
+        if (typeof callback !== 'function') return;
+        if (contextSettled) {
+          callback(context);
+        } else {
+          contextCallbacks.push(callback);
+        }
       },
       ready: function () {
-        if (state !== 'pending') return false;
-        state = 'ready';
-        return emit(TRANSPORT_CONFIG.readyEvent, { contractVersion: TRANSPORT_CONFIG.contractVersion });
+        if (pageReady || errorSent) return false;
+        pageReady = true;
+        if (host && !readySent) {
+          readySent = true;
+          try {
+            var pr = host.notifyReady();
+            if (pr && typeof pr.catch === 'function') pr.catch(function () {});
+          } catch (e) {}
+        }
+        return true;
       },
       error: function (code) {
         if (!ERROR_CODES[code] || errorSent) return false;
         errorSent = true;
-        state = 'failed';
-        return emit(TRANSPORT_CONFIG.errorEvent, { contractVersion: TRANSPORT_CONFIG.contractVersion, code: code });
-      },
-      track: function (opCode, fields) {
-        if (!OP_CODES[opCode]) return false;
-        var source = fields === undefined ? {} : fields;
-        if (!source || typeof source !== 'object' || Array.isArray(source)) return false;
-        var keys = Object.keys(source);
-        if (keys.length > MAX_FIELD_KEYS) return false;
-        var asStrings = {};
-        for (var i = 0; i < keys.length; i++) {
-          var key = keys[i];
-          var val = source[key];
-          if (key.length > DEFAULT_FIELD_MAX_LEN || val === null || val === undefined || typeof val === 'object') {
-            return false;
-          }
-          var text = String(val);
-          var maxLen = LONG_FIELD_LIMITS[key] || DEFAULT_FIELD_MAX_LEN;
-          if (text.length > maxLen) return false;
-          asStrings[key] = text;
+        if (host) {
+          try {
+            var pe = host.notifyError(code);
+            if (pe && typeof pe.catch === 'function') pe.catch(function () {});
+          } catch (e) {}
+        } else if (!hostSettled) {
+          pendingErrorCode = code;
         }
-        var detail = { opCode: opCode, fields: asStrings };
-        if (JSON.stringify(detail).length > MAX_DETAIL_BYTES) return false;
-        return emit(TRANSPORT_CONFIG.trackEvent, detail);
+        return true;
+      },
+      track: function (opCode, ownFields) {
+        var fields = mergeAndValidateFields(opCode, ownFields);
+        if (!fields) return false;
+        if (host) {
+          return dispatchToHost(opCode, fields);
+        }
+        if (!hostSettled && pendingTracks.length < 64) {
+          pendingTracks.push({ opCode: opCode, ownFields: ownFields ? Object.assign({}, ownFields) : {} });
+          return true;
+        }
+        return false;
       },
       requestExit: function () {
-        if (exitSent) return false;
-        exitSent = true;
-        return emit(TRANSPORT_CONFIG.exitEvent);
+        if (!host) return false;
+        try {
+          var pc = host.requestClose();
+          if (pc && typeof pc.catch === 'function') pc.catch(function () {});
+          return true;
+        } catch (e) {
+          return false;
+        }
       },
       onWillClose: function (callback) {
-        if (typeof callback !== 'function' || willCloseSent) return false;
-        willCloseCallbacks.push(callback);
-        return true;
+        if (typeof callback !== 'function' || beforeCloseFired) return function () {};
+        beforeCloseCallbacks.push(callback);
+        return function () {
+          var pos = beforeCloseCallbacks.indexOf(callback);
+          if (pos >= 0) beforeCloseCallbacks.splice(pos, 1);
+        };
       },
       lifecycle: lifecycle,
       pageTimer: pageTimer
     });
   }
 
-  var bridge = createBridge(global, document);
-  TX.bridge = bridge;
-  global.NBLabScienceBridge = bridge;
+  TX.bridge = createBridge(global, document);
 })(window);
