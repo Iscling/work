@@ -8,9 +8,13 @@
   // - 宿主公开对象固定为 window.ExperimentHost（apiVersion === 1），资产绝不创建/替换/伪造宿主对象
   // - 不兼容旧趣味 Bridge，不自动降级，普通浏览器等待 5 秒后按无宿主能力独立运行
   // - H5 通过 getContext() 获取上下文并自行组装全部公共字段，再通过 trackEvent(opCode, fields) 原样交出
+  // - 所有埋点在宿主/上下文尚未落定前统一进入单一 FIFO 队列保留发生顺序与业务快照；
+  //   上下文返回、失败、超时或 onBeforeClose 触发时按发生顺序一次性组装并同步交出，绝不阻塞 Ready 与课程操作。
   var EXPECTED_API_VERSION = 1;
   var HOST_WAIT_TIMEOUT_MS = 5000;
+  var CONTEXT_WAIT_TIMEOUT_MS = 5000;
   var MAX_TRACK_UTF8_BYTES = 262144; // 256 KiB
+  var MAX_PENDING_TRACKS = 128;
 
   var ERROR_CODES = {
     init_failed: true,
@@ -55,6 +59,20 @@
     return bytes;
   }
 
+  function cloneOwnFieldsSnapshot(ownFields) {
+    if (ownFields === undefined) return Object.create(null);
+    if (!ownFields || typeof ownFields !== 'object' || Array.isArray(ownFields)) return null;
+    var snap = Object.create(null);
+    var keys = Object.keys(ownFields);
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      var val = ownFields[key];
+      if (val === null || val === undefined || typeof val === 'object') return null;
+      setOwnString(snap, key, String(val));
+    }
+    return snap;
+  }
+
   function createBridge(target, page) {
     target = target || global;
     page = page || document;
@@ -65,6 +83,7 @@
     var context = null;
     var contextRequested = false;
     var contextSettled = false;
+    var contextWaitTimer = 0;
     var contextCallbacks = [];
 
     var metaFallback = {
@@ -138,16 +157,6 @@
       }
     });
 
-    function notifyContextSettled() {
-      if (contextSettled) return;
-      contextSettled = true;
-      var cbs = contextCallbacks.slice();
-      contextCallbacks = [];
-      for (var i = 0; i < cbs.length; i++) {
-        try { cbs[i](context); } catch (e) { /* 回调异常不阻断后续执行 */ }
-      }
-    }
-
     function buildContextFields() {
       var fields = Object.create(null);
       if (!context) return fields;
@@ -182,22 +191,12 @@
       return fields;
     }
 
-    function mergeAndValidateFields(opCode, ownFields) {
-      if (typeof opCode !== 'string' || !/\S/.test(opCode)) return null;
-      if (ownFields !== undefined && (!ownFields || typeof ownFields !== 'object' || Array.isArray(ownFields))) {
-        return null;
-      }
+    function assembleTrackPayload(opCode, ownSnap) {
       var merged = buildContextFields();
-      if (ownFields) {
-        var keys = Object.keys(ownFields);
-        for (var i = 0; i < keys.length; i++) {
-          var key = keys[i];
-          var val = ownFields[key];
-          if (val === null || val === undefined || typeof val === 'object') {
-            return null;
-          }
-          setOwnString(merged, key, String(val));
-        }
+      var keys = Object.keys(ownSnap);
+      for (var i = 0; i < keys.length; i++) {
+        var key = keys[i];
+        setOwnString(merged, key, ownSnap[key]);
       }
       var serialized = JSON.stringify({ opCode: opCode, fields: merged });
       if (utf8ByteLength(serialized) > MAX_TRACK_UTF8_BYTES) return null;
@@ -216,7 +215,34 @@
       }
     }
 
-    function flushPendingSignals() {
+    function flushPendingTracks() {
+      if (!pendingTracks.length) return;
+      var queued = pendingTracks.slice();
+      pendingTracks = [];
+      if (!host) return;
+      for (var i = 0; i < queued.length; i++) {
+        var fields = assembleTrackPayload(queued[i].opCode, queued[i].ownSnap);
+        if (fields) dispatchToHost(queued[i].opCode, fields);
+      }
+    }
+
+    function settleContext() {
+      if (contextSettled) return;
+      contextSettled = true;
+      if (contextWaitTimer) {
+        target.clearTimeout(contextWaitTimer);
+        contextWaitTimer = 0;
+      }
+      // 先按严格 FIFO 发生顺序冲刷已缓冲日志，保证 FT64773401 必在后续交互事件之前且全部带齐公共字段
+      flushPendingTracks();
+      var cbs = contextCallbacks.slice();
+      contextCallbacks = [];
+      for (var i = 0; i < cbs.length; i++) {
+        try { cbs[i](context); } catch (e) { /* 回调异常不阻断后续执行 */ }
+      }
+    }
+
+    function flushPendingLifecycleSignals() {
       if (!host) return;
       if (errorSent && pendingErrorCode) {
         var errCode = pendingErrorCode;
@@ -232,14 +258,6 @@
           if (pr && typeof pr.catch === 'function') pr.catch(function () {});
         } catch (e) {}
       }
-      if (pendingTracks.length) {
-        var queued = pendingTracks.slice();
-        pendingTracks = [];
-        for (var i = 0; i < queued.length; i++) {
-          var fields = mergeAndValidateFields(queued[i].opCode, queued[i].ownFields);
-          if (fields) dispatchToHost(queued[i].opCode, fields);
-        }
-      }
     }
 
     function requestContextFromHost() {
@@ -248,22 +266,26 @@
       var opts = metaFallback.subjectCode
         ? { textbookSubjectCode: metaFallback.subjectCode }
         : {};
+      contextWaitTimer = target.setTimeout(function () {
+        contextWaitTimer = 0;
+        settleContext();
+      }, CONTEXT_WAIT_TIMEOUT_MS);
       try {
         var p = host.getContext(opts);
         if (p && typeof p.then === 'function') {
           p.then(function (result) {
-            if (result && result.ok && result.data) {
+            if (!contextSettled && result && result.ok && result.data) {
               context = result.data;
             }
-            notifyContextSettled();
+            settleContext();
           }, function () {
-            notifyContextSettled();
+            settleContext();
           });
         } else {
-          notifyContextSettled();
+          settleContext();
         }
       } catch (e) {
-        notifyContextSettled();
+        settleContext();
       }
     }
 
@@ -278,8 +300,7 @@
 
       if (!candidate || candidate.apiVersion !== EXPECTED_API_VERSION) {
         host = null;
-        pendingTracks = [];
-        notifyContextSettled();
+        settleContext();
         return;
       }
 
@@ -290,6 +311,10 @@
         hostUnsubscribeBeforeClose = host.onBeforeClose(function () {
           if (beforeCloseFired) return;
           beforeCloseFired = true;
+          // 若上下文尚未返回即提前关闭：立刻降级落定并按发生顺序同步交出缓冲日志（绝不伪造身份），再执行关闭回调
+          if (!contextSettled) {
+            settleContext();
+          }
           var cbs = beforeCloseCallbacks.slice();
           for (var i = 0; i < cbs.length; i++) {
             try { cbs[i](); } catch (e) { /* 单个回调抛错不阻断其余退出日志 */ }
@@ -302,8 +327,9 @@
         }
       } catch (e) {}
 
-      // Ready 与 getContext 并行，不将 getContext 作为 notifyReady 前提（协议 §7）
-      flushPendingSignals();
+      // Ready 与 getContext 并行，绝不把 getContext 作为 notifyReady 前提（协议 §7）；
+      // 缓冲埋点则等待 getContext 落定后再统一按 FIFO 组装冲刷，确保早到动作不缺公共字段且不乱序。
+      flushPendingLifecycleSignals();
       requestContextFromHost();
     }
 
@@ -330,6 +356,9 @@
       apiVersion: EXPECTED_API_VERSION,
       hasHost: function () {
         return !!host;
+      },
+      hasError: function () {
+        return !!errorSent;
       },
       configureMeta: function (meta) {
         if (!meta || typeof meta !== 'object') return;
@@ -375,13 +404,17 @@
         return true;
       },
       track: function (opCode, ownFields) {
-        var fields = mergeAndValidateFields(opCode, ownFields);
-        if (!fields) return false;
-        if (host) {
-          return dispatchToHost(opCode, fields);
+        if (typeof opCode !== 'string' || !/\S/.test(opCode)) return false;
+        var ownSnap = cloneOwnFieldsSnapshot(ownFields);
+        if (!ownSnap) return false;
+        var probeFields = assembleTrackPayload(opCode, ownSnap);
+        if (!probeFields) return false;
+
+        if (host && contextSettled) {
+          return dispatchToHost(opCode, probeFields);
         }
-        if (!hostSettled && pendingTracks.length < 64) {
-          pendingTracks.push({ opCode: opCode, ownFields: ownFields ? Object.assign({}, ownFields) : {} });
+        if (!contextSettled && pendingTracks.length < MAX_PENDING_TRACKS) {
+          pendingTracks.push({ opCode: opCode, ownSnap: ownSnap });
           return true;
         }
         return false;

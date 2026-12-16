@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * 任务式互动实验一键验收总编排器（固定 8 道硬门 + R1 截图/孤字人审 + 教研核验交付包）
+ * 任务式互动实验一键验收总编排器（固定 9 道硬门 + R1 截图/孤字人审 + 教研核验交付包）
  * 严格遵循：
  *  1) ①参数校验 → ②环境预检(ENV_NOT_READY) → ③执行
- *  2) 固定分母 TOTAL_GATES = 8，缺件绝不缩分母
+ *  2) 固定分母 TOTAL_GATES = 9，缺件绝不缩分母
  *  3) 结构化判定（不靠搜索 stdout 文本放行）
  *  4) 自动生成 AI 素材科学复核拼图板 (assets-review-sheet.png) 与教研审核自查单 (pedagogy-review.md)
  *  5) 明细先打，最后一行永远是六态机器锚点（★仅限真通过，△表示缺件/未验完）
@@ -17,7 +17,7 @@ import { checkEnvironment } from './doctor.mjs';
 import { runG1 } from './gates/g1-static-contract.mjs';
 import { generatePedagogyReview } from './lib/pedagogy-review.mjs';
 
-const TOTAL_GATES = 8;
+const TOTAL_GATES = 9;
 
 const targetArg = process.argv.slice(2).find(a => !a.startsWith('--'));
 const skipCapture = process.argv.includes('--no-capture');
@@ -60,7 +60,7 @@ if (missingEnv.length > 0) {
     console.log(`    ${cmd}`);
   }
   console.log('--------------------------------------------------');
-  console.log(`✗ 一键验收未开跑：环境缺失(${missingEnv.map(i => i.id).join(',')})  RESULT=ENV_NOT_READY HARD=0/8 UNVERIFIED=0 REVIEW=0 SKIPPED=8`);
+  console.log(`✗ 一键验收未开跑：环境缺失(${missingEnv.map(i => i.id).join(',')})  RESULT=ENV_NOT_READY HARD=0/${TOTAL_GATES} UNVERIFIED=0 REVIEW=0 SKIPPED=${TOTAL_GATES}`);
   process.exit(2);
 }
 
@@ -72,6 +72,7 @@ const { runG5 } = await import('./gates/g5-panel-collapse.mjs');
 const { runG6 } = await import('./gates/g6-interaction-drag-guide.mjs');
 const { runG7 } = await import('./gates/g7-reset-summary.mjs');
 const { runG8 } = await import('./gates/g8-resource-verify-budget.mjs');
+const { runG9 } = await import('./gates/g9-jsbridge-protocol.mjs');
 const { runCaptureReview } = await import('./capture-review.mjs');
 
 const results = [];
@@ -84,7 +85,7 @@ try {
   results.push(runG1(htmlPath, { expId, requireZip: true }));
   results.push(runG2(htmlPath));
 
-  // 浏览器门 G3–G8（复用单浏览器提速；若 Chromium 启动失败则友好转为 ENV_NOT_READY）
+  // 浏览器门 G3–G9（复用单浏览器提速；若 Chromium 启动失败则友好转为 ENV_NOT_READY）
   try {
     browser = await pw.chromium.launch();
   } catch (launchErr) {
@@ -94,7 +95,7 @@ try {
     console.log('    npx playwright install chromium');
     console.log('    # Linux 如缺系统动态库可补充：npx playwright install-deps chromium');
     console.log('--------------------------------------------------');
-    console.log('✗ 一键验收未开跑：Chromium 启动失败  RESULT=ENV_NOT_READY HARD=0/8 UNVERIFIED=0 REVIEW=0 SKIPPED=8');
+    console.log(`✗ 一键验收未开跑：Chromium 启动失败  RESULT=ENV_NOT_READY HARD=0/${TOTAL_GATES} UNVERIFIED=0 REVIEW=0 SKIPPED=${TOTAL_GATES}`);
     process.exit(2);
   }
   results.push(await runG3(htmlPath, browser));
@@ -103,6 +104,7 @@ try {
   results.push(await runG6(htmlPath, browser));
   results.push(await runG7(htmlPath, browser));
   results.push(await runG8(htmlPath, browser, expId));
+  results.push(await runG9(htmlPath, browser, expId));
 
   if (!skipCapture) {
     try {
@@ -241,7 +243,7 @@ if (failCount > 0) {
   resultCode = 'INCOMPLETE';
   symbol = '△';
   exitCode = 1;
-  humanMsg = `交付物不全未跑满 8 门（已跑 ${passCount}/${TOTAL_GATES} 通过，${skippedCount} 门缺失未执行）`;
+  humanMsg = `交付物不全未跑满 ${TOTAL_GATES} 门（已跑 ${passCount}/${TOTAL_GATES} 通过，${skippedCount} 门缺失未执行）`;
 } else if (unverifiedCount > 0) {
   resultCode = 'PENDING_REVIEW';
   symbol = '△';
@@ -251,12 +253,12 @@ if (failCount > 0) {
   resultCode = 'PASS_WITH_REVIEW';
   symbol = '★';
   exitCode = 0;
-  humanMsg = `8/8 硬门全通过，有 ${reviewItems.length} 项人审线索待裁决`;
+  humanMsg = `${TOTAL_GATES}/${TOTAL_GATES} 硬门全通过，有 ${reviewItems.length} 项人审线索待裁决`;
 } else {
   resultCode = 'PASS';
   symbol = '★';
   exitCode = 0;
-  humanMsg = '8/8 硬门全通过，无人审异常，可进入教研与实机终审';
+  humanMsg = `${TOTAL_GATES}/${TOTAL_GATES} 硬门全通过，无人审异常，可进入教研与实机终审`;
 }
 
 writeFileSync(

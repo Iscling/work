@@ -7,6 +7,25 @@
   var nextId = 1;
   var timers = [];
   var rafQueue = [];
+  var errorHandler = null;
+
+  function setErrorHandler(fn) {
+    errorHandler = typeof fn === 'function' ? fn : null;
+  }
+
+  function invokeSafe(fn, arg, hasArg) {
+    if (typeof fn !== 'function') return;
+    try {
+      return hasArg ? fn(arg) : fn();
+    } catch (err) {
+      if (typeof errorHandler === 'function') {
+        try {
+          if (errorHandler(err) === true) return;
+        } catch (handlerErr) {}
+      }
+      throw err;
+    }
+  }
 
   function realNow() {
     if (global.performance && typeof global.performance.now === 'function') {
@@ -22,7 +41,9 @@
   function setTimeoutFn(fn, delay) {
     var ms = typeof delay === 'number' && delay > 0 ? delay : 0;
     if (!virtualMode) {
-      return global.setTimeout(fn, ms);
+      return global.setTimeout(function () {
+        invokeSafe(fn, undefined, false);
+      }, ms);
     }
     var id = nextId++;
     timers.push({ id: id, at: virtualNow + ms, fn: fn, cancelled: false });
@@ -46,9 +67,13 @@
   function rafFn(fn) {
     if (!virtualMode) {
       if (typeof global.requestAnimationFrame === 'function') {
-        return global.requestAnimationFrame(fn);
+        return global.requestAnimationFrame(function (ts) {
+          invokeSafe(fn, ts, true);
+        });
       }
-      return global.setTimeout(function () { fn(realNow()); }, 16);
+      return global.setTimeout(function () {
+        invokeSafe(fn, realNow(), true);
+      }, 16);
     }
     var id = nextId++;
     rafQueue.push({ id: id, at: virtualNow + 16, fn: fn, cancelled: false });
@@ -112,11 +137,11 @@
       if (nextTimerIdx !== -1) {
         var t = timers[nextTimerIdx];
         timers.splice(nextTimerIdx, 1);
-        if (!t.cancelled) t.fn();
+        if (!t.cancelled) invokeSafe(t.fn, undefined, false);
       } else if (nextRafIdx !== -1) {
         var r = rafQueue[nextRafIdx];
         rafQueue.splice(nextRafIdx, 1);
-        if (!r.cancelled) r.fn(virtualNow);
+        if (!r.cancelled) invokeSafe(r.fn, virtualNow, true);
       }
     }
     virtualNow = target;
@@ -128,6 +153,7 @@
     clearTimeout: clearTimeoutFn,
     requestAnimationFrame: rafFn,
     cancelAnimationFrame: cancelRafFn,
+    setErrorHandler: setErrorHandler,
     enableVirtualClock: enableVirtualClock,
     advance: advance,
     isVirtual: function () { return virtualMode; }

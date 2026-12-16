@@ -42,27 +42,48 @@
 
   var CAPTURE_NON_PASSIVE = supportsPassive() ? { capture: true, passive: false } : true;
 
+  function renderCanvasSafe(canvasEl, drawFn) {
+    if (TX.runtime && typeof TX.runtime.renderCanvas2d === 'function') {
+      return TX.runtime.renderCanvas2d(canvasEl, drawFn);
+    }
+    var ctx = canvasEl.getContext('2d');
+    if (!ctx) return false;
+    drawFn(ctx);
+    return true;
+  }
+
   function loadImageCached(cache, src, onReady) {
     if (!src) return null;
     if (cache[src]) {
       var existing = cache[src];
       if (existing.complete && existing.naturalWidth > 0 && typeof onReady === 'function') {
-        onReady(existing);
+        if (TX.runtime && typeof TX.runtime.runBoundary === 'function') {
+          TX.runtime.runBoundary(function () { onReady(existing); });
+        } else {
+          onReady(existing);
+        }
       } else if (typeof onReady === 'function') {
         existing._waiters.push(onReady);
       }
       return existing;
     }
-    var img = new Image();
-    img._waiters = typeof onReady === 'function' ? [onReady] : [];
-    img.onload = function () {
-      var list = img._waiters || [];
-      img._waiters = [];
+    var waiters = typeof onReady === 'function' ? [onReady] : [];
+    var flushWaiters = function (loadedImg) {
+      var list = loadedImg._waiters || [];
+      loadedImg._waiters = [];
       for (var i = 0; i < list.length; i++) {
-        list[i](img);
+        list[i](loadedImg);
       }
     };
-    img.src = src;
+    var img = (TX.runtime && typeof TX.runtime.loadImage === 'function')
+      ? TX.runtime.loadImage(src, flushWaiters)
+      : (function () {
+          var raw = new Image();
+          raw.onload = function () { flushWaiters(raw); };
+          raw.src = src;
+          return raw;
+        })();
+    img._waiters = waiters;
     cache[src] = img;
     return img;
   }
@@ -363,92 +384,94 @@
           canvasEl.width = pw;
           canvasEl.height = ph;
         }
-        var ctx = canvasEl.getContext('2d');
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
+        var ok = renderCanvasSafe(canvasEl, function (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
 
-        if (viewMode === 'xray') {
-          angleBadgeEl.style.display = 'none';
-          ctrlBarEl.style.display = 'none';
-          if (bodyImg && bodyImg.complete && bodyImg.naturalWidth > 0) {
-            var bBox = getCurrentBaseBox(w, h, bodyImg);
-            ctx.drawImage(bodyImg, bBox.x, bBox.y, bBox.width, bBox.height);
-            lastDrawState = {
-              source: bodyImg,
-              box: bBox,
-              flipX: false,
-              scaleX: 1,
-              bgColor: '#FFFFFF'
-            };
-          }
-        } else {
-          angleBadgeEl.style.display = 'block';
-          ctrlBarEl.style.display = 'flex';
-          // 轻微转盘底座椭圆轨道线（保持纯白舞台通透，无色带）
-          var cx = w / 2;
-          var baseY = h - 12;
-          ctx.save();
-          ctx.strokeStyle = 'rgba(60, 148, 255, 0.24)';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([5, 5]);
-          ctx.beginPath();
-          ctx.ellipse(cx, baseY, Math.min(w * 0.36, 168), 9, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          // 角度刻度光点
-          var rad = (angleDeg * Math.PI) / 180;
-          var dotX = cx + Math.sin(rad) * Math.min(w * 0.36, 168);
-          var dotY = baseY + Math.cos(rad) * 9;
-          ctx.fillStyle = '#3C94FF';
-          ctx.beginPath();
-          ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-
-          var rf = resolveFrameForAngle(angleDeg);
-          angleBadgeEl.textContent = Math.round(angleDeg) + '° · ' + rf.label;
-
-          if (rf.img && rf.img.complete && rf.img.naturalWidth > 0) {
-            var drawW = rf.isStrip ? rf.frameWidth : rf.img.naturalWidth;
-            var drawH = rf.isStrip ? rf.frameHeight : rf.img.naturalHeight;
-            var topReserve = 12;
-            var botReserve = 14;
-            var rawBox = computeContainBox(w, Math.max(140, h - topReserve - botReserve), drawW, drawH, 0.02);
-            var tBox = {
-              x: rawBox.x,
-              y: rawBox.y + topReserve,
-              width: rawBox.width,
-              height: rawBox.height
-            };
-            ctx.save();
-            ctx.translate(tBox.x + tBox.width / 2, tBox.y + tBox.height / 2 + (rf.tiltY || 0));
-            ctx.scale((rf.flipX ? -1 : 1) * rf.scaleX, 1);
-            if (rf.isStrip) {
-              ctx.drawImage(
-                rf.img,
-                rf.frameIndex * rf.frameWidth,
-                0,
-                rf.frameWidth,
-                rf.frameHeight,
-                -tBox.width / 2,
-                -tBox.height / 2,
-                tBox.width,
-                tBox.height
-              );
-            } else {
-              ctx.drawImage(rf.img, -tBox.width / 2, -tBox.height / 2, tBox.width, tBox.height);
+          if (viewMode === 'xray') {
+            angleBadgeEl.style.display = 'none';
+            ctrlBarEl.style.display = 'none';
+            if (bodyImg && bodyImg.complete && bodyImg.naturalWidth > 0) {
+              var bBox = getCurrentBaseBox(w, h, bodyImg);
+              ctx.drawImage(bodyImg, bBox.x, bBox.y, bBox.width, bBox.height);
+              lastDrawState = {
+                source: bodyImg,
+                box: bBox,
+                flipX: false,
+                scaleX: 1,
+                bgColor: '#FFFFFF'
+              };
             }
+          } else {
+            angleBadgeEl.style.display = 'block';
+            ctrlBarEl.style.display = 'flex';
+            // 轻微转盘底座椭圆轨道线（保持纯白舞台通透，无色带）
+            var cx = w / 2;
+            var baseY = h - 12;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(60, 148, 255, 0.24)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.ellipse(cx, baseY, Math.min(w * 0.36, 168), 9, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            // 角度刻度光点
+            var rad = (angleDeg * Math.PI) / 180;
+            var dotX = cx + Math.sin(rad) * Math.min(w * 0.36, 168);
+            var dotY = baseY + Math.cos(rad) * 9;
+            ctx.fillStyle = '#3C94FF';
+            ctx.beginPath();
+            ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
+            ctx.fill();
             ctx.restore();
 
-            lastDrawState = {
-              source: rf.isStrip ? canvasEl : rf.img,
-              box: rf.isStrip ? { x: 0, y: 0, width: w, height: h } : tBox,
-              flipX: rf.isStrip ? false : rf.flipX,
-              scaleX: rf.isStrip ? 1 : rf.scaleX,
-              bgColor: '#F8FBFF'
-            };
+            var rf = resolveFrameForAngle(angleDeg);
+            angleBadgeEl.textContent = Math.round(angleDeg) + '° · ' + rf.label;
+
+            if (rf.img && rf.img.complete && rf.img.naturalWidth > 0) {
+              var drawW = rf.isStrip ? rf.frameWidth : rf.img.naturalWidth;
+              var drawH = rf.isStrip ? rf.frameHeight : rf.img.naturalHeight;
+              var topReserve = 12;
+              var botReserve = 14;
+              var rawBox = computeContainBox(w, Math.max(140, h - topReserve - botReserve), drawW, drawH, 0.02);
+              var tBox = {
+                x: rawBox.x,
+                y: rawBox.y + topReserve,
+                width: rawBox.width,
+                height: rawBox.height
+              };
+              ctx.save();
+              ctx.translate(tBox.x + tBox.width / 2, tBox.y + tBox.height / 2 + (rf.tiltY || 0));
+              ctx.scale((rf.flipX ? -1 : 1) * rf.scaleX, 1);
+              if (rf.isStrip) {
+                ctx.drawImage(
+                  rf.img,
+                  rf.frameIndex * rf.frameWidth,
+                  0,
+                  rf.frameWidth,
+                  rf.frameHeight,
+                  -tBox.width / 2,
+                  -tBox.height / 2,
+                  tBox.width,
+                  tBox.height
+                );
+              } else {
+                ctx.drawImage(rf.img, -tBox.width / 2, -tBox.height / 2, tBox.width, tBox.height);
+              }
+              ctx.restore();
+
+              lastDrawState = {
+                source: rf.isStrip ? canvasEl : rf.img,
+                box: rf.isStrip ? { x: 0, y: 0, width: w, height: h } : tBox,
+                flipX: rf.isStrip ? false : rf.flipX,
+                scaleX: rf.isStrip ? 1 : rf.scaleX,
+                bgColor: '#F8FBFF'
+              };
+            }
           }
-        }
+        });
+        if (!ok) return;
 
         if (lens) {
           lens.render();
@@ -760,71 +783,73 @@
           canvasEl.width = pw;
           canvasEl.height = ph;
         }
-        var ctx = canvasEl.getContext('2d');
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
+        var ok = renderCanvasSafe(canvasEl, function (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
 
-        var box = getImgBox(w, h);
-        if (skelImg && skelImg.complete && skelImg.naturalWidth > 0) {
-          ctx.drawImage(skelImg, box.x, box.y, box.width, box.height);
-        }
-
-        // 绘出柔和虚线引导轨迹与检查点圆点（未完成前提示方向，完成后呈现明亮脊柱线）
-        if (checkpoints.length >= 2) {
-          ctx.save();
-          ctx.beginPath();
-          var p0 = cpToCanvas(checkpoints[0], box);
-          ctx.moveTo(p0.x, p0.y);
-          for (var i = 1; i < checkpoints.length; i++) {
-            var pi = cpToCanvas(checkpoints[i], box);
-            ctx.lineTo(pi.x, pi.y);
-          }
-          if (completed) {
-            ctx.strokeStyle = 'rgba(12, 204, 140, 0.85)';
-            ctx.lineWidth = 6;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.stroke();
-          } else {
-            ctx.strokeStyle = 'rgba(60, 148, 255, 0.34)';
-            ctx.lineWidth = 4;
-            ctx.setLineDash([7, 7]);
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.stroke();
-            ctx.setLineDash([]);
+          var box = getImgBox(w, h);
+          if (skelImg && skelImg.complete && skelImg.naturalWidth > 0) {
+            ctx.drawImage(skelImg, box.x, box.y, box.width, box.height);
           }
 
-          for (var c = 0; c < checkpoints.length; c++) {
-            var pc = cpToCanvas(checkpoints[c], box);
+          // 绘出柔和虚线引导轨迹与检查点圆点（未完成前提示方向，完成后呈现明亮脊柱线）
+          if (checkpoints.length >= 2) {
+            ctx.save();
             ctx.beginPath();
-            ctx.arc(pc.x, pc.y, hitFlags[c] ? 5.5 : 4.5, 0, Math.PI * 2);
-            ctx.fillStyle = hitFlags[c] ? '#0CCC8C' : 'rgba(60, 148, 255, 0.55)';
-            ctx.fill();
-            ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 1.6;
+            var p0 = cpToCanvas(checkpoints[0], box);
+            ctx.moveTo(p0.x, p0.y);
+            for (var i = 1; i < checkpoints.length; i++) {
+              var pi = cpToCanvas(checkpoints[i], box);
+              ctx.lineTo(pi.x, pi.y);
+            }
+            if (completed) {
+              ctx.strokeStyle = 'rgba(12, 204, 140, 0.85)';
+              ctx.lineWidth = 6;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.stroke();
+            } else {
+              ctx.strokeStyle = 'rgba(60, 148, 255, 0.34)';
+              ctx.lineWidth = 4;
+              ctx.setLineDash([7, 7]);
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+
+            for (var c = 0; c < checkpoints.length; c++) {
+              var pc = cpToCanvas(checkpoints[c], box);
+              ctx.beginPath();
+              ctx.arc(pc.x, pc.y, hitFlags[c] ? 5.5 : 4.5, 0, Math.PI * 2);
+              ctx.fillStyle = hitFlags[c] ? '#0CCC8C' : 'rgba(60, 148, 255, 0.55)';
+              ctx.fill();
+              ctx.strokeStyle = '#FFFFFF';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          // 绘出学生实时手绘轨迹
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = completed ? '#0CCC8C' : '#2563EB';
+          for (var s = 0; s < strokes.length; s++) {
+            var pts = strokes[s];
+            if (!pts || pts.length < 2) continue;
+            ctx.beginPath();
+            ctx.moveTo(box.x + pts[0].nx * box.width, box.y + pts[0].ny * box.height);
+            for (var p = 1; p < pts.length; p++) {
+              ctx.lineTo(box.x + pts[p].nx * box.width, box.y + pts[p].ny * box.height);
+            }
             ctx.stroke();
           }
           ctx.restore();
-        }
-
-        // 绘出学生实时手绘轨迹
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 5;
-        ctx.strokeStyle = completed ? '#0CCC8C' : '#2563EB';
-        for (var s = 0; s < strokes.length; s++) {
-          var pts = strokes[s];
-          if (!pts || pts.length < 2) continue;
-          ctx.beginPath();
-          ctx.moveTo(box.x + pts[0].nx * box.width, box.y + pts[0].ny * box.height);
-          for (var p = 1; p < pts.length; p++) {
-            ctx.lineTo(box.x + pts[p].nx * box.width, box.y + pts[p].ny * box.height);
-          }
-          ctx.stroke();
-        }
-        ctx.restore();
+        });
+        if (!ok) return;
 
         var covPct = Math.round(computeCoverage() * 100);
         if (completed) {
@@ -1157,39 +1182,41 @@
           canvasEl.width = pw;
           canvasEl.height = ph;
         }
-        var ctx = canvasEl.getContext('2d');
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
-
         var z = computeZoomRect(w, h);
-        // 放大观察取景圆角卡片底框
-        ctx.save();
-        ctx.fillStyle = '#F7FAFE';
-        ctx.strokeStyle = 'rgba(60, 148, 255, 0.22)';
-        ctx.lineWidth = 1.5;
-        var rx = Math.max(8, z.box.x - 10);
-        var ry = Math.max(8, z.box.y - 10);
-        var rw = Math.min(w - 16, z.box.width + 20);
-        var rh = Math.min(h - 16, z.box.height + 20);
-        ctx.beginPath();
-        ctx.rect(rx, ry, rw, rh);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        var ok = renderCanvasSafe(canvasEl, function (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
 
-        if (skelImg && skelImg.complete && skelImg.naturalWidth > 0) {
-          ctx.drawImage(
-            skelImg,
-            z.srcX,
-            z.srcY,
-            z.srcW,
-            z.srcH,
-            z.box.x,
-            z.box.y,
-            z.box.width,
-            z.box.height
-          );
-        }
+          // 放大观察取景圆角卡片底框
+          ctx.save();
+          ctx.fillStyle = '#F7FAFE';
+          ctx.strokeStyle = 'rgba(60, 148, 255, 0.22)';
+          ctx.lineWidth = 1.5;
+          var rx = Math.max(8, z.box.x - 10);
+          var ry = Math.max(8, z.box.y - 10);
+          var rw = Math.min(w - 16, z.box.width + 20);
+          var rh = Math.min(h - 16, z.box.height + 20);
+          ctx.beginPath();
+          ctx.rect(rx, ry, rw, rh);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          if (skelImg && skelImg.complete && skelImg.naturalWidth > 0) {
+            ctx.drawImage(
+              skelImg,
+              z.srcX,
+              z.srcY,
+              z.srcW,
+              z.srcH,
+              z.box.x,
+              z.box.y,
+              z.box.width,
+              z.box.height
+            );
+          }
+        });
+        if (!ok) return;
 
         // 定位各节脊椎骨按钮（从原图归一化坐标映射到放大取景框）
         for (var k = 0; k < btnNodes.length; k++) {

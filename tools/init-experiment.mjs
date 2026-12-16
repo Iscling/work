@@ -132,6 +132,8 @@ const stageJs = `(function (global) {
   var shellApi = null;
   var rootEl = null;
 
+  // 约定：所有异步素材加载走 shellApi.loadAssetImage，所有必要 Canvas 2D 绘制走 shellApi.renderCanvas2d，
+  // 所有帧动画走 shellApi.raf/cancelRaf，所有自定义 DOM 监听包一层 shellApi.runBoundary（由 build.mjs 与 G1/G9 强锁）
   var stageHooks = {
     mount: function (stageEl, api) {
       shellApi = api;

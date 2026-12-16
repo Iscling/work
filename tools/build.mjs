@@ -126,9 +126,19 @@ export function buildExperiment(expId, opts = {}) {
   }
   const engineScriptsHtml = engineBlocks.join('');
 
-  // 防止动态 createElement('style') 绕过 CSS94 静态门禁（先剥离注释，与 G2 口径一致）
-  if (/createElement\s*\(\s*['"]style['"]\s*\)/i.test(stripJsComments(stageJs))) {
+  // 防止动态 createElement('style') 绕过 CSS94 静态门禁，并强制必要 Canvas/素材异步回调纳入壳层统一故障边界
+  const cleanStageJs = stripJsComments(stageJs);
+  if (/createElement\s*\(\s*['"]style['"]\s*\)/i.test(cleanStageJs)) {
     throw new Error('stage.js 禁止使用 document.createElement("style") 动态注入样式；请将样式统一写入 stage.css');
+  }
+  if (/\.getContext\s*\(\s*['"](?:2d|webgl|webgl2|bitmaprenderer)['"]/i.test(cleanStageJs)) {
+    throw new Error('stage.js 禁止裸调 canvas.getContext()；请统一使用 api.renderCanvas2d(canvasEl, fn) 纳入壳层故障边界');
+  }
+  if (/\bnew\s+(?:(?:window|global|self)\.)?Image\s*\(/i.test(cleanStageJs)) {
+    throw new Error('stage.js 禁止裸建 new Image()；请统一使用 api.loadAssetImage(name, onReady, onError) 确保异步素材回调纳入故障边界');
+  }
+  if (/\brequestAnimationFrame\s*\(/.test(cleanStageJs)) {
+    throw new Error('stage.js 禁止裸调 requestAnimationFrame()；请统一使用 api.raf(fn) / api.cancelRaf(id) 确保动画帧纳入故障边界与虚拟时钟');
   }
 
   guardInlineTag('tokens.css', tokensCss, 'style');

@@ -360,6 +360,43 @@ const cases = [
         rBroken.parseErrors.length === 1 &&
         isVerifyStubScript(stub) === true;
     }
+  },
+  {
+    name: '20. 舞台脚本裸调 canvas.getContext("2d") / new Image() / requestAnimationFrame() 必须被 G1 拦截',
+    run: () => {
+      const f = join(tmpDir, 'raw-stage-bypass.html');
+      writeFileSync(f, makeMinimalHtml({
+        stageJs: '(function(){ var c = document.createElement("canvas"); var ctx = c.getContext("2d"); var im = new Image(); requestAnimationFrame(function(){}); })();'
+      }));
+      const r1 = runG1(f);
+      const codes = new Set(r1.issues.map(i => i.code));
+      return r1.status === 'FAIL' &&
+        codes.has('G1_STAGE_RAW_CANVAS_CTX') &&
+        codes.has('G1_STAGE_RAW_IMAGE') &&
+        codes.has('G1_STAGE_RAW_RAF');
+    }
+  },
+  {
+    name: '21. 篡改 window.ExperimentHost 或残留旧趣味 fun-bridge 引用必须被 G1 拦截（注释中不误报）',
+    run: () => {
+      const fBad = join(tmpDir, 'bad-bridge.html');
+      writeFileSync(fBad, makeMinimalHtml({
+        stageJs: '(function(){ window.ExperimentHost = {}; var old = "fun-bridge"; })();'
+      }));
+      const rBad = runG1(fBad);
+      const badCodes = new Set(rBad.issues.map(i => i.code));
+
+      const fComment = join(tmpDir, 'comment-bridge.html');
+      writeFileSync(fComment, makeMinimalHtml({
+        stageJs: '(function(){ /* 禁止 window.ExperimentHost = {} 或 fun-bridge 或 canvas.getContext("2d") 或 new Image() 或 requestAnimationFrame() */ document.addEventListener("contextmenu",function(){}); document.addEventListener("dragstart",function(){}); document.addEventListener("gesturestart",function(){}); })();'
+      }));
+      const rComment = runG1(fComment);
+
+      return rBad.status === 'FAIL' &&
+        badCodes.has('G1_BRIDGE_HOST_OVERRIDE') &&
+        badCodes.has('G1_LEGACY_BRIDGE') &&
+        rComment.status === 'PASS';
+    }
   }
 ];
 

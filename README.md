@@ -39,20 +39,20 @@ science-lab-workflow/
 │   ├── styles/                     # tokens.css / tablet-guard.css / shell.css（含 .tx-inquiry-*）
 │   ├── runtime/                    # tx-bridge(ExperimentHost v1) / tx-clock / tx-toast / tx-drag / tx-guide / tx-shell（含 FT64773401-414 埋点）
 │   └── engines/                    # 按 meta.engines 按需注入：variable-lab / lens / turntable-anatomy
-├── tools/                          # 环境体检、初始化、契约校验、棚拍抠图、核验板、构建、8 门验收与自测
+├── tools/                          # 环境体检、初始化、契约校验、棚拍抠图、核验板、构建、9 门验收与自测
 │   ├── doctor.mjs                  # 一键体检 7 项环境依赖并自动输出对应平台安装命令（零外部依赖）
 │   ├── init-experiment.mjs         # 生成含学段/变量/标准报告单的源码脚手架
 │   ├── validate.mjs                # 校验结构契约 + 教研语义告警扫描
 │   ├── prepare-asset.py            # 写实棚拍白底素材透明抠图与 WebP 压缩（opaque/glass/rect）
 │   ├── make-asset-review-sheet.py  # 自动生成 AI 器材素材科学复核拼图板（红线 10）
-│   ├── build.mjs                   # 确定性构建（默认 ZIP 外置 assets/ 适配平台上传，--inline 切单文件 HTML）+ 死素材检测
-│   ├── verify-all.mjs              # 一键跑满 G1–G8（含 ZIP 验包与过程截图）+ 4 视口截图 + 素材拼图板 + 教研自查单
-│   ├── run-all.mjs                 # 全仓批量构建与 8 门回归脚本（npm run build:all / verify:all）
+│   ├── build.mjs                   # 确定性构建（默认 ZIP 外置 assets/ 适配平台上传，--inline 切单文件 HTML）+ 死素材与边界检测
+│   ├── verify-all.mjs              # 一键跑满 G1–G9（含 ZIP 验包、过程截图与 JSBridge 协议门禁）+ 4 视口截图 + 素材拼图板 + 教研自查单
+│   ├── run-all.mjs                 # 全仓批量构建与 9 门回归脚本（npm run build:all / verify:all）
 │   ├── capture-review.mjs          # 4 视口截图与孤字换行扫查
 │   ├── lib/                        # content-validator.mjs / pedagogy-review.mjs / zip-pack.mjs / common.mjs
-│   ├── gates/                      # g1 ~ g8（含 g2-cr94-baseline.mjs、g8 ES2022 推演时长/响应预算与占位拦截）
-│   ├── self-test/                  # 20 项负向防放水回归测试
-│   └── __tests__/                  # Node 内置单元测试（9 组用例）
+│   ├── gates/                      # g1 ~ g9（含 g2-cr94-baseline、g8 推演时长预算、g9 ExperimentHost v1.0 协议与故障边界）
+│   ├── self-test/                  # 负向防放水回归测试
+│   └── __tests__/                  # Node 内置单元测试（10 组用例）
 ├── resources/                      # 各实验源工程（仅编辑此处）
 │   ├── woodlouse-light/            # 多步骤对照标杆：8 件写实棚拍透明器材 + 多步骤 + 统计表 + 标准 3 卡报告单
 │   ├── earthworm-light/            # 单层对照标杆：7 件写实器材 + 猜想/计时/逐区标记/明暗对调 + 柱状图 + 标准 3 卡报告单
@@ -69,7 +69,7 @@ science-lab-workflow/
 # 0. 一键体检 7 项运行环境（缺项自动给出对应平台安装命令）
 npm run doctor
 
-# 1. 运行工作流自身单元测试（9 组）+ 20 项负向门禁自测
+# 1. 运行工作流自身单元测试（10 组）+ 负向门禁自测
 npm test
 
 # 2. 初始化新实验脚手架（resetMode 必填：experiment | step | none）
@@ -84,20 +84,20 @@ npm run review-assets -- <experiment-id>
 # 5. 确定性构建离线单文件 dist/<id>/index.html + 根目录平铺压缩包 dist/<id>/<id>.zip
 npm run build -- <experiment-id>
 
-# 6. 一键运行 8 道硬门 + 4 视口截图 + 关键步骤截图 + 素材核验板 + 教研自查单
+# 6. 一键运行 9 道硬门（含 G9 JSBridge 协议与异步故障边界）+ 4 视口截图 + 关键步骤截图 + 素材核验板 + 教研自查单
 npm run verify -- <experiment-id>
 
-# 7. 改动公共 template/ 或 tools/ 后，一键回归全仓全部实验
+# 7. 改动公共 template/ 或 tools/ 后，一键回归全仓全部实验（9 门）
 npm run verify:all
 ```
 
 ---
 
-## 8 道硬门 + 人审/教研交付包（固定分母 8/8）
+## 9 道硬门 + 人审/教研交付包（固定分母 9/9）
 
 | 门禁 | 覆盖范围 |
 |---|---|
-| **G1** | 离线零外链、外壳标记、纯白无桌带、**真实专业器材 `equipmentAssets` 栅格精灵图核验**、单卡数据块防过载（C14）、禁“自由探索”/emoji/`#FF00CC`/`@font-face`、`guide-hand.png` SHA-256、**`dist/<id>/<id>.zip` 根目录平铺完整性与字节一致校验** |
+| **G1** | 离线零外链、外壳标记、纯白无桌带、**真实专业器材 `equipmentAssets` 栅格精灵图核验**、单卡数据块防过载（C14）、禁“自由探索”/emoji/`#FF00CC`/`@font-face`、**禁篡改 `ExperimentHost` / 旧桥 / 舞台裸调 `getContext` & `new Image` & `requestAnimationFrame`**、`guide-hand.png` SHA-256、**`dist/<id>/<id>.zip` 根目录平铺完整性与字节一致校验** |
 | **G2** | **Chromium 94 基线直扫**：Acorn ES2022 经典脚本解析 + AST 拦截 Cr97+ JS API + 10 项 Cr99–123+ CSS 禁用特性 + 禁 HTML5 DnD / 禁动态 `<style>` + 平板防误触守卫 |
 | **G3** | 5 视口（`960 / 1280 / 1024 / 900 / 760`）几何、大屏不放大组件、窄屏自动收起左栏 |
 | **G4** | 中轴对齐 `<= 2px`、点击热区 `>= 44×44px`、顶/底信息栏与安全区零重叠、Toast 单行 3 秒抢占 |
@@ -105,6 +105,7 @@ npm run verify:all
 | **G6** | 器材直操入口、5 秒一次性小手引导（含 reduced-motion 兜底）、边缘接触吸附与异常防卡死 |
 | **G7** | `resetMode` 三态严格 DOM 互斥、二次确认弹窗焦点管理与标准实验报告单（`summary.report` / `conclusionCards`）契约 |
 | **G8** | 单实验专属业务通关脚本（含误操作纠偏，拒绝 `TX_VERIFY_STUB` 占位假绿，自动采集 `TX_SHOTS_DIR` 过程截图）+ HTML/ZIP 体积与 DOM 预算 + **交互响应 `<= 1s` + 单次推演等待 `<= 10s`**（ES2022 AST 审查，智慧教育平台标准） |
+| **G9** | **`ExperimentHost API v1.0` 协议与异步故障边界门禁**：直接验证交付 ZIP/产物，覆盖早/晚到宿主、Ready 不等 `getContext`、慢上下文 FIFO 与 15 字段完整、未回提前关闭、TIMEOUT/`apiVersion!==1`、跨学科教材过滤、256KiB/`__proto__`、`unsupported_environment`/`init_failed`、**延迟素材异步回调持续绘制失败零操作报 `runtime_fatal`** 与普通图片失败局部降级不误报 |
 | **R1 + R2** | 自动产出 4 张多视口人审截图 + 孤字换行扫查 + `assets-review-sheet.png` 素材核验板 + `pedagogy-review.md` 教研审核自查单 |
 
 > **实机与教研终核声明**：本地自动化验收无法替代学习机真机 `HYZhengYuan` 字体宽度、真机触控手感与教研 P0 科学/AI 素材复核，请按 [使用指南.md](使用指南.md) 完成上线前终审。

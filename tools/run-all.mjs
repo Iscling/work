@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 全仓批量构建与 8 门回归脚本（改动 template/ 或 tools/ 后一键守住全部实验零回归）
+ * 全仓批量构建与 9 门回归脚本（改动 template/ 或 tools/ 后一键守住全部实验零回归）
  * 用法：
  *   npm run build:all
  *   npm run verify:all
@@ -41,7 +41,7 @@ if (expIds.length === 0) {
 }
 
 console.log('==================================================');
-console.log(`  science-lab-workflow v1.3 全仓批量${mode === 'build' ? '构建' : '构建 + 8 门回归'}（共 ${expIds.length} 个实验）`);
+console.log(`  science-lab-workflow v1.3 全仓批量${mode === 'build' ? '构建' : '构建 + 9 门回归'}（共 ${expIds.length} 个实验）`);
 console.log('==================================================');
 
 const summary = [];

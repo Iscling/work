@@ -35,12 +35,7 @@
   };
 
   function loadSprite(name, onReady) {
-    var img = new Image();
-    img.onload = function () {
-      if (typeof onReady === 'function') onReady();
-    };
-    img.src = api.asset(name);
-    return img;
+    return api.loadAssetImage(name, onReady);
   }
 
   // 10 只鼠妇在 268x186 实验盒内腔的确定性坐标（中线 x=134）
@@ -115,7 +110,7 @@
 
   function stopBugAnim() {
     if (animRaf) {
-      global.TX.clock.cancelAnimationFrame(animRaf);
+      api.cancelRaf(animRaf);
       animRaf = 0;
     }
   }
@@ -146,10 +141,13 @@
         state.bugs[i].y = f.y + (to.y - f.y) * ease + wobble;
         state.bugs[i].a = f.a + (to.a - f.a) * ease + wobble * 1.8;
       }
-      renderTrayCanvas();
-      animRaf = global.TX.clock.requestAnimationFrame(tick);
+      if (!renderTrayCanvas()) {
+        animRaf = 0;
+        return;
+      }
+      animRaf = api.raf(tick);
     }
-    animRaf = global.TX.clock.requestAnimationFrame(tick);
+    animRaf = api.raf(tick);
   }
 
   function drawRoundedRectPath(ctx, x, y, w, h, r) {
@@ -182,175 +180,177 @@
   }
 
   function renderTrayCanvas() {
-    if (!trayCanvas) return;
-    var ctx = trayCanvas.getContext('2d');
-    var W = 268;
-    var H = 186;
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    if (!trayCanvas) return true;
+    return api.renderCanvas2d(trayCanvas, function (ctx) {
+      var W = 268;
+      var H = 186;
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.clearRect(0, 0, W, H);
 
-    // 1. 湿土铺底（真实微距湿土纹理 + 柔和内壁压暗）
-    if (state.soilLaid) {
-      ctx.save();
-      drawRoundedRectPath(ctx, 0, 0, W, H, 8);
-      ctx.clip();
-      if (sprites.soilLayer && sprites.soilLayer.complete && sprites.soilLayer.naturalWidth > 0) {
-        ctx.drawImage(sprites.soilLayer, 0, 0, W, H);
-      } else {
-        ctx.fillStyle = '#4A3626';
-        ctx.fillRect(0, 0, W, H);
-      }
-      // 柔和内阴影模拟湿土嵌入实验盒深度
-      var innerGrad = ctx.createLinearGradient(0, 0, 0, 18);
-      innerGrad.addColorStop(0, 'rgba(0,0,0,0.34)');
-      innerGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = innerGrad;
-      ctx.fillRect(0, 0, W, 18);
-      ctx.restore();
-    }
-
-    // 2. 盒中央分界虚线
-    ctx.save();
-    ctx.setLineDash([5, 4]);
-    ctx.strokeStyle = state.soilLaid ? 'rgba(255,255,255,0.58)' : 'rgba(11,18,36,0.22)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(W / 2, 6);
-    ctx.lineTo(W / 2, H - 6);
-    ctx.stroke();
-    ctx.restore();
-
-    // 3. 10 只真实鼠妇标本精灵
-    if (state.bugsPlaced && !state.released) {
-      for (var i = 0; i < state.bugs.length; i++) {
-        var b = state.bugs[i];
-        drawWoodlouseSprite(ctx, b.x, b.y, b.a, 34, 17);
-      }
-    }
-
-    // 4. 左半侧真实光学玻璃板（高透玻璃质感，清晰透出湿土与鼠妇）
-    if (state.glassPlaced) {
-      ctx.save();
-      drawRoundedRectPath(ctx, 0, 0, W / 2, H, 6);
-      ctx.clip();
-      // 柔和日光提亮与对角玻璃高光反射
-      var sunTint = ctx.createLinearGradient(0, 0, W / 2, H);
-      sunTint.addColorStop(0, 'rgba(255, 252, 232, 0.24)');
-      sunTint.addColorStop(0.38, 'rgba(255, 255, 255, 0.16)');
-      sunTint.addColorStop(0.50, 'rgba(255, 255, 255, 0.04)');
-      sunTint.addColorStop(1, 'rgba(210, 240, 255, 0.10)');
-      ctx.fillStyle = sunTint;
-      ctx.fillRect(0, 0, W / 2, H);
-      if (sprites.glassPlate && sprites.glassPlate.complete && sprites.glassPlate.naturalWidth > 0) {
-        ctx.globalAlpha = 0.36;
-        ctx.drawImage(sprites.glassPlate, 0, 0, W / 2, H);
-      }
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = 'rgba(186, 224, 238, 0.72)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(1, 1, W / 2 - 2, H - 2);
-      ctx.restore();
-
-      // 左侧玻璃板小标签
-      ctx.save();
-      drawRoundedRectPath(ctx, 10, H - 28, 66, 20, 10);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
-      ctx.fill();
-      ctx.fillStyle = '#B86B00';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('玻璃板·明', 43, H - 18);
-      ctx.restore();
-    }
-
-    // 5. 右半侧真实哑光黑纸板（遮光 / 透视暗侧双态）
-    if (state.blackPlaced) {
-      ctx.save();
-      drawRoundedRectPath(ctx, W / 2, 0, W / 2, H, 6);
-      ctx.clip();
-      if (state.xrayOn) {
-        ctx.globalAlpha = 0.56;
-        if (sprites.blackBoard && sprites.blackBoard.complete && sprites.blackBoard.naturalWidth > 0) {
-          ctx.drawImage(sprites.blackBoard, W / 2, 0, W / 2, H);
-        } else {
-          ctx.fillStyle = '#1E293B';
-          ctx.fillRect(W / 2, 0, W / 2, H);
-        }
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = '#3C94FF';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 4]);
-        ctx.strokeRect(W / 2 + 1, 1, W / 2 - 2, H - 2);
-      } else {
-        ctx.globalAlpha = 0.98;
-        if (sprites.blackBoard && sprites.blackBoard.complete && sprites.blackBoard.naturalWidth > 0) {
-          ctx.drawImage(sprites.blackBoard, W / 2, 0, W / 2, H);
-        } else {
-          ctx.fillStyle = '#1F242B';
-          ctx.fillRect(W / 2, 0, W / 2, H);
-        }
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = 'rgba(255,255,255,0.92)';
-        ctx.font = 'bold 13px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('不透光黑纸板', W * 0.75, H * 0.45);
-        ctx.fillStyle = 'rgba(203,213,225,0.88)';
-        ctx.font = '11px sans-serif';
-        ctx.fillText('阴暗一端（遮光中）', W * 0.75, H * 0.58);
-      }
-      ctx.restore();
-
-      if (state.xrayOn) {
+      // 1. 湿土铺底（真实微距湿土纹理 + 柔和内壁压暗）
+      if (state.soilLaid) {
         ctx.save();
-        drawRoundedRectPath(ctx, W - 86, H - 28, 76, 20, 10);
-        ctx.fillStyle = 'rgba(60, 148, 255, 0.92)';
+        drawRoundedRectPath(ctx, 0, 0, W, H, 8);
+        ctx.clip();
+        if (sprites.soilLayer && sprites.soilLayer.complete && sprites.soilLayer.naturalWidth > 0) {
+          ctx.drawImage(sprites.soilLayer, 0, 0, W, H);
+        } else {
+          ctx.fillStyle = '#4A3626';
+          ctx.fillRect(0, 0, W, H);
+        }
+        // 柔和内阴影模拟湿土嵌入实验盒深度
+        var innerGrad = ctx.createLinearGradient(0, 0, 0, 18);
+        innerGrad.addColorStop(0, 'rgba(0,0,0,0.34)');
+        innerGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = innerGrad;
+        ctx.fillRect(0, 0, W, 18);
+        ctx.restore();
+      }
+
+      // 2. 盒中央分界虚线
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = state.soilLaid ? 'rgba(255,255,255,0.58)' : 'rgba(11,18,36,0.22)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(W / 2, 6);
+      ctx.lineTo(W / 2, H - 6);
+      ctx.stroke();
+      ctx.restore();
+
+      // 3. 10 只真实鼠妇标本精灵
+      if (state.bugsPlaced && !state.released) {
+        for (var i = 0; i < state.bugs.length; i++) {
+          var b = state.bugs[i];
+          drawWoodlouseSprite(ctx, b.x, b.y, b.a, 34, 17);
+        }
+      }
+
+      // 4. 左半侧真实光学玻璃板（高透玻璃质感，清晰透出湿土与鼠妇）
+      if (state.glassPlaced) {
+        ctx.save();
+        drawRoundedRectPath(ctx, 0, 0, W / 2, H, 6);
+        ctx.clip();
+        // 柔和日光提亮与对角玻璃高光反射
+        var sunTint = ctx.createLinearGradient(0, 0, W / 2, H);
+        sunTint.addColorStop(0, 'rgba(255, 252, 232, 0.24)');
+        sunTint.addColorStop(0.38, 'rgba(255, 255, 255, 0.16)');
+        sunTint.addColorStop(0.50, 'rgba(255, 255, 255, 0.04)');
+        sunTint.addColorStop(1, 'rgba(210, 240, 255, 0.10)');
+        ctx.fillStyle = sunTint;
+        ctx.fillRect(0, 0, W / 2, H);
+        if (sprites.glassPlate && sprites.glassPlate.complete && sprites.glassPlate.naturalWidth > 0) {
+          ctx.globalAlpha = 0.36;
+          ctx.drawImage(sprites.glassPlate, 0, 0, W / 2, H);
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(186, 224, 238, 0.72)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, W / 2 - 2, H - 2);
+        ctx.restore();
+
+        // 左侧玻璃板小标签
+        ctx.save();
+        drawRoundedRectPath(ctx, 10, H - 28, 66, 20, 10);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.90)';
         ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = '#B86B00';
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('暗侧·透视中', W - 48, H - 18);
+        ctx.fillText('玻璃板·明', 43, H - 18);
         ctx.restore();
       }
-    }
 
-    // 6. 放归自然完成提示胶囊
-    if (state.released) {
-      ctx.save();
-      drawRoundedRectPath(ctx, W / 2 - 78, H / 2 - 17, 156, 34, 17);
-      ctx.fillStyle = 'rgba(12, 204, 140, 0.94)';
-      ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 12px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('鼠妇已放回自然环境', W / 2, H / 2);
-      ctx.restore();
-    }
+      // 5. 右半侧真实哑光黑纸板（遮光 / 透视暗侧双态）
+      if (state.blackPlaced) {
+        ctx.save();
+        drawRoundedRectPath(ctx, W / 2, 0, W / 2, H, 6);
+        ctx.clip();
+        if (state.xrayOn) {
+          ctx.globalAlpha = 0.56;
+          if (sprites.blackBoard && sprites.blackBoard.complete && sprites.blackBoard.naturalWidth > 0) {
+            ctx.drawImage(sprites.blackBoard, W / 2, 0, W / 2, H);
+          } else {
+            ctx.fillStyle = '#1E293B';
+            ctx.fillRect(W / 2, 0, W / 2, H);
+          }
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#3C94FF';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 4]);
+          ctx.strokeRect(W / 2 + 1, 1, W / 2 - 2, H - 2);
+        } else {
+          ctx.globalAlpha = 0.98;
+          if (sprites.blackBoard && sprites.blackBoard.complete && sprites.blackBoard.naturalWidth > 0) {
+            ctx.drawImage(sprites.blackBoard, W / 2, 0, W / 2, H);
+          } else {
+            ctx.fillStyle = '#1F242B';
+            ctx.fillRect(W / 2, 0, W / 2, H);
+          }
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.font = 'bold 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('不透光黑纸板', W * 0.75, H * 0.45);
+          ctx.fillStyle = 'rgba(203,213,225,0.88)';
+          ctx.font = '11px sans-serif';
+          ctx.fillText('阴暗一端（遮光中）', W * 0.75, H * 0.58);
+        }
+        ctx.restore();
+
+        if (state.xrayOn) {
+          ctx.save();
+          drawRoundedRectPath(ctx, W - 86, H - 28, 76, 20, 10);
+          ctx.fillStyle = 'rgba(60, 148, 255, 0.92)';
+          ctx.fill();
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = 'bold 11px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('暗侧·透视中', W - 48, H - 18);
+          ctx.restore();
+        }
+      }
+
+      // 6. 放归自然完成提示胶囊
+      if (state.released) {
+        ctx.save();
+        drawRoundedRectPath(ctx, W / 2 - 78, H / 2 - 17, 156, 34, 17);
+        ctx.fillStyle = 'rgba(12, 204, 140, 0.94)';
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('鼠妇已放回自然环境', W / 2, H / 2);
+        ctx.restore();
+      }
+    });
   }
 
   function renderNatureCanvas() {
-    if (!natureCanvas) return;
-    var ctx = natureCanvas.getContext('2d');
-    var W = 204;
-    var H = 198;
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    if (sprites.natureBed && sprites.natureBed.complete && sprites.natureBed.naturalWidth > 0) {
-      ctx.drawImage(sprites.natureBed, 4, 2, W - 8, H - 4);
-    }
-    if (state.released) {
-      var pts = [
-        { x: 64, y: 78, a: 18 }, { x: 108, y: 90, a: -14 },
-        { x: 138, y: 76, a: 28 }, { x: 146, y: 122, a: -22 },
-        { x: 82, y: 126, a: 12 }, { x: 118, y: 138, a: -8 }
-      ];
-      for (var i = 0; i < pts.length; i++) {
-        drawWoodlouseSprite(ctx, pts[i].x, pts[i].y, pts[i].a, 30, 15);
+    if (!natureCanvas) return true;
+    return api.renderCanvas2d(natureCanvas, function (ctx) {
+      var W = 204;
+      var H = 198;
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (sprites.natureBed && sprites.natureBed.complete && sprites.natureBed.naturalWidth > 0) {
+        ctx.drawImage(sprites.natureBed, 4, 2, W - 8, H - 4);
       }
-    }
+      if (state.released) {
+        var pts = [
+          { x: 64, y: 78, a: 18 }, { x: 108, y: 90, a: -14 },
+          { x: 138, y: 76, a: 28 }, { x: 146, y: 122, a: -22 },
+          { x: 82, y: 126, a: 12 }, { x: 118, y: 138, a: -8 }
+        ];
+        for (var i = 0; i < pts.length; i++) {
+          drawWoodlouseSprite(ctx, pts[i].x, pts[i].y, pts[i].a, 30, 15);
+        }
+      }
+    });
   }
 
   function renderChartCard() {
@@ -623,8 +623,8 @@
       trayEl.classList.remove('is-drag-ready');
     }
 
-    renderTrayCanvas();
-    renderNatureCanvas();
+    if (!renderTrayCanvas()) return;
+    if (!renderNatureCanvas()) return;
     renderChartCard();
 
     // 右上角二态开关
@@ -779,9 +779,11 @@
       blackBoardEl.setAttribute('data-tx-equip', 'black-board');
       blackBoardEl.innerHTML = makePropInner('black-cardboard.webp', '黑纸板·遮右侧');
       blackBoardEl.addEventListener('click', function () {
-        if (state.taskId === 'prepare-env' && !state.soilLaid) {
-          api.toast({ message: '请先铺匀底层湿土，保证两侧湿度一致后再盖黑纸板', priority: 'feedback', tone: 'danger' });
-        }
+        api.runBoundary(function () {
+          if (state.taskId === 'prepare-env' && !state.soilLaid) {
+            api.toast({ message: '请先铺匀底层湿土，保证两侧湿度一致后再盖黑纸板', priority: 'feedback', tone: 'danger' });
+          }
+        });
       });
       sceneEl.appendChild(blackBoardEl);
 
@@ -808,9 +810,11 @@
         renderStepView();
       }
       glassPlateEl.addEventListener('click', function () {
-        if (state.taskId === 'prepare-env' && !state.soilLaid) {
-          placeGlassPlate();
-        }
+        api.runBoundary(function () {
+          if (state.taskId === 'prepare-env' && !state.soilLaid) {
+            placeGlassPlate();
+          }
+        });
       });
       sceneEl.appendChild(glassPlateEl);
 

@@ -363,6 +363,99 @@
       }
     });
 
+    // === 统一运行期故障边界（覆盖必要 Canvas 渲染器、同步交互钩子、异步素材回调、RAF 与定时器；不全局盲目捕获） ===
+    var runtimeFatal = false;
+
+    function handleStageFailure() {
+      if (stageMounted) {
+        runtimeFatal = true;
+        if (bridge && typeof bridge.error === 'function') {
+          bridge.error('runtime_fatal');
+        }
+        try {
+          if (dragManager) {
+            dragManager.cancelActiveDrag();
+            dragManager.setActiveDropTarget(null);
+          }
+        } catch (e) {}
+        try {
+          if (guideManager) guideManager.cancel();
+        } catch (e) {}
+        return true;
+      }
+      if (bridge && typeof bridge.error === 'function') {
+        bridge.error('init_failed');
+      }
+      return false;
+    }
+
+    function invokeStageBoundary(fn) {
+      if (typeof fn !== 'function') return;
+      if (runtimeFatal) return;
+      try {
+        return fn();
+      } catch (err) {
+        if (handleStageFailure(err)) {
+          return undefined;
+        }
+        throw err;
+      }
+    }
+
+    function renderCanvas2d(canvasEl, drawFn, opts) {
+      if (!canvasEl || typeof drawFn !== 'function') return false;
+      var optional = !!(opts && opts.optional === true);
+      if (runtimeFatal && !optional) return false;
+      try {
+        var ctx = canvasEl.getContext('2d');
+        if (!ctx) {
+          throw new Error('Required Canvas 2D context unavailable');
+        }
+        drawFn(ctx);
+        return true;
+      } catch (err) {
+        if (optional) return false;
+        if (handleStageFailure(err)) {
+          return false;
+        }
+        throw err;
+      }
+    }
+
+    function loadManagedImage(src, onReady, onError) {
+      var img = new Image();
+      img.onload = function () {
+        if (runtimeFatal) return;
+        if (bridge && typeof bridge.hasError === 'function' && bridge.hasError()) return;
+        if (typeof onReady === 'function') {
+          invokeStageBoundary(function () {
+            onReady(img);
+          });
+        }
+      };
+      img.onerror = function (ev) {
+        // 单张图片加载失败属于可局部降级事件，交由调用方局部处理，绝不直接判为 runtime_fatal（协议 §6）
+        if (typeof onError === 'function') {
+          try { onError(ev, img); } catch (e) {}
+        }
+      };
+      if (src) {
+        img.src = src;
+      }
+      return img;
+    }
+
+    if (TX.clock && typeof TX.clock.setErrorHandler === 'function') {
+      TX.clock.setErrorHandler(handleStageFailure);
+    }
+
+    TX.runtime = {
+      runBoundary: invokeStageBoundary,
+      renderCanvas2d: renderCanvas2d,
+      loadImage: loadManagedImage,
+      isFatal: function () { return runtimeFatal; }
+    };
+
     var dragManager = TX.createDragManager({
       stageEl: safeStage,
       isReducedMotion: isReducedMotion,
@@ -373,13 +466,17 @@
       onDropAccepted: function (dragId, targetId) {
         guideManager.notifyActivity();
         if (typeof stageHooks.onDropAccepted === 'function') {
-          stageHooks.onDropAccepted(dragId, targetId);
+          invokeStageBoundary(function () {
+            stageHooks.onDropAccepted(dragId, targetId);
+          });
         }
       },
       onDropRejected: function (dragId, targetId) {
         guideManager.notifyActivity();
         if (typeof stageHooks.onDropRejected === 'function') {
-          stageHooks.onDropRejected(dragId, targetId);
+          invokeStageBoundary(function () {
+            stageHooks.onDropRejected(dragId, targetId);
+          });
         }
       }
     });
@@ -750,7 +847,9 @@
       updateFooter();
       renderObserverLabels();
       if (stageMounted && typeof stageHooks.onViewportResize === 'function') {
-        stageHooks.onViewportResize(getViewport());
+        invokeStageBoundary(function () {
+          stageHooks.onViewportResize(getViewport());
+        });
       }
     }
 
@@ -1104,9 +1203,11 @@
       });
     }
 
-    // 宿主关闭页面前同步交出一次 FT64773414（在实验中退出实验）
+    // 宿主关闭页面前同步交出一次 FT64773414（仅限实验进行中退出；结果报告页/已完成态及报错态绝不误报 414，也不伪造 413）
     if (bridge && typeof bridge.onWillClose === 'function') {
       bridge.onWillClose(function () {
+        if (!stageMounted || allCompleted) return;
+        if (typeof bridge.hasError === 'function' && bridge.hasError()) return;
         bridgeTrack('FT64773414', {
           i_task_cnt: String(tasks.length),
           i_achieve_task_cnt: String(getAchievedTaskCount()),
@@ -1178,7 +1279,9 @@
       userPinnedExpanded = false;
       setPanelCollapsed(false, true);
       if (typeof stageHooks.onResetExperiment === 'function') {
-        stageHooks.onResetExperiment();
+        invokeStageBoundary(function () {
+          stageHooks.onResetExperiment();
+        });
       }
       enterCurrentStep();
     }
@@ -1203,7 +1306,9 @@
       if (typeof stageHooks.onResetStep === 'function') {
         var t = tasks[currentTaskIdx];
         var subId = isMultiStep ? t.substeps[0].id : null;
-        stageHooks.onResetStep(t.id, subId);
+        invokeStageBoundary(function () {
+          stageHooks.onResetStep(t.id, subId);
+        });
       }
       renderTaskPanel();
       updateFooter();
@@ -1225,11 +1330,13 @@
       var subIdx = isMultiStep ? getActiveSubstepIndex(currentTaskIdx) : -1;
       var subId = (isMultiStep && subIdx >= 0) ? t.substeps[subIdx].id : null;
       if (typeof stageHooks.onStepEnter === 'function') {
-        stageHooks.onStepEnter({
-          taskId: t.id,
-          substepId: subId,
-          taskIndex: currentTaskIdx,
-          substepIndex: subIdx
+        invokeStageBoundary(function () {
+          stageHooks.onStepEnter({
+            taskId: t.id,
+            substepId: subId,
+            taskIndex: currentTaskIdx,
+            substepIndex: subIdx
+          });
         });
       }
       updateFooter();
@@ -1460,7 +1567,9 @@
                 api.trackPrincipleAnnotation();
               }
               if (typeof stageHooks.onToggleChange === 'function') {
-                stageHooks.onToggleChange(tog.id, !tog.checked);
+                invokeStageBoundary(function () {
+                  stageHooks.onToggleChange(tog.id, !tog.checked);
+                });
               }
             });
             topSwitches.appendChild(btn);
@@ -1506,7 +1615,9 @@
               if (btn.disabled || isModalOpen()) return;
               guideManager.notifyActivity();
               if (typeof stageHooks.onActionClick === 'function') {
-                stageHooks.onActionClick(act.id);
+                invokeStageBoundary(function () {
+                  stageHooks.onActionClick(act.id);
+                });
               }
             });
             centerControls.appendChild(btn);
@@ -1542,6 +1653,14 @@
       },
 
       registerDraggable: function (dragCfg) {
+        if (dragCfg && typeof dragCfg.onTap === 'function') {
+          var wrappedCfg = Object.assign({}, dragCfg, {
+            onTap: function () {
+              return invokeStageBoundary(dragCfg.onTap);
+            }
+          });
+          return dragManager.registerDraggable(wrappedCfg);
+        }
         return dragManager.registerDraggable(dragCfg);
       },
 
@@ -1712,7 +1831,9 @@
                 });
                 updateFooter();
                 if (typeof cfgInq.onSelect === 'function') {
-                  cfgInq.onSelect(opt);
+                  invokeStageBoundary(function () {
+                    cfgInq.onSelect(opt);
+                  });
                 }
               });
 
@@ -1877,7 +1998,9 @@
                 var feedback = '';
 
                 if (typeof cfgEv.evaluate === 'function') {
-                  var evalRes = cfgEv.evaluate(opt, ctx);
+                  var evalRes = invokeStageBoundary(function () {
+                    return cfgEv.evaluate(opt, ctx);
+                  });
                   if (typeof evalRes === 'boolean') {
                     passed = evalRes;
                     feedback = opt.feedback || (passed ? '分析正确，符合实验证据' : '再结合实验记录想一想');
@@ -1930,10 +2053,12 @@
 
                 updateFooter();
                 if (typeof cfgEv.onResult === 'function') {
-                  cfgEv.onResult({
-                    option: opt,
-                    passed: passed,
-                    feedback: feedback
+                  invokeStageBoundary(function () {
+                    cfgEv.onResult({
+                      option: opt,
+                      passed: passed,
+                      feedback: feedback
+                    });
                   });
                 }
               });
@@ -2056,11 +2181,22 @@
       },
 
       bridge: bridge,
+      runBoundary: invokeStageBoundary,
+      renderCanvas2d: renderCanvas2d,
+      loadAssetImage: function (name, onReady, onError) {
+        return loadManagedImage(api.asset(name), onReady, onError);
+      },
       isReducedMotion: isReducedMotion,
       getViewport: getViewport,
       now: TX.clock.now,
-      after: TX.clock.setTimeout,
-      cancelAfter: TX.clock.clearTimeout
+      after: function (fn, ms) {
+        return TX.clock.setTimeout(fn, ms);
+      },
+      cancelAfter: TX.clock.clearTimeout,
+      raf: function (fn) {
+        return TX.clock.requestAnimationFrame(fn);
+      },
+      cancelRaf: TX.clock.cancelAnimationFrame
     };
 
     // 窗口缩放与窄屏自适应（760-899px 优先收起左面板释放安全区）
@@ -2102,34 +2238,36 @@
       if (typeof stageHooks.mount === 'function') {
         stageHooks.mount(stageMount, api, getViewport());
       }
-      stageMounted = true;
       enterCurrentStep();
+      stageMounted = true;
     } catch (mountErr) {
       if (bridge) bridge.error('init_failed');
       throw mountErr;
     }
 
-    // 首屏完成装配后立即向宿主声明 notifyReady（不等待 getContext）；待上下文就绪且页面可见后上报一次 FT64773401（进入实验）
-    if (bridge) {
+    // 首屏完成装配后立即向宿主声明 notifyReady（不等待 getContext）；
+    // 同时立即登记 FT64773401（进入实验）进入 tx-bridge 统一 FIFO 缓冲队列，保证必在后续交互事件之前且随 getContext 落定带齐公共字段；
+    // 若首屏已上报 unsupported_environment / init_failed，则不再上报 notifyReady 或 FT64773401。
+    if (bridge && !(typeof bridge.hasError === 'function' && bridge.hasError())) {
       var armExperimentEnter = function () {
+        if (typeof bridge.hasError === 'function' && bridge.hasError()) return;
         if (bridge.lifecycle.isActive()) {
           reportExperimentEnter();
         } else {
           var unsubEnter = bridge.lifecycle.subscribe(function (isNowActive) {
             if (isNowActive) {
               unsubEnter();
-              reportExperimentEnter();
+              if (!(typeof bridge.hasError === 'function' && bridge.hasError())) {
+                reportExperimentEnter();
+              }
             }
           });
         }
       };
       var emitReadyAndEnter = function () {
+        if (typeof bridge.hasError === 'function' && bridge.hasError()) return;
         bridge.ready();
-        if (typeof bridge.whenContextSettled === 'function') {
-          bridge.whenContextSettled(armExperimentEnter);
-        } else {
-          armExperimentEnter();
-        }
+        armExperimentEnter();
       };
       if (typeof global.requestAnimationFrame === 'function') {
         global.requestAnimationFrame(emitReadyAndEnter);

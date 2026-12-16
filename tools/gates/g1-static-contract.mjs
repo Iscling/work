@@ -154,6 +154,23 @@ export function runG1(htmlPath, opts = {}) {
     if (emojiJs.length) {
       issues.push(makeIssue('G1_EMOJI_JS', 'G1', sc.id, `脚本含禁止的 emoji/高位码位: ${emojiJs.join(', ')}`, '改用内联 SVG 或白名单状态符'));
     }
+    if (/(?:window|global|self)\s*\.\s*ExperimentHost\s*=/.test(cleanJs)) {
+      issues.push(makeIssue('G1_BRIDGE_HOST_OVERRIDE', 'G1', sc.id, '禁止资产脚本创建或替换公开宿主对象 window.ExperimentHost', '仅读取并调用宿主提供的 window.ExperimentHost'));
+    }
+    if (/\bfun-bridge\b|\bFunBridge\b/.test(cleanJs)) {
+      issues.push(makeIssue('G1_LEGACY_BRIDGE', 'G1', sc.id, '禁止残留旧趣味 Bridge 引用或自动降级代码', '仅按 ExperimentHost v1.0 协议接入'));
+    }
+    if (sc.id === 'tx-stage-script') {
+      if (/\.getContext\s*\(\s*['"](?:2d|webgl|webgl2|bitmaprenderer)['"]/i.test(cleanJs)) {
+        issues.push(makeIssue('G1_STAGE_RAW_CANVAS_CTX', 'G1', sc.id, '舞台脚本禁止裸调 canvas.getContext()（会绕过运行期故障边界导致漏报 runtime_fatal）', '统一使用 api.renderCanvas2d(canvasEl, drawFn)'));
+      }
+      if (/\bnew\s+(?:(?:window|global|self)\.)?Image\s*\(/i.test(cleanJs)) {
+        issues.push(makeIssue('G1_STAGE_RAW_IMAGE', 'G1', sc.id, '舞台脚本禁止裸建 new Image()（异步 onload 会绕过运行期故障边界）', '统一使用 api.loadAssetImage(name, onReady, onError)'));
+      }
+      if (/\brequestAnimationFrame\s*\(/.test(cleanJs)) {
+        issues.push(makeIssue('G1_STAGE_RAW_RAF', 'G1', sc.id, '舞台脚本禁止裸调 requestAnimationFrame()（动画帧会绕过故障边界与虚拟时钟）', '统一使用 api.raf(fn) / api.cancelRaf(id)'));
+      }
+    }
   }
 
   // 5. 内嵌 content.json 校验

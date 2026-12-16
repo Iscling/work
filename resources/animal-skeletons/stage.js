@@ -282,11 +282,13 @@
         btn.setAttribute('aria-pressed', done ? 'true' : 'false');
         btn.innerHTML = (done ? ICON_CHECK_SM : '') + '<span>' + zone.label + '</span>';
         btn.addEventListener('click', function () {
-          api.reportDirty(true);
-          if (activeController && typeof activeController.getLens === 'function') {
-            var lens = activeController.getLens();
-            if (lens) lens.inspectZone(zone.id);
-          }
+          api.runBoundary(function () {
+            api.reportDirty(true);
+            if (activeController && typeof activeController.getLens === 'function') {
+              var lens = activeController.getLens();
+              if (lens) lens.inspectZone(zone.id);
+            }
+          });
         });
         bar.appendChild(btn);
       })(spec.xrayZones[i]);
@@ -372,11 +374,13 @@
           '<span>' + pd.label + '</span>';
 
         btn.addEventListener('click', function () {
-          if (!isPhaseUnlocked(st, pd.id)) return;
-          if (st.phase === pd.id) return;
-          st.phase = pd.id;
-          st.magOn = false;
-          renderAnimalStep(animalId);
+          api.runBoundary(function () {
+            if (!isPhaseUnlocked(st, pd.id)) return;
+            if (st.phase === pd.id) return;
+            st.phase = pd.id;
+            st.magOn = false;
+            renderAnimalStep(animalId);
+          });
         });
         phaseBar.appendChild(btn);
       })(PHASE_DEFS[i]);
@@ -624,38 +628,41 @@
     var dpr = Math.min(2, global.devicePixelRatio || 1);
     canvasEl.width = Math.round(W * dpr);
     canvasEl.height = Math.round(H * dpr);
-    var ctx = canvasEl.getContext('2d');
-    var img = new Image();
-    img.onload = function () {
+    if (!api.renderCanvas2d(canvasEl, function (ctx) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
-      var pad = 0.05;
-      var availW = W * (1 - pad * 2);
-      var availH = H * (1 - pad * 2);
-      var s = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
-      var rw = img.naturalWidth * s;
-      var rh = img.naturalHeight * s;
-      var bx = (W - rw) / 2;
-      var by = (H - rh) / 2;
-      ctx.drawImage(img, bx, by, rw, rh);
+    })) return;
+    api.loadAssetImage(spec.skeletonAsset, function (img) {
+      api.renderCanvas2d(canvasEl, function (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        var pad = 0.05;
+        var availW = W * (1 - pad * 2);
+        var availH = H * (1 - pad * 2);
+        var s = Math.min(availW / img.naturalWidth, availH / img.naturalHeight);
+        var rw = img.naturalWidth * s;
+        var rh = img.naturalHeight * s;
+        var bx = (W - rw) / 2;
+        var by = (H - rh) / 2;
+        ctx.drawImage(img, bx, by, rw, rh);
 
-      var cps = spec.spineCheckpoints || [];
-      if (cps.length >= 2) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(bx + cps[0].x * rw, by + cps[0].y * rh);
-        for (var i = 1; i < cps.length; i++) {
-          ctx.lineTo(bx + cps[i].x * rw, by + cps[i].y * rh);
+        var cps = spec.spineCheckpoints || [];
+        if (cps.length >= 2) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(bx + cps[0].x * rw, by + cps[0].y * rh);
+          for (var i = 1; i < cps.length; i++) {
+            ctx.lineTo(bx + cps[i].x * rw, by + cps[i].y * rh);
+          }
+          ctx.strokeStyle = 'rgba(12, 204, 140, 0.90)';
+          ctx.lineWidth = 3.4;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.stroke();
+          ctx.restore();
         }
-        ctx.strokeStyle = 'rgba(12, 204, 140, 0.90)';
-        ctx.lineWidth = 3.4;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.stroke();
-        ctx.restore();
-      }
-    };
-    img.src = api.asset(spec.skeletonAsset);
+      });
+    });
   }
 
   function updateCompareTaskCard() {
@@ -756,9 +763,11 @@
         card.appendChild(noteEl);
 
         card.addEventListener('click', function () {
-          state.compareSelectedId = id;
-          api.reportDirty(true);
-          syncCompareDisplay();
+          api.runBoundary(function () {
+            state.compareSelectedId = id;
+            api.reportDirty(true);
+            syncCompareDisplay();
+          });
         });
 
         cardEls[id] = card;

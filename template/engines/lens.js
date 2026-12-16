@@ -46,12 +46,25 @@
 
   function loadImage(src, onReady) {
     if (!src) return null;
+    if (TX.runtime && typeof TX.runtime.loadImage === 'function') {
+      return TX.runtime.loadImage(src, onReady);
+    }
     var img = new Image();
     img.onload = function () {
       if (typeof onReady === 'function') onReady(img);
     };
     img.src = src;
     return img;
+  }
+
+  function renderCanvasSafe(canvasEl, drawFn) {
+    if (TX.runtime && typeof TX.runtime.renderCanvas2d === 'function') {
+      return TX.runtime.renderCanvas2d(canvasEl, drawFn);
+    }
+    var ctx = canvasEl.getContext('2d');
+    if (!ctx) return false;
+    drawFn(ctx);
+    return true;
   }
 
   /**
@@ -272,53 +285,54 @@
         magCanvas.width = pxSize;
         magCanvas.height = pxSize;
       }
-      var ctx = magCanvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, dia, dia);
+      renderCanvasSafe(magCanvas, function (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, dia, dia);
 
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(radius, radius, radius - 2, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(radius, radius, radius - 2, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
 
-      var srcSpec = typeof cfg.getMagnifySource === 'function' ? cfg.getMagnifySource(w, h) : null;
-      var bgCol = (srcSpec && srcSpec.bgColor) ? srcSpec.bgColor : '#F7FAFE';
-      ctx.fillStyle = bgCol;
-      ctx.fillRect(0, 0, dia, dia);
+        var srcSpec = typeof cfg.getMagnifySource === 'function' ? cfg.getMagnifySource(w, h) : null;
+        var bgCol = (srcSpec && srcSpec.bgColor) ? srcSpec.bgColor : '#F7FAFE';
+        ctx.fillStyle = bgCol;
+        ctx.fillRect(0, 0, dia, dia);
 
-      var sourceEl = srcSpec && srcSpec.source ? srcSpec.source : (magnifyImgObj || xrayImgObj || baseImgObj);
-      var srcFlip = srcSpec && srcSpec.flipX !== undefined ? !!srcSpec.flipX : flipX;
-      var srcScaleX = srcSpec && typeof srcSpec.scaleX === 'number' ? srcSpec.scaleX : scaleX;
+        var sourceEl = srcSpec && srcSpec.source ? srcSpec.source : (magnifyImgObj || xrayImgObj || baseImgObj);
+        var srcFlip = srcSpec && srcSpec.flipX !== undefined ? !!srcSpec.flipX : flipX;
+        var srcScaleX = srcSpec && typeof srcSpec.scaleX === 'number' ? srcSpec.scaleX : scaleX;
 
-      if (sourceEl) {
-        var sw = sourceEl.naturalWidth || sourceEl.width || 0;
-        var sh = sourceEl.naturalHeight || sourceEl.height || 0;
-        if (sw > 0 && sh > 0) {
-          var box = (srcSpec && srcSpec.box) ? srcSpec.box : resolveImageBox(w, h, sourceEl);
-          // 将容器内以 (cx, cy) 为中心的区域按 zoom 倍投影到放大镜圆形视窗
-          ctx.save();
-          ctx.translate(radius, radius);
-          ctx.scale(zoom, zoom);
-          ctx.translate(-cx, -cy);
+        if (sourceEl) {
+          var sw = sourceEl.naturalWidth || sourceEl.width || 0;
+          var sh = sourceEl.naturalHeight || sourceEl.height || 0;
+          if (sw > 0 && sh > 0) {
+            var box = (srcSpec && srcSpec.box) ? srcSpec.box : resolveImageBox(w, h, sourceEl);
+            // 将容器内以 (cx, cy) 为中心的区域按 zoom 倍投影到放大镜圆形视窗
+            ctx.save();
+            ctx.translate(radius, radius);
+            ctx.scale(zoom, zoom);
+            ctx.translate(-cx, -cy);
 
-          var boxCx = box.x + box.width / 2;
-          var boxCy = box.y + box.height / 2;
-          ctx.translate(boxCx, boxCy);
-          ctx.scale((srcFlip ? -1 : 1) * srcScaleX, 1);
-          ctx.drawImage(sourceEl, -box.width / 2, -box.height / 2, box.width, box.height);
-          ctx.restore();
+            var boxCx = box.x + box.width / 2;
+            var boxCy = box.y + box.height / 2;
+            ctx.translate(boxCx, boxCy);
+            ctx.scale((srcFlip ? -1 : 1) * srcScaleX, 1);
+            ctx.drawImage(sourceEl, -box.width / 2, -box.height / 2, box.width, box.height);
+            ctx.restore();
+          }
         }
-      }
 
-      // 细微玻璃内缘光晕增强真实光学镜片质感
-      var grad = ctx.createRadialGradient(radius * 0.72, radius * 0.68, radius * 0.15, radius, radius, radius);
-      grad.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-      grad.addColorStop(0.75, 'rgba(255, 255, 255, 0)');
-      grad.addColorStop(1, 'rgba(11, 18, 36, 0.12)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, dia, dia);
-      ctx.restore();
+        // 细微玻璃内缘光晕增强真实光学镜片质感
+        var grad = ctx.createRadialGradient(radius * 0.72, radius * 0.68, radius * 0.15, radius, radius, radius);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+        grad.addColorStop(0.75, 'rgba(255, 255, 255, 0)');
+        grad.addColorStop(1, 'rgba(11, 18, 36, 0.12)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, dia, dia);
+        ctx.restore();
+      });
     }
 
     function render(fromUser) {

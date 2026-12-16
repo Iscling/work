@@ -36,12 +36,7 @@
   };
 
   function loadSprite(name, onReady) {
-    var img = new Image();
-    img.onload = function () {
-      if (typeof onReady === 'function') onReady();
-    };
-    img.src = api.asset(name);
-    return img;
+    return api.loadAssetImage(name, onReady);
   }
 
   // 画布内腔坐标系（画布尺寸 290x204，内底湿土区 x=18..272, y=16..188，中线 x=145）
@@ -278,181 +273,183 @@
   }
 
   function renderBoxCanvas() {
-    if (!boxCanvas) return;
-    var ctx = boxCanvas.getContext('2d');
-    var sides = engine ? engine.getSides() : { darkSide: 'right', lightSide: 'left' };
-    var darkOnRight = sides.darkSide === 'right';
+    if (!boxCanvas) return true;
+    return api.renderCanvas2d(boxCanvas, function (ctx) {
+      var sides = engine ? engine.getSides() : { darkSide: 'right', lightSide: 'left' };
+      var darkOnRight = sides.darkSide === 'right';
 
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
-    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-    // 1. 盒底已铺匀的真实湿润腐殖土（自然嵌入实验盒内腔底面，保留盒壁立体倒角）
-    ctx.save();
-    drawRoundedRectPath(ctx, SOIL_RECT.x, SOIL_RECT.y, SOIL_RECT.w, SOIL_RECT.h, 6);
-    ctx.clip();
-    if (sprites.soilWet && sprites.soilWet.complete && sprites.soilWet.naturalWidth > 0) {
-      ctx.drawImage(sprites.soilWet, SOIL_RECT.x, SOIL_RECT.y, SOIL_RECT.w, SOIL_RECT.h);
-    } else {
-      ctx.fillStyle = '#3E2E22';
-      ctx.fillRect(SOIL_RECT.x, SOIL_RECT.y, SOIL_RECT.w, SOIL_RECT.h);
-    }
-
-    // 若在步骤 1 误将右侧改为干土，右半侧呈浅棕干燥土色以直觉提示双变量干扰
-    if (state.taskId === 'setup-env' && state.rightDry) {
-      ctx.fillStyle = 'rgba(216, 186, 146, 0.56)';
-      ctx.fillRect(CANVAS_W / 2, SOIL_RECT.y, SOIL_RECT.w / 2, SOIL_RECT.h);
+      // 1. 盒底已铺匀的真实湿润腐殖土（自然嵌入实验盒内腔底面，保留盒壁立体倒角）
       ctx.save();
-      drawRoundedRectPath(ctx, CANVAS_W / 2 + 24, SOIL_RECT.y + SOIL_RECT.h - 28, 82, 20, 10);
-      ctx.fillStyle = 'rgba(252, 81, 85, 0.90)';
-      ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('干燥土壤', CANVAS_W / 2 + 65, SOIL_RECT.y + SOIL_RECT.h - 18);
-      ctx.restore();
-    }
-
-    // 内壁柔和压暗模拟湿土真实厚度与盒腔景深
-    var topShade = ctx.createLinearGradient(0, SOIL_RECT.y, 0, SOIL_RECT.y + 18);
-    topShade.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
-    topShade.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = topShade;
-    ctx.fillRect(SOIL_RECT.x, SOIL_RECT.y, SOIL_RECT.w, 18);
-
-    var leftShade = ctx.createLinearGradient(SOIL_RECT.x, 0, SOIL_RECT.x + 14, 0);
-    leftShade.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
-    leftShade.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = leftShade;
-    ctx.fillRect(SOIL_RECT.x, SOIL_RECT.y, 14, SOIL_RECT.h);
-    ctx.restore();
-
-    // 2. 分区参考虚线（放置态显示中央分界线；揭盖计数态及步骤 3 结论分析态保持 33.3%/66.7% 三区等分虚线）
-    ctx.save();
-    ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
-    ctx.lineWidth = 1.2;
-    if ((state.taskId === 'predict-observe' && state.coverOpen) || state.taskId === 'analyze-conclude') {
-      ctx.beginPath();
-      ctx.moveTo(DIV_LEFT_X, SOIL_RECT.y + 4);
-      ctx.lineTo(DIV_LEFT_X, SOIL_RECT.y + SOIL_RECT.h - 4);
-      ctx.moveTo(DIV_RIGHT_X, SOIL_RECT.y + 4);
-      ctx.lineTo(DIV_RIGHT_X, SOIL_RECT.y + SOIL_RECT.h - 4);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(CANVAS_W / 2, SOIL_RECT.y + 4);
-      ctx.lineTo(CANVAS_W / 2, SOIL_RECT.y + SOIL_RECT.h - 4);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 3. 10 条真实蚯蚓标本（体节与环带清晰，自然朝向与翻转交错，随计数标记显示序号环）
-    if (state.wormsPlaced && !state.released) {
-      for (var i = 0; i < state.worms.length; i++) {
-        var w = state.worms[i];
-        var markOrder = state.coverOpen && state.taskId === 'predict-observe'
-          ? (state.markedWormIds.indexOf(i) + 1)
-          : 0;
-        drawEarthwormSprite(ctx, w.x, w.y, w.a, 36, 13, markOrder, !!w.flip);
-      }
-    }
-
-    // 4. 明暗对比盒盖（仅在已盖盖且未揭开时绘制；对调明暗时仅左右互换盒盖，盒体与把手固定不动）
-    var showCovers = !state.coverOpen && (state.taskId === 'setup-env' || state.taskId === 'predict-observe');
-    var clearX = darkOnRight ? 0 : (CANVAS_W / 2);
-    var darkX = darkOnRight ? (CANVAS_W / 2) : 0;
-
-    if (showCovers && state.clearPlaced) {
-      ctx.save();
-      drawRoundedRectPath(ctx, clearX, 0, CANVAS_W / 2, CANVAS_H, 5);
+      drawRoundedRectPath(ctx, SOIL_RECT.x, SOIL_RECT.y, SOIL_RECT.w, SOIL_RECT.h, 6);
       ctx.clip();
-      var glassGrad = ctx.createLinearGradient(clearX, 0, clearX + CANVAS_W / 2, CANVAS_H);
-      glassGrad.addColorStop(0, 'rgba(255, 252, 234, 0.24)');
-      glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.14)');
-      glassGrad.addColorStop(1, 'rgba(204, 236, 250, 0.12)');
-      ctx.fillStyle = glassGrad;
-      ctx.fillRect(clearX, 0, CANVAS_W / 2, CANVAS_H);
-      if (sprites.clearCover && sprites.clearCover.complete && sprites.clearCover.naturalWidth > 0) {
-        ctx.globalAlpha = 0.36;
-        ctx.drawImage(sprites.clearCover, clearX, 0, CANVAS_W / 2, CANVAS_H);
-      }
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = 'rgba(176, 218, 234, 0.80)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(clearX + 1, 1, CANVAS_W / 2 - 2, CANVAS_H - 2);
-      ctx.restore();
-
-      ctx.save();
-      drawRoundedRectPath(ctx, clearX + 12, CANVAS_H - 28, 72, 20, 10);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.fill();
-      ctx.fillStyle = '#B86B00';
-      ctx.font = 'bold 11px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('明亮一端', clearX + 48, CANVAS_H - 18);
-      ctx.restore();
-    }
-
-    if (showCovers && state.darkPlaced) {
-      ctx.save();
-      drawRoundedRectPath(ctx, darkX, 0, CANVAS_W / 2, CANVAS_H, 5);
-      ctx.clip();
-      if (sprites.darkCover && sprites.darkCover.complete && sprites.darkCover.naturalWidth > 0) {
-        ctx.drawImage(sprites.darkCover, darkX, 0, CANVAS_W / 2, CANVAS_H);
+      if (sprites.soilWet && sprites.soilWet.complete && sprites.soilWet.naturalWidth > 0) {
+        ctx.drawImage(sprites.soilWet, SOIL_RECT.x, SOIL_RECT.y, SOIL_RECT.w, SOIL_RECT.h);
       } else {
-        ctx.fillStyle = '#1E232A';
-        ctx.fillRect(darkX, 0, CANVAS_W / 2, CANVAS_H);
+        ctx.fillStyle = '#3E2E22';
+        ctx.fillRect(SOIL_RECT.x, SOIL_RECT.y, SOIL_RECT.w, SOIL_RECT.h);
       }
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-      ctx.font = 'bold 13px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('不透光黑纸盖', darkX + CANVAS_W / 4, CANVAS_H * 0.45);
-      ctx.fillStyle = 'rgba(203, 213, 225, 0.88)';
-      ctx.font = '11px sans-serif';
-      ctx.fillText('黑暗一端', darkX + CANVAS_W / 4, CANVAS_H * 0.57);
-      ctx.restore();
-    }
 
-    // 5. 步骤 4 放回完成状态提示
-    if (state.released) {
-      ctx.save();
-      drawRoundedRectPath(ctx, CANVAS_W / 2 - 96, CANVAS_H / 2 - 18, 192, 36, 18);
-      ctx.fillStyle = 'rgba(12, 204, 140, 0.94)';
-      ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 12px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('蚯蚓已放回湿润土壤', CANVAS_W / 2, CANVAS_H / 2);
+      // 若在步骤 1 误将右侧改为干土，右半侧呈浅棕干燥土色以直觉提示双变量干扰
+      if (state.taskId === 'setup-env' && state.rightDry) {
+        ctx.fillStyle = 'rgba(216, 186, 146, 0.56)';
+        ctx.fillRect(CANVAS_W / 2, SOIL_RECT.y, SOIL_RECT.w / 2, SOIL_RECT.h);
+        ctx.save();
+        drawRoundedRectPath(ctx, CANVAS_W / 2 + 24, SOIL_RECT.y + SOIL_RECT.h - 28, 82, 20, 10);
+        ctx.fillStyle = 'rgba(252, 81, 85, 0.90)';
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('干燥土壤', CANVAS_W / 2 + 65, SOIL_RECT.y + SOIL_RECT.h - 18);
+        ctx.restore();
+      }
+
+      // 内壁柔和压暗模拟湿土真实厚度与盒腔景深
+      var topShade = ctx.createLinearGradient(0, SOIL_RECT.y, 0, SOIL_RECT.y + 18);
+      topShade.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+      topShade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = topShade;
+      ctx.fillRect(SOIL_RECT.x, SOIL_RECT.y, SOIL_RECT.w, 18);
+
+      var leftShade = ctx.createLinearGradient(SOIL_RECT.x, 0, SOIL_RECT.x + 14, 0);
+      leftShade.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
+      leftShade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = leftShade;
+      ctx.fillRect(SOIL_RECT.x, SOIL_RECT.y, 14, SOIL_RECT.h);
       ctx.restore();
-    }
+
+      // 2. 分区参考虚线（放置态显示中央分界线；揭盖计数态及步骤 3 结论分析态保持 33.3%/66.7% 三区等分虚线）
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.56)';
+      ctx.lineWidth = 1.2;
+      if ((state.taskId === 'predict-observe' && state.coverOpen) || state.taskId === 'analyze-conclude') {
+        ctx.beginPath();
+        ctx.moveTo(DIV_LEFT_X, SOIL_RECT.y + 4);
+        ctx.lineTo(DIV_LEFT_X, SOIL_RECT.y + SOIL_RECT.h - 4);
+        ctx.moveTo(DIV_RIGHT_X, SOIL_RECT.y + 4);
+        ctx.lineTo(DIV_RIGHT_X, SOIL_RECT.y + SOIL_RECT.h - 4);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(CANVAS_W / 2, SOIL_RECT.y + 4);
+        ctx.lineTo(CANVAS_W / 2, SOIL_RECT.y + SOIL_RECT.h - 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3. 10 条真实蚯蚓标本（体节与环带清晰，自然朝向与翻转交错，随计数标记显示序号环）
+      if (state.wormsPlaced && !state.released) {
+        for (var i = 0; i < state.worms.length; i++) {
+          var w = state.worms[i];
+          var markOrder = state.coverOpen && state.taskId === 'predict-observe'
+            ? (state.markedWormIds.indexOf(i) + 1)
+            : 0;
+          drawEarthwormSprite(ctx, w.x, w.y, w.a, 36, 13, markOrder, !!w.flip);
+        }
+      }
+
+      // 4. 明暗对比盒盖（仅在已盖盖且未揭开时绘制；对调明暗时仅左右互换盒盖，盒体与把手固定不动）
+      var showCovers = !state.coverOpen && (state.taskId === 'setup-env' || state.taskId === 'predict-observe');
+      var clearX = darkOnRight ? 0 : (CANVAS_W / 2);
+      var darkX = darkOnRight ? (CANVAS_W / 2) : 0;
+
+      if (showCovers && state.clearPlaced) {
+        ctx.save();
+        drawRoundedRectPath(ctx, clearX, 0, CANVAS_W / 2, CANVAS_H, 5);
+        ctx.clip();
+        var glassGrad = ctx.createLinearGradient(clearX, 0, clearX + CANVAS_W / 2, CANVAS_H);
+        glassGrad.addColorStop(0, 'rgba(255, 252, 234, 0.24)');
+        glassGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.14)');
+        glassGrad.addColorStop(1, 'rgba(204, 236, 250, 0.12)');
+        ctx.fillStyle = glassGrad;
+        ctx.fillRect(clearX, 0, CANVAS_W / 2, CANVAS_H);
+        if (sprites.clearCover && sprites.clearCover.complete && sprites.clearCover.naturalWidth > 0) {
+          ctx.globalAlpha = 0.36;
+          ctx.drawImage(sprites.clearCover, clearX, 0, CANVAS_W / 2, CANVAS_H);
+        }
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(176, 218, 234, 0.80)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(clearX + 1, 1, CANVAS_W / 2 - 2, CANVAS_H - 2);
+        ctx.restore();
+
+        ctx.save();
+        drawRoundedRectPath(ctx, clearX + 12, CANVAS_H - 28, 72, 20, 10);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.fill();
+        ctx.fillStyle = '#B86B00';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('明亮一端', clearX + 48, CANVAS_H - 18);
+        ctx.restore();
+      }
+
+      if (showCovers && state.darkPlaced) {
+        ctx.save();
+        drawRoundedRectPath(ctx, darkX, 0, CANVAS_W / 2, CANVAS_H, 5);
+        ctx.clip();
+        if (sprites.darkCover && sprites.darkCover.complete && sprites.darkCover.naturalWidth > 0) {
+          ctx.drawImage(sprites.darkCover, darkX, 0, CANVAS_W / 2, CANVAS_H);
+        } else {
+          ctx.fillStyle = '#1E232A';
+          ctx.fillRect(darkX, 0, CANVAS_W / 2, CANVAS_H);
+        }
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.font = 'bold 13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('不透光黑纸盖', darkX + CANVAS_W / 4, CANVAS_H * 0.45);
+        ctx.fillStyle = 'rgba(203, 213, 225, 0.88)';
+        ctx.font = '11px sans-serif';
+        ctx.fillText('黑暗一端', darkX + CANVAS_W / 4, CANVAS_H * 0.57);
+        ctx.restore();
+      }
+
+      // 5. 步骤 4 放回完成状态提示
+      if (state.released) {
+        ctx.save();
+        drawRoundedRectPath(ctx, CANVAS_W / 2 - 96, CANVAS_H / 2 - 18, 192, 36, 18);
+        ctx.fillStyle = 'rgba(12, 204, 140, 0.94)';
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('蚯蚓已放回湿润土壤', CANVAS_W / 2, CANVAS_H / 2);
+        ctx.restore();
+      }
+    });
   }
 
   function renderHabitatCanvas() {
-    if (!habitatCanvas) return;
-    var ctx = habitatCanvas.getContext('2d');
-    var W = 192;
-    var H = 188;
-    ctx.setTransform(2, 0, 0, 2, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    if (sprites.soilHabitat && sprites.soilHabitat.complete && sprites.soilHabitat.naturalWidth > 0) {
-      ctx.drawImage(sprites.soilHabitat, 4, 2, W - 8, H - 4);
-    }
-    if (state.released) {
-      var pts = [
-        { x: 64, y: 74, a: 16 },
-        { x: 112, y: 84, a: -18 },
-        { x: 138, y: 112, a: 22 },
-        { x: 82, y: 122, a: -12 },
-        { x: 118, y: 138, a: 10 }
-      ];
-      for (var i = 0; i < pts.length; i++) {
-        drawEarthwormSprite(ctx, pts[i].x, pts[i].y, pts[i].a, 38, 14, 0);
+    if (!habitatCanvas) return true;
+    return api.renderCanvas2d(habitatCanvas, function (ctx) {
+      var W = 192;
+      var H = 188;
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      if (sprites.soilHabitat && sprites.soilHabitat.complete && sprites.soilHabitat.naturalWidth > 0) {
+        ctx.drawImage(sprites.soilHabitat, 4, 2, W - 8, H - 4);
       }
-    }
+      if (state.released) {
+        var pts = [
+          { x: 64, y: 74, a: 16 },
+          { x: 112, y: 84, a: -18 },
+          { x: 138, y: 112, a: 22 },
+          { x: 82, y: 122, a: -12 },
+          { x: 118, y: 138, a: 10 }
+        ];
+        for (var i = 0; i < pts.length; i++) {
+          drawEarthwormSprite(ctx, pts[i].x, pts[i].y, pts[i].a, 38, 14, 0);
+        }
+      }
+    });
   }
 
   function computeAverageStats() {
@@ -600,9 +597,11 @@
         btnDec.textContent = '-';
         btnDec.disabled = (curCounts[zItem.key] || 0) <= 0;
         btnDec.addEventListener('click', function () {
-          if (!state.coverOpen || state.allTrialsDone) return;
-          api.reportDirty(true);
-          zoneCounters.dec(zItem.key, 1);
+          api.runBoundary(function () {
+            if (!state.coverOpen || state.allTrialsDone) return;
+            api.reportDirty(true);
+            zoneCounters.dec(zItem.key, 1);
+          });
         });
 
         var readout = document.createElement('div');
@@ -624,9 +623,11 @@
         btnInc.setAttribute('aria-label', zItem.label + '加 1 条');
         btnInc.textContent = '+';
         btnInc.addEventListener('click', function () {
-          if (!state.coverOpen || state.allTrialsDone) return;
-          api.reportDirty(true);
-          zoneCounters.inc(zItem.key, 1);
+          api.runBoundary(function () {
+            if (!state.coverOpen || state.allTrialsDone) return;
+            api.reportDirty(true);
+            zoneCounters.inc(zItem.key, 1);
+          });
         });
 
         card.appendChild(btnDec);
@@ -1280,7 +1281,11 @@
       boxFrameEl.appendChild(boxCanvas);
 
       boxEl.appendChild(boxFrameEl);
-      boxEl.addEventListener('click', handleBoxCanvasClick);
+      boxEl.addEventListener('click', function (ev) {
+        api.runBoundary(function () {
+          handleBoxCanvasClick(ev);
+        });
+      });
       sceneEl.appendChild(boxEl);
 
       // 左侧：装有 10 条活蚯蚓的玻璃培养皿
@@ -1300,9 +1305,11 @@
       darkCoverEl.setAttribute('data-tx-equip', 'dark-cover');
       darkCoverEl.innerHTML = makePropInner('dark-cover.webp', '不透光黑纸盖');
       darkCoverEl.addEventListener('click', function () {
-        if (state.taskId === 'setup-env' && !state.wormsPlaced) {
-          handlePlaceCover('dark');
-        }
+        api.runBoundary(function () {
+          if (state.taskId === 'setup-env' && !state.wormsPlaced) {
+            handlePlaceCover('dark');
+          }
+        });
       });
       sceneEl.appendChild(darkCoverEl);
 
@@ -1314,9 +1321,11 @@
       clearCoverEl.setAttribute('data-tx-equip', 'clear-cover');
       clearCoverEl.innerHTML = makePropInner('clear-cover.webp', '透明玻璃盖');
       clearCoverEl.addEventListener('click', function () {
-        if (state.taskId === 'setup-env' && !state.wormsPlaced) {
-          handlePlaceCover('clear');
-        }
+        api.runBoundary(function () {
+          if (state.taskId === 'setup-env' && !state.wormsPlaced) {
+            handlePlaceCover('clear');
+          }
+        });
       });
       sceneEl.appendChild(clearCoverEl);
 

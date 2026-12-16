@@ -18,6 +18,7 @@ import { auditStageTimers, isVerifyStubScript } from '../gates/g8-resource-verif
 import { generatePedagogyReview } from '../lib/pedagogy-review.mjs';
 import { readZipBuffer } from '../lib/zip-pack.mjs';
 import { runG1 } from '../gates/g1-static-contract.mjs';
+import { runG9 } from '../gates/g9-jsbridge-protocol.mjs';
 import { evaluateEnvironmentChecks, checkEnvironment } from '../doctor.mjs';
 
 function makeBaseContent() {
@@ -641,7 +642,11 @@ test('runtime ExperimentHost v1.0 & 埋点全量回归(FT64773401-FT64773414): �
       await dragTo(ewPage, '#ewBox', '#ewHabitat', 0.5, 0.5);
       await ewPage.click('#btnFlow');
 
-      const ewCalls = await ewPage.evaluate(() => window.__HOST_CALLS__.slice());
+      // 在结果报告弹窗打开态触发宿主 onBeforeClose：绝不得误报 FT64773414，也不得伪造 FT64773413
+      const ewCalls = await ewPage.evaluate(() => {
+        window.__TRIGGER_BEFORE_CLOSE__();
+        return window.__HOST_CALLS__.slice();
+      });
       assert.equal(ewCalls.filter(c => c.api === 'notifyReady').length, 1);
       assert.equal(ewCalls.find(c => c.api === 'getContext').options.textbookSubjectCode, '19');
 
@@ -661,6 +666,8 @@ test('runtime ExperimentHost v1.0 & 埋点全量回归(FT64773401-FT64773414): �
       assert.equal(ewBy('FT64773403').length, 1);
       assert.deepEqual(ewBy('FT64773404').map(e => e.fields.i_answer_result), ['false', 'true']);
       assert.equal(ewBy('FT64773412').length, 1);
+      assert.equal(ewBy('FT64773413').length, 0);
+      assert.equal(ewBy('FT64773414').length, 0);
     } finally {
       await ewPage.close();
     }
@@ -791,6 +798,270 @@ test('runtime ExperimentHost v1.0 & 埋点全量回归(FT64773401-FT64773414): �
     } finally {
       await badVerPage.close();
     }
+
+    // === E. 慢上下文（slowContext）：Ready 不等 getContext，早到操作进 FIFO 队列；上下文返回后按 401 -> 402 顺序且全部带齐 15 公共字段 ===
+    const slowPage = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    slowPage.setDefaultTimeout(5000);
+    await slowPage.addInitScript(installMockHostScript(), {
+      subjectCode: '13',
+      expId: 'wl-slow-1',
+      expName: '光对鼠妇分布的影响',
+      contextDelayMs: 650
+    });
+    try {
+      await slowPage.goto(toFileUrl(wlRes.outHtmlPath), { waitUntil: 'load' });
+      await slowPage.waitForTimeout(80);
+      await slowPage.evaluate(() => window.__EXPERIMENT_SHELL__.setReducedMotion(true));
+
+      const beforeCtx = await slowPage.evaluate(() => window.__HOST_CALLS__.slice());
+      assert.equal(beforeCtx.filter(c => c.api === 'notifyReady').length, 1);
+      assert.equal(beforeCtx.filter(c => c.api === 'trackEvent').length, 0);
+
+      // 在 650ms 上下文返回前完成任务1第1步（铺湿土 -> 产生 FT64773402）
+      await dragTo(slowPage, '#wlSoilBag', '#wlTray', 0.5, 0.5);
+      await slowPage.waitForTimeout(550);
+
+      const slowCalls = await slowPage.evaluate(() => window.__HOST_CALLS__.slice());
+      const slowTracks = slowCalls.filter(c => c.api === 'trackEvent');
+      assert.deepEqual(slowTracks.map(t => t.opCode), ['FT64773401', 'FT64773402']);
+      for (const tr of slowTracks) {
+        assert.equal(tr.fields.i_user_id, 'u-1001');
+        assert.equal(tr.fields.d_uc_phase_code, '04');
+        assert.equal(tr.fields.d_uc_grade_code, '07');
+        assert.equal(tr.fields.d_uc_area_code, '340000');
+        assert.equal(tr.fields.d_subject, '13');
+        assert.equal(tr.fields.i_experiment_id, 'wl-slow-1');
+        assert.equal(tr.fields.i_experiment_name, '光对鼠妇分布的影响');
+        assert.equal(tr.fields.d_book_code, 'bk-01');
+      }
+    } finally {
+      await slowPage.close();
+    }
+
+    // === E2. 上下文尚未返回前宿主提前 onBeforeClose：同步按 401 -> 402 -> 414 冲刷，且绝不伪造用户/实验 ID ===
+    const earlyClosePage = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    earlyClosePage.setDefaultTimeout(5000);
+    await earlyClosePage.addInitScript(installMockHostScript(), {
+      subjectCode: '13',
+      expId: 'wl-early-close',
+      contextDelayMs: 3000
+    });
+    try {
+      await earlyClosePage.goto(toFileUrl(wlRes.outHtmlPath), { waitUntil: 'load' });
+      await earlyClosePage.waitForTimeout(80);
+      await earlyClosePage.evaluate(() => window.__EXPERIMENT_SHELL__.setReducedMotion(true));
+      await dragTo(earlyClosePage, '#wlSoilBag', '#wlTray', 0.5, 0.5);
+
+      const earlyCalls = await earlyClosePage.evaluate(() => {
+        window.__TRIGGER_BEFORE_CLOSE__();
+        return window.__HOST_CALLS__.slice();
+      });
+      const earlyTracks = earlyCalls.filter(c => c.api === 'trackEvent');
+      assert.deepEqual(earlyTracks.map(t => t.opCode), ['FT64773401', 'FT64773402', 'FT64773414']);
+      for (const tr of earlyTracks) {
+        assert.equal('i_user_id' in tr.fields, false);
+        assert.equal('i_experiment_id' in tr.fields, false);
+      }
+    } finally {
+      await earlyClosePage.close();
+    }
+
+    // === F. Ready 后关键渲染/推进异常（lateRuntimeFailure）：必须通过 notifyError('runtime_fatal') 上报宿主且无未捕获异常风暴 ===
+    const fatalPage = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    const fatalErrors = [];
+    fatalPage.on('pageerror', e => fatalErrors.push(e.message));
+    fatalPage.setDefaultTimeout(5000);
+    await fatalPage.addInitScript(installMockHostScript(), { subjectCode: '13', expId: 'wl-fatal-1', contextDelayMs: 20 });
+    try {
+      await fatalPage.goto(toFileUrl(wlRes.outHtmlPath), { waitUntil: 'load' });
+      await fatalPage.waitForTimeout(100);
+      await fatalPage.evaluate(() => {
+        window.__EXPERIMENT_SHELL__.setReducedMotion(true);
+        HTMLCanvasElement.prototype.getContext = function () {
+          throw new Error('injected canvas context failure');
+        };
+      });
+      await dragTo(fatalPage, '#wlSoilBag', '#wlTray', 0.5, 0.5);
+      const fatalCalls = await fatalPage.evaluate(() => window.__HOST_CALLS__.slice());
+      assert.equal(fatalCalls.filter(c => c.api === 'notifyReady').length, 1);
+      assert.equal(fatalCalls.filter(c => c.api === 'notifyError' && c.code === 'runtime_fatal').length, 1);
+      assert.equal(fatalErrors.length, 0);
+    } finally {
+      await fatalPage.close();
+    }
+
+    // === G. 环境不支持（unsupported_environment）：报 unsupported_environment，绝不报 notifyReady，也不误报 FT64773401 / FT64773414 ===
+    const unsupPage = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    unsupPage.setDefaultTimeout(5000);
+    await unsupPage.addInitScript(installMockHostScript(), { subjectCode: '13', expId: 'wl-unsup-1', contextDelayMs: 20 });
+    await unsupPage.addInitScript(() => {
+      try { delete window.PointerEvent; } catch (e) {}
+      Object.defineProperty(window, 'PointerEvent', { value: undefined, configurable: true, writable: true });
+    });
+    try {
+      await unsupPage.goto(toFileUrl(wlRes.outHtmlPath), { waitUntil: 'load' });
+      await unsupPage.waitForTimeout(140);
+      const unsupCalls = await unsupPage.evaluate(() => {
+        window.__TRIGGER_BEFORE_CLOSE__();
+        return window.__HOST_CALLS__.slice();
+      });
+      assert.equal(unsupCalls.filter(c => c.api === 'notifyError' && c.code === 'unsupported_environment').length, 1);
+      assert.equal(unsupCalls.filter(c => c.api === 'notifyReady').length, 0);
+      assert.equal(unsupCalls.filter(c => c.api === 'trackEvent').length, 0);
+    } finally {
+      await unsupPage.close();
+    }
+
+    // 离线虚拟域名拦截器（零端口监听、全离线可跑，精准复现端上 **/assets/** 延迟与失败路由）
+    const mimeMap = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.png': 'image/png' };
+    async function mountVirtualOrigin(page, rootDir, opts = {}) {
+      await page.route('http://lab.local/**', async (route) => {
+        const url = new URL(route.request().url());
+        const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.replace(/^\/+/, ''));
+        const isAsset = rel.startsWith('assets/');
+        if (isAsset && opts.abortAssets) {
+          await route.abort('failed');
+          return;
+        }
+        if (isAsset && opts.assetDelayMs) {
+          await new Promise(r => setTimeout(r, opts.assetDelayMs));
+        }
+        const fullPath = resolve(rootDir, rel);
+        if (!fullPath.startsWith(resolve(rootDir)) || !existsSync(fullPath)) {
+          await route.fulfill({ status: 404, contentType: 'text/plain', body: 'Not found' });
+          return;
+        }
+        const ext = fullPath.slice(fullPath.lastIndexOf('.')).toLowerCase();
+        await route.fulfill({
+          status: 200,
+          contentType: mimeMap[ext] || 'application/octet-stream',
+          body: readFileSync(fullPath)
+        });
+      });
+    }
+    const baseUrl = 'http://lab.local';
+
+    // === H. 异步素材加载完成回调中的必要绘制故障（async-render-failure）：零用户操作也必须立刻上报 runtime_fatal 且无未捕获异常 ===
+    const asyncPage = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    const asyncErrors = [];
+    asyncPage.on('pageerror', e => asyncErrors.push(e.message));
+    asyncPage.setDefaultTimeout(5000);
+    await asyncPage.addInitScript(installMockHostScript(), { subjectCode: '13', expId: 'wl-async-1', contextDelayMs: 15 });
+    await mountVirtualOrigin(asyncPage, tmpWl, { assetDelayMs: 320 });
+    try {
+      await asyncPage.goto(`${baseUrl}/index.html`, { waitUntil: 'domcontentloaded' });
+      await asyncPage.waitForFunction(() => window.__HOST_CALLS__.some(c => c.api === 'notifyReady'));
+      await asyncPage.evaluate(() => {
+        HTMLCanvasElement.prototype.getContext = function () {
+          throw new Error('injected async sprite renderer failure');
+        };
+      });
+      // 不做任何课程操作，仅等待延迟素材加载完成
+      await asyncPage.waitForTimeout(480);
+      const asyncCalls = await asyncPage.evaluate(() => window.__HOST_CALLS__.slice());
+      assert.equal(asyncCalls.filter(c => c.api === 'notifyReady').length, 1);
+      assert.equal(asyncCalls.filter(c => c.api === 'notifyError' && c.code === 'runtime_fatal').length, 1);
+      assert.equal(asyncErrors.length, 0);
+    } finally {
+      await asyncPage.close();
+    }
+
+    // === I. 动画帧 RAF 回调中的 Canvas 上下文丢失（getContext 返回 null）：必须上报 runtime_fatal 并自动终止动画循环 ===
+    const rafPage = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    const rafErrors = [];
+    rafPage.on('pageerror', e => rafErrors.push(e.message));
+    rafPage.setDefaultTimeout(5000);
+    await rafPage.addInitScript(installMockHostScript(), { subjectCode: '13', expId: 'wl-raf-1', contextDelayMs: 15 });
+    await mountVirtualOrigin(rafPage, tmpWl);
+    try {
+      await rafPage.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
+      await rafPage.waitForFunction(() => window.__HOST_CALLS__.some(c => c.api === 'notifyReady'));
+      await rafPage.evaluate(() => window.__EXPERIMENT_SHELL__.setReducedMotion(true));
+      await dragTo(rafPage, '#wlSoilBag', '#wlTray', 0.5, 0.5);
+      await dragTo(rafPage, '#wlBlackBoard', '#wlTray', 0.75, 0.5);
+      await rafPage.click('#wlGlassPlate');
+      await rafPage.click('#btnFlow');
+      await dragTo(rafPage, '#wlDish', '#wlTray', 0.5, 0.5);
+      // 恢复真实动画帧模式并启动 600ms 爬行 RAF 动画，期间注入 getContext() => null
+      await rafPage.evaluate(() => window.__EXPERIMENT_SHELL__.setReducedMotion(false));
+      await rafPage.click('[data-action-id="btn-acclimate"]');
+      await rafPage.evaluate(() => {
+        HTMLCanvasElement.prototype.getContext = function () { return null; };
+      });
+      await rafPage.waitForTimeout(220);
+      const rafCalls = await rafPage.evaluate(() => window.__HOST_CALLS__.slice());
+      assert.equal(rafCalls.filter(c => c.api === 'notifyError' && c.code === 'runtime_fatal').length, 1);
+      assert.equal(rafErrors.length, 0);
+    } finally {
+      await rafPage.close();
+    }
+
+    // === J. 首屏初始化必要 Canvas 上下文不可用（init_failed）：报 init_failed，绝不报 notifyReady 或 FT64773401 ===
+    const initFailPage = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    initFailPage.setDefaultTimeout(5000);
+    await initFailPage.addInitScript(installMockHostScript(), { subjectCode: '13', expId: 'wl-init-fail', contextDelayMs: 15 });
+    await initFailPage.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = function () { return null; };
+    });
+    await mountVirtualOrigin(initFailPage, tmpWl);
+    try {
+      await initFailPage.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
+      await initFailPage.waitForTimeout(140);
+      const initFailCalls = await initFailPage.evaluate(() => window.__HOST_CALLS__.slice());
+      assert.equal(initFailCalls.filter(c => c.api === 'notifyError' && c.code === 'init_failed').length, 1);
+      assert.equal(initFailCalls.filter(c => c.api === 'notifyReady').length, 0);
+      assert.equal(initFailCalls.filter(c => c.api === 'trackEvent').length, 0);
+    } finally {
+      await initFailPage.close();
+    }
+
+    // === K. 普通素材图片下载失败（imagesFailed）：局部几何降级继续可玩，绝不误报 runtime_fatal（协议 §6） ===
+    const imgFailPage = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    const imgFailErrors = [];
+    imgFailPage.on('pageerror', e => imgFailErrors.push(e.message));
+    imgFailPage.setDefaultTimeout(5000);
+    await imgFailPage.addInitScript(installMockHostScript(), { subjectCode: '13', expId: 'wl-img-fail', contextDelayMs: 15 });
+    await mountVirtualOrigin(imgFailPage, tmpWl, { abortAssets: true });
+    try {
+      await imgFailPage.goto(`${baseUrl}/index.html`, { waitUntil: 'load' });
+      await imgFailPage.waitForTimeout(200);
+      const imgFailCalls = await imgFailPage.evaluate(() => window.__HOST_CALLS__.slice());
+      assert.equal(imgFailCalls.filter(c => c.api === 'notifyReady').length, 1);
+      assert.equal(imgFailCalls.filter(c => c.api === 'notifyError').length, 0);
+      assert.equal(imgFailErrors.length, 0);
+    } finally {
+      await imgFailPage.close();
+    }
+
+    // === L. G9 协议门禁正向通过 + 负向防放水验证（篡改异步 onload 绕过故障边界必须被 G9 抓出） ===
+    const g9Pass = await runG9(wlRes.outHtmlPath, browser, 'woodlouse-light');
+    assert.equal(g9Pass.status, 'PASS', `G9 正向应通过: ${JSON.stringify(g9Pass.issues)}`);
+
+    const badAsyncHtmlPath = join(tmpProbe, 'index.html');
+    // 同步拷贝一份 assets/ 供 G9 走外置延迟路由，同时将 loadSprite 与 renderTrayCanvas 改回绕过故障边界的旧写法
+    const badHtml = readFileSync(wlRes.outHtmlPath, 'utf8')
+      .replace(
+        'return api.loadAssetImage(name, onReady);',
+        'var img = new Image(); img.onload = function () { if (typeof onReady === "function") onReady(); }; img.src = api.asset(name); return img;'
+      )
+      .replace(
+        'return api.renderCanvas2d(trayCanvas, function (ctx) {',
+        'var ctx = trayCanvas.getContext("2d"); (function () {'
+      )
+      .replace(
+        'ctx.fillText(\'鼠妇已放回自然环境\', W / 2, H / 2);\n        ctx.restore();\n      }\n    });',
+        'ctx.fillText(\'鼠妇已放回自然环境\', W / 2, H / 2);\n        ctx.restore();\n      }\n    })(); return true;'
+      );
+    writeFileSync(badAsyncHtmlPath, badHtml, 'utf8');
+    // 让 tmpProbe/assets 指向 wlRes 的真实 assets 目录（供 G9 延迟加载触发异步 onload）
+    const { cpSync } = await import('node:fs');
+    cpSync(join(tmpWl, 'assets'), join(tmpProbe, 'assets'), { recursive: true });
+    const g9Fail = await runG9(badAsyncHtmlPath, browser, 'bad-async');
+    assert.equal(g9Fail.status, 'FAIL', '绕过故障边界的破损产物必须被 G9 拦下');
+    const g9Codes = new Set(g9Fail.issues.map(i => i.code));
+    assert.ok(g9Codes.has('G9_RAW_IMAGE'), 'G9 必须检出裸建 new Image');
+    assert.ok(g9Codes.has('G9_RAW_CANVAS_CTX'), 'G9 必须检出裸调 canvas.getContext');
+    assert.ok(g9Codes.has('G9_ASYNC_RENDER_UNCAUGHT') || g9Codes.has('G9_ASYNC_RENDER_NO_FATAL'), 'G9 必须实测捕获异步素材回调漏报 runtime_fatal');
   } finally {
     await browser.close();
     rmSync(tmpWl, { recursive: true, force: true });

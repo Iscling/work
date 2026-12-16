@@ -63,7 +63,7 @@ description: 面向小学科学（3–6年级）与初高中生物/科学的学�
    - CSS 允许 Grid / Flex `gap` / `clamp()` / `inset` / `aspect-ratio` / `backdrop-filter` / `:is/:where/:focus-visible`；**严禁 10 项 Cr99–123+ 高版本特性**（`:has()`、`dvh/svh/lvh`、`color-mix()`、`oklch/oklab/light-dark()`、`@container/cqw/cqh`、`@layer`、`subgrid`、原生 `&` 嵌套、`text-wrap: balance/pretty`、`@scope/:popover-open`）。
    - 离线与平板守卫强锁：禁止 `<script type="module">`（`file://` CORS）、禁止 HTML5 `draggable="true"`、禁止 `document.createElement("style")`、禁止 `@font-face` 随包嵌入字体、禁止文本输入 `<input type="text|number">`/`<textarea>`、禁止装饰性 emoji。
 8. **诚实交付原则（三栏式如实汇报）**：
-   - 必须跑通 `node tools/verify-all.mjs <id>` 且 `HARD=8/8 UNVERIFIED=0 SKIPPED=0`，用读图工具核对 `reports/<id>/shots/*.png` 与 `reports/<id>/assets-review-sheet.png`，审阅 `reports/<id>/pedagogy-review.md`；
+   - 必须跑通 `node tools/verify-all.mjs <id>` 且 `HARD=9/9 UNVERIFIED=0 SKIPPED=0`（含 G9 JSBridge 协议与异步故障边界门禁），用读图工具核对 `reports/<id>/shots/*.png` 与 `reports/<id>/assets-review-sheet.png`，审阅 `reports/<id>/pedagogy-review.md`；
    - 最终交付汇报必须按 **`已验证 / 未适用 / 未验证`** 三栏如实说明（禁止把未验证项说成已通过）。
 
 ---
@@ -231,8 +231,9 @@ node tools/validate.mjs <experiment-id>
   - 控件与提示：`api.setTopToggles([...])`、`api.setBottomActions([...], { sequential })`、`api.setBottomWidget(domNode)`、`api.toast({ message, priority: 'hint'|'feedback', tone: 'info'|'success'|'danger' })`、`api.clearToast()`
   - 探究与记录：`api.trials.{record,list,count,clear,toTableBlock}`、`api.inquiry.{setPrediction,getPrediction,renderPredict,resolvePrediction,createCounterGuard,renderEvidenceChoice}`
   - 埋点与宿主桥（`tx-bridge.js`，遵循 [specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md](specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md) `window.ExperimentHost` v1.0）：壳层已自动监听 `experimentHostReady`（5s 超时，无宿主独立可玩）、调用 `getContext` 自行组装 15 个公共字段并按学科匹配教材、接入 14 个业务埋点（`FT64773401`–`FT64773414`）、`notifyReady`/`notifyError`、`onBeforeClose` 与左上角返回键 `requestClose()`；自定义非猜想题型/原理标注/步骤点击可通过 `api.trackQuizShown`、`api.trackQuizAnswer`、`api.trackPrincipleAnnotation`（或顶栏开关 `trackKind: 'principle'`）、`api.trackStepClick` 触发。
-  - 交互与素材：`api.registerDraggable(...)`、`api.setActiveDropTarget(...)`、`api.setGuideTarget(...)`、`api.syncObserverLabel(id, spec | null)`、`api.asset(filename)`
-  - 时钟与状态：`api.isReducedMotion()`、`api.getViewport()`、`api.after(fn, ms)` / `api.cancelAfter(id)` / `api.now()`（所有推演定时必须走 `api.after` 且单次 `<= 10000 ms`）
+  - 交互与素材：`api.registerDraggable(...)`、`api.setActiveDropTarget(...)`、`api.setGuideTarget(...)`、`api.syncObserverLabel(id, spec | null)`、`api.asset(filename)`、`api.loadAssetImage(filename, onReady, onError)`
+  - 渲染与故障边界：`api.renderCanvas2d(canvasEl, drawFn, { optional? })`、`api.runBoundary(fn)`（所有必要 Canvas 绘制、异步素材回调与自定义 DOM 监听均须经此纳入统一 `init_failed` / `runtime_fatal` 边界；构建器自动拦截裸调 `canvas.getContext('2d')` 与 `new Image()`）
+  - 时钟与状态：`api.isReducedMotion()`、`api.getViewport()`、`api.after(fn, ms)` / `api.cancelAfter(id)` / `api.raf(fn)` / `api.cancelRaf(id)` / `api.now()`（所有推演定时必须走 `api.after` 且单次 `<= 10000 ms`，帧动画走 `api.raf`）
   - **可选公共交互引擎（`meta.engines` 按需注入）**：在 `content.json` 的 `meta.engines` 中声明 `["variable-lab"]` 或 `["lens", "turntable-anatomy"]`，`build.mjs` 自动从 `template/engines/` 按需内联，避免各实验重复复制引擎代码。
 
 #### Stage 2 编写中必查明细（对应 `task-experiment-design` 细节条款）
@@ -247,7 +248,7 @@ node tools/validate.mjs <experiment-id>
 
 ---
 
-### Stage 3：通关脚本、单文件构建、8 门全验收与三栏式诚实交付
+### Stage 3：通关脚本、单文件构建、9 门全验收与三栏式诚实交付
 
 1. 编写 `resources/<experiment-id>/verify_<experiment-id>.mjs`（移除脚手架中的 `TX_VERIFY_STUB` 占位标记，否则 G8 拒绝假绿记 `INCOMPLETE`）：在 `960×600` 下走完**每一步正向操作 + 至少 1 次典型误操作纠偏/试错 + 重置流程（若适用） + 完成态全卡片折叠与标准实验报告单断言**，断言零 `pageerror` / `console.error`，并在关键中间态/试错态/报告单弹窗处通过 `process.env.TX_SHOTS_DIR` 落盘过程截图供读图复核。
 2. 构建与一键全验收：
@@ -256,11 +257,11 @@ node tools/validate.mjs <experiment-id>
    node tools/verify-all.mjs <experiment-id>
    ```
 3. 人工读图与教研复核：
-   - 核对末行机器锚点：`HARD=8/8 UNVERIFIED=0 SKIPPED=0`（覆盖 G1 离线结构、G2 Chromium 94、G3 多视口几何、G4 安全区对齐/Toast、G5 面板连续性、G6 拖拽与小手引导、G7 重置互斥与总结、G8 业务通关 + 响应 `<= 1s` + 单次推演 `<= 10s`）。
+   - 核对末行机器锚点：`HARD=9/9 UNVERIFIED=0 SKIPPED=0`（覆盖 G1 离线结构、G2 Chromium 94、G3 多视口几何、G4 安全区对齐/Toast、G5 面板连续性、G6 拖拽与小手引导、G7 重置互斥与总结、G8 业务通关 + 响应 `<= 1s` + 单次推演 `<= 10s`、**G9 ExperimentHost v1.0 协议契约 + 慢上下文 FIFO + 异步素材/Canvas 故障边界 + 普通图片降级**）。
    - 用读图工具逐张检查 `reports/<id>/shots/*.png`（4 视口截图）与 `reports/<id>/assets-review-sheet.png`（红线 10 素材核验板）。
    - 阅读 `reports/<id>/pedagogy-review.md`，逐条排查 P0/P1/P2 教研隐患（防答案前置、条件限定、模拟不冒充实测、语病与去重）。
 4. **最终交付必须按三栏如实汇报（对齐 `task-experiment-design §0.4`）**：
-   - **已验证项**：列出构建产物路径（`dist/<id>/index.html` 与根目录平铺交付包 `dist/<id>/<id>.zip`）、8 门硬检结果（含 G1 验包）、响应与推演耗时、已肉眼核对的截图与素材拼图板、教研自查单路径（`reports/<id>/pedagogy-review.md`）。
+   - **已验证项**：列出构建产物路径（`dist/<id>/index.html` 与根目录平铺交付包 `dist/<id>/<id>.zip`）、9 门硬检结果（含 G1 验包与 G9 JSBridge 协议门禁）、响应与推演耗时、已肉眼核对的截图与素材拼图板、教研自查单路径（`reports/<id>/pedagogy-review.md`）。
    - **未适用项**：如实注明哪些条款不适用（如单层模式不适用 `multi-step-mode.md`、`resetMode=none` 不适用重置弹窗等）。
    - **未验证项（需实机与教研终审）**：明确列出本地 Chromium 无法替代的项——学习机实机 `HYZhengYuan` 字体宽度、真机触控拖拽手感与边缘手势防误触、学科科学性与 AI 素材教研签核。
 
@@ -276,9 +277,10 @@ node tools/validate.mjs <experiment-id>
 | `python3 tools/prepare-asset.py --in ... --out ... --mode <opaque\|glass\|rect>` | 棚拍原图去白底裁边并转透明 WebP | `resources/<id>/assets/*.webp` |
 | `npm run review-assets -- <id>` | 生成 AI 器材素材科学复核拼图板（红线 10） | `reports/<id>/assets-review-sheet.png` |
 | `npm run build -- <id> [--inline]` | 确定性构建离线产物并同步打包根目录平铺 ZIP（默认外置 `assets/` 适配平台 ZIP 上传、无 Base64 膨胀；传 `--inline` 产出单文件 HTML） | `dist/<id>/index.html` + `dist/<id>/assets/` + `dist/<id>/<id>.zip` |
-| `npm run verify -- <id> [--no-capture]` | 一键跑满 G1–G8（含 ZIP 验包与过程截图）+ 4 视口截图 + 素材拼图板 + 教研自查单 | `reports/<id>/{acceptance-report.json,pedagogy-review.md,assets-review-sheet.png,shots/*.png}` |
-| `npm run build:all` / `npm run verify:all` | 一键批量构建或全仓 8 门回归所有 `resources/*` 实验（改动 `template/` 或 `tools/` 后必跑） | 全仓汇总表与零回归退出码 |
-| `npm test` | 跑工作流自身单测（9 组）+ 20 项负向门禁回归自测 | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |
+| `npm run verify -- <id> [--no-capture]` | 一键跑满 G1–G9（含 ZIP 验包、过程截图与 JSBridge 协议门禁）+ 4 视口截图 + 素材拼图板 + 教研自查单 | `reports/<id>/{acceptance-report.json,pedagogy-review.md,assets-review-sheet.png,shots/*.png}` |
+| `npm run verify:bridge -- <id>` | 单独执行 G9 `ExperimentHost v1.0` 协议与异步故障边界门禁 | `0`=通过，`1`=存在协议/边界违规 |
+| `npm run build:all` / `npm run verify:all` | 一键批量构建或全仓 9 门回归所有 `resources/*` 实验（改动 `template/` 或 `tools/` 后必跑） | 全仓汇总表与零回归退出码 |
+| `npm test` | 跑工作流自身单测（10 组）+ 负向门禁回归自测 | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |
 
 ### 典型阻断报错速查
 - `RESET_MODE_REQUIRED` → 先向老师询问 `experiment / step / none`，写入 `meta.resetMode`。
@@ -287,10 +289,12 @@ node tools/validate.mjs <experiment-id>
 - `TASK_CARD_OVERLOAD` → 单个任务不可同时配 `infoBlock` 和 `tableBlock`，二选一或拆分步骤。
 - `EQUIPMENT_ASSETS_REQUIRED` / `G1_EQUIP_ASSET_MISSING` → 补齐 `equipmentAssets` 并将 `.webp/.png` 放进 `resources/<id>/assets/` 重构建。
 - `G1_STAGE_BENCH_BAND` → 舞台设 `background: transparent`，不要画全宽灰蓝桌面色带。
+- `G1_STAGE_RAW_CANVAS_CTX` / `G1_STAGE_RAW_IMAGE` / `G1_STAGE_RAW_RAF` → 舞台脚本严禁裸调 `canvas.getContext('2d')`、`new Image()`、`requestAnimationFrame()`，必须统一走 `api.renderCanvas2d` / `api.loadAssetImage` / `api.raf`。
 - `G1_ZIP_*` → 禁止手改 `dist/` 或手工套壳打包，重跑 `npm run build -- <id>` 同步生成根目录平铺的 `dist/<id>/<id>.zip`。
 - `G2_*` → 移除了 Cr97+ JS API 或 Cr99+ CSS 特性（如 `:has()`、`dvh`、`color-mix()`、`structuredClone`、`toSorted`）。
 - `G8_VERIFY_STUB` → `verify_<id>.mjs` 仍是脚手架占位脚本，须补全全步骤与误操作断言并删除 `TX_VERIFY_STUB` 标记。
 - `G8_DEDUCTION_WAIT_BUDGET` / `G8_INTERACTION_LATENCY` → 压缩单次推演延时至 `<= 10000 ms` 并显标时间尺度；优化交互主线程耗时至 `<= 1000 ms`。
+- `G9_*` → 违反 `ExperimentHost v1.0` 协议或异步渲染故障边界（如慢上下文乱序、未报 `runtime_fatal`、普通图片失败误报致命错误等），核对 [specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md](specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md)。
 
 ---
 
