@@ -65,7 +65,7 @@ export async function runG4(htmlPath, sharedBrowser) {
         }
       }
 
-      // 4. 上下信息区与中间安全区零重叠
+      // 4. 上下信息区与中间安全区零重叠 + 底部信息区稳态预留（防 Toast/按钮显隐顶起实验台抖动）
       const topRect = document.getElementById('stageTopBar').getBoundingClientRect();
       const safeRect = document.getElementById('safeStage').getBoundingClientRect();
       const botRect = document.getElementById('stageBottomBar').getBoundingClientRect();
@@ -74,6 +74,38 @@ export async function runG4(htmlPath, sharedBrowser) {
       }
       if (botRect.top < safeRect.bottom - 1) {
         out.push({ code: 'G4_BOT_SAFE_OVERLAP', field: '#stageBottomBar', msg: '下方信息区侵入中间操作安全区' });
+      }
+      if (botRect.height < 112) {
+        out.push({ code: 'G4_BOTTOM_NO_RESERVE', field: '#stageBottomBar', msg: `下方信息区未预留稳态槽位高度 (${botRect.height.toFixed(1)}px < 112px)，Toast/按钮出现会撑起实验台造成视觉抖动` });
+      }
+
+      // 4.1 中间操作安全区内可见浮层/标签/胶囊两两零重叠核查
+      const safeElNode = document.getElementById('safeStage');
+      const labelNodes = Array.from(safeElNode.querySelectorAll(
+        '.observer-label, [class*="pill"], [class*="banner"], [class*="badge"], [class*="light-beam"], [class*="stage-hint"], [class*="zone-label"]'
+      )).filter(el => {
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 2 && r.height > 2;
+      });
+      for (let i = 0; i < labelNodes.length; i++) {
+        for (let j = i + 1; j < labelNodes.length; j++) {
+          const a = labelNodes[i];
+          const b = labelNodes[j];
+          if (a.contains(b) || b.contains(a)) continue;
+          const ra = a.getBoundingClientRect();
+          const rb = b.getBoundingClientRect();
+          const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+          const iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+          if (ix > 2 && iy > 2) {
+            out.push({
+              code: 'G4_STAGE_PILL_OVERLAP',
+              field: `${a.id || a.className} × ${b.id || b.className}`,
+              msg: `安全区内标签/胶囊发生视觉重叠 (${ix.toFixed(0)}×${iy.toFixed(0)}px): "${a.textContent.trim().slice(0, 14)}" 与 "${b.textContent.trim().slice(0, 14)}"`
+            });
+          }
+        }
       }
 
       // 5. 全部当前可见交互控件（含器材按钮）热区 >= 44×44
@@ -137,7 +169,7 @@ export async function runG4(htmlPath, sharedBrowser) {
       issues.push(makeIssue(c.code, 'G4', c.field, c.msg, '按 controls-and-toast.md 与 layout-and-safe-area.md 修正'));
     }
 
-    // 单独用虚拟时钟验证 Toast 单行、优先级、3秒消失与避让底部按钮 >= 12px
+    // 单独用虚拟时钟验证 Toast 单行、优先级、3秒消失、避让底部按钮 >= 12px 且零布局抖动（safeStage/主体位移 <= 1px）
     const toastAudit = await page.evaluate(() => {
       const problems = [];
       const shell = window.__EXPERIMENT_SHELL__;
@@ -145,8 +177,37 @@ export async function runG4(htmlPath, sharedBrowser) {
       const safeEl = document.getElementById('safeStage');
       const centerEl = document.getElementById('centerControls');
       const barEl = document.getElementById('stageBottomBar');
+      const subjectEl = safeEl.querySelector('[data-tx-subject]');
 
-      // 临时放一个底部按钮以检验 Toast 避让
+      const initBarH = barEl.getBoundingClientRect().height;
+      const initSafeH = safeEl.getBoundingClientRect().height;
+      const initSubjTop = subjectEl ? subjectEl.getBoundingClientRect().top : null;
+
+      // 先验证真实壳层触发 Toast（通过点击无宿主态返回键）与 3 秒自动消失全程不抖动实验台
+      const backBtn = document.getElementById('btnBack');
+      if (backBtn && !backBtn.classList.contains('is-hidden')) {
+        backBtn.click();
+        const midSafeH = safeEl.getBoundingClientRect().height;
+        const midSubjTop = subjectEl ? subjectEl.getBoundingClientRect().top : null;
+        if (Math.abs(midSafeH - initSafeH) > 1 || (initSubjTop !== null && Math.abs(midSubjTop - initSubjTop) > 1)) {
+          problems.push({
+            code: 'G4_STAGE_VERTICAL_JITTER',
+            field: '#safeStage',
+            msg: `壳层弹出 Toast 导致实验安全区/主体发生垂直抖动（safeH: ${initSafeH.toFixed(1)} -> ${midSafeH.toFixed(1)}）`
+          });
+        }
+        shell.clock.advance(3100);
+        const endSafeH = safeEl.getBoundingClientRect().height;
+        if (Math.abs(endSafeH - initSafeH) > 1) {
+          problems.push({
+            code: 'G4_STAGE_VERTICAL_JITTER',
+            field: '#safeStage',
+            msg: `壳层 Toast 消失后实验安全区高度发生跳变（${initSafeH.toFixed(1)} -> ${endSafeH.toFixed(1)}）`
+          });
+        }
+      }
+
+      // 临时放一个底部按钮以检验 Toast 避让（严格不扩大预留槽位高度）
       const had = centerEl.children.length > 0;
       let dummy = null;
       if (!had) {
@@ -156,7 +217,7 @@ export async function runG4(htmlPath, sharedBrowser) {
         centerEl.appendChild(dummy);
       }
 
-      // 用独立 Toast 校验单行 + 优先级 + 3s 虚拟时钟
+      // 用独立 Toast 校验单行 + 优先级 + 3s 虚拟时钟 + 稳态槽位内零撑高
       const mgr = window.TX.createToastManager(toastEl, function () {
         const barW = barEl.clientWidth || 660;
         mgr.updateMaxWidth(barW);
@@ -164,14 +225,11 @@ export async function runG4(htmlPath, sharedBrowser) {
         const tRect = toastEl.classList.contains('is-hidden') ? { width: 0, height: 0 } : toastEl.getBoundingClientRect();
         let gBot = 24;
         let tBot = 24;
-        let h = Math.max(24, gBot + gRect.height + 8);
         if (tRect.height > 0) {
           tBot = gBot + gRect.height + 12;
-          h = Math.max(h, tBot + tRect.height + 8);
         }
         centerEl.style.bottom = gBot + 'px';
         toastEl.style.bottom = tBot + 'px';
-        barEl.style.height = Math.ceil(h) + 'px';
       });
 
       mgr.show({ message: '请先将器材移至指定区域', priority: 'hint', tone: 'info' });
@@ -185,10 +243,14 @@ export async function runG4(htmlPath, sharedBrowser) {
         problems.push({ code: 'G4_TOAST_PREEMPT', field: '#toast', msg: '高优先级反馈未立即替换低优先级提示' });
       }
 
-      // 单行检验：scrollWidth <= clientWidth 且单行高度 <= 40px
+      // 单行检验：scrollWidth <= clientWidth 且单行高度 <= 40px，且在稳态预留槽位内不侵占安全区
       const tRect = toastEl.getBoundingClientRect();
       const gRect = centerEl.getBoundingClientRect();
       const sRect = safeEl.getBoundingClientRect();
+      const curBarH = barEl.getBoundingClientRect().height;
+      if (Math.abs(curBarH - initBarH) > 1 || Math.abs(sRect.height - initSafeH) > 1) {
+        problems.push({ code: 'G4_STAGE_VERTICAL_JITTER', field: '#stageBottomBar', msg: `底部按钮+Toast 并存导致底栏撑高 (${initBarH.toFixed(1)} -> ${curBarH.toFixed(1)}px)` });
+      }
       if (toastEl.scrollWidth > toastEl.clientWidth + 1) {
         problems.push({ code: 'G4_TOAST_OVERFLOW', field: '#toast', msg: `Toast 文字溢出 (${toastEl.scrollWidth} > ${toastEl.clientWidth})` });
       }
@@ -212,6 +274,19 @@ export async function runG4(htmlPath, sharedBrowser) {
       if (!toastEl.classList.contains('is-hidden')) {
         problems.push({ code: 'G4_TOAST_STUCK', field: '#toast', msg: 'Toast 超过 3 秒未自动消失或发生了非法补播' });
       }
+
+      // 校验 clearHint 只清低优先级 hint，不清高优先级 feedback
+      mgr.show({ message: '引导提示', priority: 'hint', tone: 'info' });
+      mgr.clearHint();
+      if (!toastEl.classList.contains('is-hidden')) {
+        problems.push({ code: 'G4_TOAST_CLEAR_HINT', field: '#toast', msg: 'clearHint 未能清除低优先级引导提示' });
+      }
+      mgr.show({ message: '重要反馈不可被误清', priority: 'feedback', tone: 'danger' });
+      mgr.clearHint();
+      if (toastEl.classList.contains('is-hidden')) {
+        problems.push({ code: 'G4_TOAST_CLEAR_FEEDBACK', field: '#toast', msg: 'clearHint 误清了高优先级反馈' });
+      }
+      mgr.clear();
 
       if (dummy) centerEl.removeChild(dummy);
       return problems;

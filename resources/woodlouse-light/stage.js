@@ -20,7 +20,6 @@
   var natureBedEl = null;
   var natureCanvas = null;
   var qaBannerEl = null;
-  var acclimatePillEl = null;
 
   var acclimateTimer = 0;
   var animRaf = 0;
@@ -434,19 +433,29 @@
 
   function layoutScene(vp) {
     var w = (vp && vp.safeRect && vp.safeRect.width) ? vp.safeRect.width : (sceneEl.clientWidth || 660);
-    var h = (vp && vp.safeRect && vp.safeRect.height) ? vp.safeRect.height : (sceneEl.clientHeight || 380);
+    var h = (vp && vp.safeRect && vp.safeRect.height) ? vp.safeRect.height : (sceneEl.clientHeight || 344);
     var midX = Math.round(w / 2);
-    var maxTrayY = Math.max(8, h - 260);
-    var trayY = Math.max(8, Math.min(maxTrayY, Math.round(h * 0.50 - 128)));
+    var trayY;
+
+    if (state.taskId === 'observe-record') {
+      // 任务 3 无上方光照条，底部需给随动观察计数标签留足 36px 呼吸空间
+      trayY = Math.max(28, Math.min(Math.max(28, h - 296), Math.round((h - 14) / 2 - 128)));
+    } else if (state.taskId === 'prepare-env' || state.taskId === 'place-woodlice') {
+      // 任务 1/2 顶部给自然光照标签预留 56px 净空，杜绝触顶挤压与重叠
+      trayY = Math.max(56, Math.min(Math.max(56, h - 262), Math.round((h + 44) / 2 - 128)));
+    } else {
+      trayY = Math.max(24, Math.min(Math.max(24, h - 262), Math.round(h * 0.50 - 128)));
+    }
 
     if (state.taskId === 'analyze-release') {
       if (!state.qaSolved) {
         var pairStart = Math.max(8, Math.round((w - 600) / 2));
+        var qaTrayTop = Math.max(48, Math.min(Math.max(48, h - 262), Math.round((h + 36) / 2 - 128)));
         chartCardEl.style.left = pairStart + 'px';
-        chartCardEl.style.top = Math.max(54, Math.round(h * 0.55 - 98)) + 'px';
+        chartCardEl.style.top = Math.max(54, Math.min(Math.max(54, h - 204), Math.round(qaTrayTop + 30))) + 'px';
         if (!trayEl.classList.contains('is-dragging')) {
           trayEl.style.left = (pairStart + 264) + 'px';
-          trayEl.style.top = Math.max(44, Math.round(h * 0.55 - 128)) + 'px';
+          trayEl.style.top = qaTrayTop + 'px';
         }
       } else {
         var relStart = Math.max(12, Math.round((w - 570) / 2));
@@ -455,7 +464,7 @@
           trayEl.style.top = trayY + 'px';
         }
         natureBedEl.style.left = (relStart + 356) + 'px';
-        natureBedEl.style.top = Math.max(46, Math.round(h * 0.52 - 112)) + 'px';
+        natureBedEl.style.top = Math.max(24, Math.min(Math.max(24, h - 230), Math.round(trayY + 16))) + 'px';
       }
     } else {
       if (!trayEl.classList.contains('is-dragging')) {
@@ -465,25 +474,26 @@
     }
 
     var trayLeft = parseFloat(trayEl.style.left) || Math.round(midX - 168);
+    var curTrayTop = parseFloat(trayEl.style.top) || trayY;
     lightBeamEl.style.left = Math.round(trayLeft + 24) + 'px';
-    lightBeamEl.style.top = Math.max(4, Math.round(trayY - 50)) + 'px';
+    lightBeamEl.style.top = Math.max(6, Math.round(curTrayTop - 50)) + 'px';
 
     if (!soilBagEl.classList.contains('is-dragging')) {
       soilBagEl.style.left = Math.max(14, Math.round(trayLeft - 124)) + 'px';
-      soilBagEl.style.top = Math.max(16, Math.min(Math.max(16, h - 130), Math.round(trayY + 62))) + 'px';
+      soilBagEl.style.top = Math.max(16, Math.min(Math.max(16, h - 130), Math.round(curTrayTop + 62))) + 'px';
     }
     if (!blackBoardEl.classList.contains('is-dragging')) {
       blackBoardEl.style.left = Math.min(w - 126, Math.round(trayLeft + 350)) + 'px';
-      blackBoardEl.style.top = Math.max(10, Math.min(Math.max(10, h - 224), Math.round(trayY + 12))) + 'px';
+      blackBoardEl.style.top = Math.max(10, Math.min(Math.max(10, h - 224), Math.round(curTrayTop + 12))) + 'px';
     }
     if (!glassPlateEl.classList.contains('is-dragging')) {
       glassPlateEl.style.left = Math.min(w - 126, Math.round(trayLeft + 350)) + 'px';
-      glassPlateEl.style.top = Math.max(122, Math.min(Math.max(122, h - 108), Math.round(trayY + 132))) + 'px';
+      glassPlateEl.style.top = Math.max(122, Math.min(Math.max(122, h - 108), Math.round(curTrayTop + 132))) + 'px';
     }
 
     if (!dishEl.classList.contains('is-dragging')) {
       dishEl.style.left = Math.max(12, Math.round(trayLeft - 130)) + 'px';
-      dishEl.style.top = Math.max(16, Math.min(Math.max(16, h - 142), Math.round(trayY + 56))) + 'px';
+      dishEl.style.top = Math.max(16, Math.min(Math.max(16, h - 142), Math.round(curTrayTop + 56))) + 'px';
     }
   }
 
@@ -615,7 +625,6 @@
     setVisible(chartCardEl, tid === 'analyze-release' && !state.qaSolved);
     setVisible(natureBedEl, tid === 'analyze-release' && state.qaSolved);
     setVisible(qaBannerEl, tid === 'analyze-release' && !state.qaSolved);
-    setVisible(acclimatePillEl, tid === 'place-woodlice' && state.acclimating);
 
     if (tid === 'analyze-release' && state.qaSolved && !state.released) {
       trayEl.classList.add('is-drag-ready');
@@ -856,13 +865,6 @@
       qaBannerEl.textContent = '探究思考：为什么要放入 10 只鼠妇并计算 3 次观测的平均值？';
       sceneEl.appendChild(qaBannerEl);
 
-      // 任务 2 静置提示条
-      acclimatePillEl = document.createElement('div');
-      acclimatePillEl.id = 'wlAcclimatePill';
-      acclimatePillEl.className = 'wl-acclimate-pill is-hidden';
-      acclimatePillEl.textContent = '正在静置适应（模拟 2 分钟），避免受惊影响结果...';
-      sceneEl.appendChild(acclimatePillEl);
-
       // 注册统一拖拽器
       api.registerDraggable({
         id: 'soil-bag',
@@ -964,6 +966,7 @@
         state.acclimating = true;
         api.reportDirty(true);
         updateTask2Panel();
+        api.toast({ message: '正在静置适应（模拟 2 分钟），避免受惊影响结果', priority: 'feedback', tone: 'info' });
         renderStepView();
         var calmShift = clonePoses(POSE_CENTER);
         for (var i = 0; i < calmShift.length; i++) {

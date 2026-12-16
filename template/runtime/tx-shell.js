@@ -303,7 +303,9 @@
       };
     }
 
-    // 同步底部信息区（只对当前可见控件做避让，绝不为隐藏控件占位）
+    // 同步底部信息区（先留稳态 120px 槽位再定安全区，兼容按钮/探究胶囊 + 12px 间距 + Toast，确保零布局抖动；仅极端超高内容按需扩容）
+    var RESERVED_BOTTOM_HEIGHT = 120;
+
     function updateFooter() {
       var barW = stageBottomBar.clientWidth || stageCard.clientWidth || 660;
       toastManager.updateMaxWidth(barW);
@@ -321,7 +323,7 @@
 
       var groupBottom = margin;
       var toastBottom = margin;
-      var height = margin;
+      var height = RESERVED_BOTTOM_HEIGHT;
       var leftOfFlow = barW - rightMargin - flowRect.width;
 
       function collidesFlow(w) {
@@ -336,7 +338,7 @@
         if (collidesFlow(groupRect.width)) {
           groupBottom = rightMargin + flowRect.height + 6 + gap;
         }
-        height = Math.max(height, groupBottom + groupRect.height + 8);
+        height = Math.max(height, groupBottom + groupRect.height + 4);
       }
 
       if (toastVisible) {
@@ -346,7 +348,7 @@
         if (groupVisible) {
           toastBottom = Math.max(toastBottom, groupBottom + groupRect.height + gap);
         }
-        height = Math.max(height, toastBottom + toastRect.height + 8);
+        height = Math.max(height, toastBottom + toastRect.height + 2);
       }
 
       centerControls.style.bottom = groupBottom + 'px';
@@ -465,6 +467,7 @@
       },
       onDropAccepted: function (dragId, targetId) {
         guideManager.notifyActivity();
+        toastManager.clearHint();
         if (typeof stageHooks.onDropAccepted === 'function') {
           invokeStageBoundary(function () {
             stageHooks.onDropAccepted(dragId, targetId);
@@ -1563,6 +1566,7 @@
             btn.addEventListener('click', function () {
               if (btn.disabled || isModalOpen()) return;
               guideManager.notifyActivity();
+              toastManager.clearHint();
               if (tog.trackKind === 'principle') {
                 api.trackPrincipleAnnotation();
               }
@@ -1614,6 +1618,7 @@
             btn.addEventListener('click', function () {
               if (btn.disabled || isModalOpen()) return;
               guideManager.notifyActivity();
+              toastManager.clearHint();
               if (typeof stageHooks.onActionClick === 'function') {
                 invokeStageBoundary(function () {
                   stageHooks.onActionClick(act.id);
@@ -1796,6 +1801,7 @@
               btn.addEventListener('click', function () {
                 if (btn.disabled || isModalOpen()) return;
                 guideManager.notifyActivity();
+                toastManager.clearHint();
                 for (var k = 0; k < buttons.length; k++) {
                   buttons[k].classList.remove('is-selected');
                   buttons[k].setAttribute('aria-pressed', 'false');

@@ -887,11 +887,11 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   transform: translate(-999px, -999px);
 }
 
-/* 下方信息区（高度由可见控件动态计算，不为隐藏控件占位） */
+/* 下方信息区（按“先留信息区再定安全区”恒定预留 120px 稳态槽位，兼容 44px 按钮/50px 胶囊控件 + 12px 间距 + 32px Toast，杜绝抖动） */
 .stage-bottom-bar {
   position: relative;
   flex: 0 0 auto;
-  height: 24px;
+  height: 120px;
   z-index: 10;
 }
 
@@ -1004,25 +1004,47 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   color: var(--system-gray-disabled);
 }
 
-/* 单行 Toast（严禁折行、严禁省略号截断、自动避让底部按钮） */
+/* 单行 Toast（严禁折行、严禁省略号截断、高对比度实体胶囊、自动避让底部按钮且零布局抖动） */
 .toast {
   position: absolute;
   left: 50%;
   bottom: 24px;
   transform: translateX(-50%);
-  padding: 7px 14px;
+  padding: 6px 14px;
   border-radius: var(--radius-pill);
-  background: var(--system-gray-6);
-  border: 1px solid var(--system-gray-divider);
-  box-shadow: 0 6px 18px rgba(11, 18, 36, 0.10);
-  color: var(--system-gray-1);
+  background: #FFFFFF;
+  border: 1px solid rgba(60, 148, 255, 0.36);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(60, 148, 255, 0.10);
+  color: rgba(11, 18, 36, 0.90);
   font-size: var(--text-xs);
   line-height: 18px;
+  font-weight: var(--font-weight-medium);
   white-space: nowrap;
   display: flex;
   align-items: center;
   pointer-events: none;
   z-index: 15;
+}
+
+.toast.tone-success {
+  background: #F0FDF8;
+  border-color: rgba(12, 204, 140, 0.48);
+  color: #066343;
+  box-shadow: 0 6px 18px rgba(12, 204, 140, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.toast.tone-warning {
+  background: #FFFBF0;
+  border-color: rgba(255, 161, 0, 0.48);
+  color: #9A5500;
+  box-shadow: 0 6px 18px rgba(255, 161, 0, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.toast.tone-danger {
+  background: #FFF5F5;
+  border-color: rgba(252, 81, 85, 0.48);
+  color: #B91C1C;
+  box-shadow: 0 6px 18px rgba(252, 81, 85, 0.14), 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
 .toast-icon {
@@ -1392,10 +1414,11 @@ body.using-keyboard .btn-reset-exp:not(:disabled):focus {
   }
 }
 
-/* 减少动态效果双轨支持 */
+/* 减少动态效果双轨支持（transition-duration 必须为 0s，避免给原本无过渡的 left/top 强加 1ms 幻影延迟导致定位竞态） */
 html.is-reduced-motion *,
 html.is-reduced-motion *::before,
 html.is-reduced-motion *::after {
-  transition-duration: 1ms !important;
-  animation-duration: 1ms !important;
+  transition-duration: 0s !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
 }

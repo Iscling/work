@@ -229,7 +229,7 @@
 
 .wl-qa-banner {
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: 50%;
   transform: translateX(-50%);
   max-width: 92%;
@@ -244,23 +244,6 @@
   color: rgba(11, 18, 36, 0.90);
   white-space: nowrap;
   z-index: 11;
-}
-
-.wl-acclimate-pill {
-  position: absolute;
-  left: 50%;
-  top: 10px;
-  transform: translateX(-50%);
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: rgba(60, 148, 255, 0.12);
-  color: #1F6FD6;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 700;
-  white-space: nowrap;
-  z-index: 11;
-  pointer-events: none;
 }
 
 .wl-zone-label-bar {

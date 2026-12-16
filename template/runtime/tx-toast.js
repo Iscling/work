@@ -86,6 +86,12 @@
       el.style.maxWidth = maxW + 'px';
     }
 
+    function clearHint() {
+      if (visible && activePriority <= 1) {
+        clear();
+      }
+    }
+
     function getState() {
       return {
         visible: visible,
@@ -98,6 +104,7 @@
     return {
       show: show,
       clear: clear,
+      clearHint: clearHint,
       updateMaxWidth: updateMaxWidth,
       getState: getState
     };

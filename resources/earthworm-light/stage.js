@@ -689,6 +689,16 @@
       : (curBoxLeft + 46 + 145 + 4);
     lightBeamEl.style.left = Math.round(lightSideLeft) + 'px';
     lightBeamEl.style.top = Math.max(4, Math.round(curBoxTop - 44)) + 'px';
+    // 顶部轮次/计时胶囊始终停靠在阴暗端一侧，确保与明亮端光照标签永不横向碰撞
+    if (topStatusEl) {
+      if (sides.lightSide === 'left') {
+        topStatusEl.style.left = 'auto';
+        topStatusEl.style.right = '16px';
+      } else {
+        topStatusEl.style.right = 'auto';
+        topStatusEl.style.left = '16px';
+      }
+    }
 
     if (!dishEl.classList.contains('is-dragging')) {
       dishEl.style.left = Math.max(10, Math.round(curBoxLeft - 114)) + 'px';
