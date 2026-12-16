@@ -1,0 +1,180 @@
+{
+  "meta": {
+    "id": "stem-transport",
+    "experimentType": "task-experiment",
+    "title": "茎的作用",
+    "subtitle": "利用红墨水示踪与切面解剖，探究植物茎内部的结构与水分运输规律。",
+    "subject": "primary-science",
+    "gradeBand": "primary-3-6",
+    "textbookRef": "教科版小学科学四年级下册（第一单元 第4课 茎和叶）；兼容苏教版、大象社版三年级下册",
+    "learningGoal": "通过配制红墨水浸泡带叶芹菜并横切、纵切观察切面，自主记录现象并依据证据归纳植物茎自下而上运输水分的作用。",
+    "coreQuestion": "植物的茎是怎样把水分运送到叶的？",
+    "variables": {
+      "independent": "在清水中滴加红墨水作为示踪液，并与浸泡前新鲜芹菜对比",
+      "dependent": "静置 15 分钟后叶柄与叶脉的颜色变化，以及茎横切面与纵切面的染色分布",
+      "controlled": [
+        "选用生长健壮、叶片完整的同株新鲜带叶芹菜",
+        "浸泡前将芹菜茎底端斜切露出新鲜切口",
+        "保持室温通风一致并静置 15 分钟"
+      ]
+    },
+    "resetMode": "experiment",
+    "hierarchyMode": "single",
+    "visualMode": "photorealistic",
+    "showBackButton": true
+  },
+  "equipmentAssets": [
+    {
+      "id": "beaker-250ml",
+      "name": "250 mL 高硼硅玻璃烧杯",
+      "spec": "透明高硼硅玻璃直筒容器，带 V 型倾倒嘴与清晰白色容积刻度线",
+      "asset": "beaker-250ml.webp",
+      "perspective": "front"
+    },
+    {
+      "id": "red-ink-bottle",
+      "name": "红墨水实验室试剂滴瓶",
+      "spec": "实验室玻璃滴瓶，内盛深红色墨水且液位清晰可见，具螺纹瓶口与稳固瓶身",
+      "asset": "red-ink-bottle.webp",
+      "perspective": "front"
+    },
+    {
+      "id": "dropper",
+      "name": "玻璃胶头滴管",
+      "spec": "红色橡胶吸头配透明细长玻璃管与微细尖嘴，管内吸有红墨水示踪液",
+      "asset": "dropper.webp",
+      "perspective": "front"
+    },
+    {
+      "id": "glass-rod",
+      "name": "实验室玻璃搅拌棒",
+      "spec": "透明实心高硼硅玻璃棒，两端经防火圆滑抛光处理",
+      "asset": "glass-rod.webp",
+      "perspective": "front"
+    },
+    {
+      "id": "celery-stalk",
+      "name": "新鲜带叶芹菜茎标本",
+      "spec": "带清晰叶柄纵肋、翠绿叶片脉络与新鲜斜切底端切口的芹菜标本",
+      "asset": "celery-stalk.webp",
+      "perspective": "front"
+    },
+    {
+      "id": "dissection-tray",
+      "name": "白色陶瓷实验解剖盘",
+      "spec": "实验室浅口矩形白色哑光陶瓷托盘，带规整倒角边沿与平整内腔底面",
+      "asset": "dissection-tray.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "scalpel",
+      "name": "不锈钢实验室解剖刀",
+      "spec": "不锈钢防滑纹理金属刀柄配锐利手术刀片，实验室规范解剖器材",
+      "asset": "scalpel.webp",
+      "perspective": "top-down"
+    },
+    {
+      "id": "celery-cross",
+      "name": "染色后芹菜茎横切面标本",
+      "spec": "月牙形嫩绿芹菜茎横断面，外弧边缘整齐分布一圈清晰的红墨水染色小点",
+      "asset": "celery-cross.webp",
+      "perspective": "micro"
+    },
+    {
+      "id": "celery-long",
+      "name": "染色后芹菜茎纵切面标本",
+      "spec": "纵向剖开的淡绿芹菜茎段，内部可见数条连续平行的红墨水染色细线",
+      "asset": "celery-long.webp",
+      "perspective": "micro"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "prepare-ink",
+      "title": "配制红墨水",
+      "description": "拖胶头滴管向清水烧杯滴入 3 滴红墨水，再用玻璃棒充分搅拌均匀。",
+      "infoBlock": {
+        "title": "配液进度核查",
+        "mode": "kv",
+        "items": [
+          { "label": "烧杯清水", "value": "150 mL（已备好）", "tone": "success" },
+          { "label": "红墨水", "value": "0 / 3 滴（待滴加）", "tone": "blue" },
+          { "label": "溶液状态", "value": "待搅拌均匀", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "beaker-250ml"
+      }
+    },
+    {
+      "id": "predict-soak",
+      "title": "猜想并浸泡",
+      "description": "先猜想芹菜浸泡后的变化，再将带叶芹菜放入红墨水烧杯并静置 15 分钟。",
+      "infoBlock": {
+        "title": "浸泡观察记录",
+        "mode": "kv",
+        "items": [
+          { "label": "我的猜想", "value": "待选择", "tone": "blue" },
+          { "label": "芹菜放置", "value": "待放入烧杯", "tone": "default" },
+          { "label": "静置时长", "value": "0 分钟", "tone": "default" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "beaker-250ml"
+      }
+    },
+    {
+      "id": "cut-observe",
+      "title": "切开看内部",
+      "description": "沿安全标线横切和纵切芹菜茎，点击切面自主标记看到的红色变化。",
+      "tableBlock": {
+        "title": "芹菜茎观察记录表",
+        "columns": [
+          { "key": "part", "label": "观察部位" },
+          { "key": "finding", "label": "我的发现", "align": "right" }
+        ],
+        "rows": [
+          { "part": "叶柄与叶脉", "finding": "隐约出现淡红色" },
+          { "part": "茎的横切面", "finding": "待切开观察" },
+          { "part": "茎的纵切面", "finding": "待切开观察" }
+        ]
+      },
+      "interaction": {
+        "kind": "equipment-drag",
+        "target": "dissection-tray"
+      }
+    },
+    {
+      "id": "analyze-conclude",
+      "title": "归纳茎的作用",
+      "description": "结合观察记录表中的横切面与纵切面证据，选择最合理的科学解释。",
+      "tableBlock": {
+        "title": "芹菜茎观察记录表",
+        "columns": [
+          { "key": "part", "label": "观察部位" },
+          { "key": "finding", "label": "我的发现", "align": "right" }
+        ],
+        "rows": [
+          { "part": "叶柄与叶脉", "finding": "隐约出现淡红色" },
+          { "part": "茎的横切面", "finding": "可见一圈小红点" },
+          { "part": "茎的纵切面", "finding": "可见连续红细线" }
+        ]
+      },
+      "interaction": {
+        "kind": "qa"
+      }
+    }
+  ],
+  "summary": {
+    "title": "茎的作用 · 实验报告",
+    "coreConclusion": "在有水分供应且输导结构通畅的条件下，植物的茎能自下而上将水分运输到叶等部位。",
+    "report": {
+      "purpose": "通过红墨水示踪浸泡与横、纵切解剖，观察并验证植物茎内部运输水分的路径。",
+      "phenomenon": "静置 15 分钟后芹菜叶柄及叶脉微红；横切面外弧可见多个小红点，纵切面可见连续平行的红色细线。",
+      "conclusion": "实验记录显示，染色痕迹贯穿茎的内部而非仅在表皮，说明许多陆生植物的茎内通常分布着细小管状导管，可将水分向上输送。",
+      "cautions": "浸泡前宜将芹菜底端新鲜斜切，且红墨水须搅拌均匀便于显色；使用解剖刀切茎须在师长指导下远离手指平稳操作。"
+    }
+  }
+}

@@ -1,0 +1,367 @@
+/* stem-transport 写实棚拍舞台样式（纯白通透背景，Chromium 94 安全基线，字号 >= 12px，交互热区 >= 44px） */
+.st-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+/* 顶部时间尺度状态胶囊（步骤 2 静置计时显性标示，靠右放置避免与器材冲突） */
+.st-timer-wrap {
+  position: absolute;
+  top: 6px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.st-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #FFF9EB;
+  border: 1px solid rgba(255, 161, 0, 0.36);
+  color: #B86B00;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.st-timer-pill.is-running {
+  background: #FFF3D1;
+  border-color: rgba(245, 158, 11, 0.56);
+}
+
+.st-timer-pill.is-done {
+  background: #F0FDF8;
+  border-color: rgba(12, 204, 140, 0.44);
+  color: #066343;
+}
+
+/* 通用器材容器（热区 >= 44x44，禁止 HTML5 拖拽与默认选区） */
+.st-equip {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  touch-action: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.st-equip.is-draggable {
+  cursor: grab;
+}
+
+.st-equip.is-clickable {
+  cursor: pointer;
+}
+
+.st-equip.is-dragging {
+  z-index: 24;
+  cursor: grabbing;
+}
+
+.st-equip.is-selected-drag {
+  outline: 2px dashed #3C94FF;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.st-prop-img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.st-prop-tag {
+  margin-top: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(247, 251, 255, 0.96);
+  border: 1px solid rgba(11, 18, 36, 0.12);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.80);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* === 步骤 1–2：实验室台面正视器材（front 视角） === */
+.st-ink-bottle {
+  width: 96px;
+  height: 154px;
+  z-index: 6;
+}
+
+.st-ink-bottle .st-prop-img {
+  width: 78px;
+  height: 124px;
+}
+
+.st-dropper {
+  width: 68px;
+  height: 166px;
+  z-index: 12;
+}
+
+.st-dropper .st-prop-img {
+  width: 30px;
+  height: 136px;
+}
+
+/* 主体 250 mL 烧杯复合体（包含内层液面/芹菜动画 Canvas 与表层高硼硅玻璃折射层） */
+.st-beaker {
+  width: 196px;
+  height: 294px;
+  z-index: 8;
+}
+
+.st-beaker-stage {
+  position: relative;
+  width: 196px;
+  height: 266px;
+  pointer-events: none;
+}
+
+.st-beaker-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 196px;
+  height: 266px;
+  display: block;
+  pointer-events: none;
+}
+
+.st-beaker-glass {
+  position: absolute;
+  left: 16px;
+  bottom: 2px;
+  width: 164px;
+  height: 214px;
+  object-fit: contain;
+  opacity: 0.90;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.st-glass-rod {
+  width: 88px;
+  height: 186px;
+  z-index: 11;
+}
+
+.st-glass-rod .st-prop-img {
+  width: 56px;
+  height: 156px;
+}
+
+.st-celery {
+  width: 144px;
+  height: 254px;
+  z-index: 12;
+}
+
+.st-celery .st-prop-img {
+  width: 128px;
+  height: 224px;
+}
+
+/* 步骤 2「前后对比」参照卡（浸泡前新鲜芹菜 0 分钟） */
+.st-compare-card {
+  position: absolute;
+  width: 196px;
+  height: 274px;
+  z-index: 7;
+  background: #F8FBFF;
+  border: 1px solid rgba(60, 148, 255, 0.22);
+  border-radius: 14px;
+  padding: 10px 10px 8px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.st-compare-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.78);
+  white-space: nowrap;
+}
+
+.st-compare-img {
+  width: 124px;
+  height: 204px;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.st-compare-note {
+  font-size: 12px;
+  line-height: 16px;
+  color: rgba(11, 18, 36, 0.62);
+  white-space: nowrap;
+}
+
+/* === 步骤 3A：白色陶瓷解剖盘 + 不锈钢解剖刀（top-down 视角） === */
+.st-tray {
+  width: 344px;
+  height: 278px;
+  z-index: 6;
+}
+
+.st-tray-frame {
+  position: relative;
+  width: 344px;
+  height: 250px;
+}
+
+.st-tray-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 344px;
+  height: 250px;
+  object-fit: contain;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.st-tray-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 344px;
+  height: 250px;
+  display: block;
+  pointer-events: none;
+}
+
+.st-scalpel {
+  width: 174px;
+  height: 76px;
+  z-index: 14;
+}
+
+.st-scalpel .st-prop-img {
+  width: 164px;
+  height: 36px;
+}
+
+/* === 步骤 3B & 4：横切面与纵切面双微距观察板（micro 视角） === */
+.st-micro-board {
+  position: absolute;
+  width: 588px;
+  height: 274px;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  justify-content: space-between;
+  z-index: 8;
+}
+
+.st-section-card {
+  position: relative;
+  width: 284px;
+  height: 274px;
+  background: #FFFFFF;
+  border: 1px solid rgba(11, 18, 36, 0.10);
+  border-radius: 14px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  padding: 10px 12px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.st-section-card.is-active {
+  border-color: rgba(60, 148, 255, 0.56);
+  box-shadow: 0 6px 18px rgba(60, 148, 255, 0.10);
+}
+
+.st-section-card.is-done {
+  border-color: rgba(12, 204, 140, 0.52);
+  background: #FCFFFD;
+}
+
+.st-section-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.st-section-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: rgba(11, 18, 36, 0.88);
+}
+
+.st-section-status {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(60, 148, 255, 0.10);
+  color: #1F6FD6;
+  white-space: nowrap;
+}
+
+.st-section-card.is-done .st-section-status {
+  background: rgba(12, 204, 140, 0.14);
+  color: #066343;
+}
+
+.st-section-stage {
+  position: relative;
+  width: 256px;
+  height: 190px;
+  border-radius: 10px;
+  background: #FAFBFD;
+  border: 1px solid rgba(11, 18, 36, 0.06);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.st-section-canvas {
+  width: 256px;
+  height: 190px;
+  display: block;
+}
+
+.st-section-foot {
+  width: 100%;
+  font-size: 12px;
+  line-height: 16px;
+  color: rgba(11, 18, 36, 0.62);
+  text-align: center;
+  white-space: nowrap;
+}
