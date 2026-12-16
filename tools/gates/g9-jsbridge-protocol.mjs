@@ -229,6 +229,16 @@ export async function runG9(htmlPath, sharedBrowser, expIdOpt) {
     if (/\bfun-bridge\b|\bFunBridge\b/.test(cleanJs)) {
       issues.push(makeIssue('G9_LEGACY_BRIDGE', 'G9', sc.id, '禁止残留旧趣味 Bridge 引用或降级逻辑', '仅对接 ExperimentHost v1.0'));
     }
+    const unknownHostApi = cleanJs.match(/\bExperimentHost\s*(?:\?\.)?\s*\.\s*(?!apiVersion\b|getContext\b|trackEvent\b|notifyReady\b|notifyError\b|requestClose\b|onBeforeClose\b)([A-Za-z_$][\w$]*)/);
+    if (unknownHostApi) {
+      issues.push(makeIssue(
+        'G9_BRIDGE_UNKNOWN_API',
+        'G9',
+        sc.id,
+        `发现非 v1 六项 API 调用: ExperimentHost.${unknownHostApi[1]}（违反协议 §8 与 MEDIA-08，严禁私造音频或前后台桥方法）`,
+        '仅允许使用 v1 六项固定 API，音频交由标准 H5 媒体能力与 api.registerMedia 管理'
+      ));
+    }
     if (sc.id === 'tx-stage-script') {
       if (/\.getContext\s*\(\s*['"](?:2d|webgl|webgl2|bitmaprenderer)['"]/i.test(cleanJs)) {
         issues.push(makeIssue('G9_RAW_CANVAS_CTX', 'G9', sc.id, '舞台脚本存在裸调 canvas.getContext()，绕过运行期故障边界', '统一改用 api.renderCanvas2d(canvasEl, drawFn)'));

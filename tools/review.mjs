@@ -196,9 +196,17 @@ export function writeOneClickReviewReport(expId, acceptanceReport, runtimeAudit,
 
   lines.push('## 5. 人工/真机终核提醒（本地 Chromium 无法替代）');
   lines.push('');
+  const stageJsPath = resolve(ROOT_DIR, 'resources', expId, 'stage.js');
+  const stageJsText = existsSync(stageJsPath) ? readFileSync(stageJsPath, 'utf8') : '';
+  const hasStageAudio = /<audio\b|\bnew\s+Audio\s*\(|\bAudioContext\b|\bwebkitAudioContext\b|\bregisterMedia\s*\(/.test(stageJsText);
   lines.push('- [ ] **一屏视觉抽检**：打开 `ux-review-sheet.png`，目视确认各中间态无遮挡、无文字挤压、无按钮/光照条/胶囊视觉突兀。');
   lines.push('- [ ] **真机字体与触控**：在目标学习机 WebView 上确认 `HYZhengYuan` 真实渲染宽度、单行不折行与拖放跟手度。');
   lines.push('- [ ] **教研与素材终审**：结合 `pedagogy-review.md` 与 `assets-review-sheet.png` 完成教研 10 项红线人工签核。');
+  if (hasStageAudio) {
+    lines.push('- [ ] **音频与媒体验收（协议 §8 · `MEDIA-01..08`）**：当前实验包含音频能力，须按 `specs/jsbridge/媒体验收场景.json` 在真机核验听音、切后台/熄屏静音、返回不误播、`requestClose` 保留现场、`onBeforeClose` 清理与解码失败降级。');
+  } else {
+    lines.push('- [ ] **音频与媒体验收（协议 §8 · `MEDIA-01..08`）**：资产自身音频场景标记为 **不适用**（当前实验无音频）；宿主 WebView 切后台/熄屏/销毁静音控制仍须在真机以协议 Demo 单独验收（`MEDIA-02` / `MEDIA-05`，见 `specs/jsbridge/媒体验收场景.json`）。');
+  }
   if (Array.isArray(acc.reviewItems) && acc.reviewItems.length > 0) {
     lines.push('');
     lines.push('### 本次自动检测出的人审线索');

@@ -491,10 +491,94 @@
         guideManager.notifyActivity();
       }, true);
     }
+    // === 标准 H5 媒体生命周期托管（遵循协议 §8 / MEDIA-03/04/06/07，绝不走 Bridge 音频命令） ===
+    var managedMedia = [];
+
+    function registerMedia(mediaOrCtrl, opts) {
+      if (!mediaOrCtrl) return function () {};
+      var entry = {
+        target: mediaOrCtrl,
+        pauseOnHidden: !(opts && opts.pauseOnHidden === false)
+      };
+      managedMedia.push(entry);
+      return function () {
+        var idx = managedMedia.indexOf(entry);
+        if (idx >= 0) managedMedia.splice(idx, 1);
+      };
+    }
+
+    function pauseAllManagedMedia(forClose) {
+      var handled = [];
+      for (var i = 0; i < managedMedia.length; i++) {
+        var item = managedMedia[i];
+        var t = item && item.target;
+        if (!t) continue;
+        handled.push(t);
+        if (forClose) {
+          if (typeof t.cleanup === 'function') {
+            try { t.cleanup(); } catch (e) {}
+          } else {
+            try { if (typeof t.pause === 'function') t.pause(); } catch (e) {}
+            try { if (typeof t.currentTime === 'number') t.currentTime = 0; } catch (e) {}
+          }
+        } else if (item.pauseOnHidden) {
+          try {
+            if (typeof t.pause === 'function' && (t.paused === undefined || !t.paused)) {
+              t.pause();
+            }
+          } catch (e) {}
+        }
+      }
+      // 同步覆盖挂载在 appShell 内的原生 <audio>/<video> 元素（未显式 registerMedia 时也兜底托管）
+      var domMedia = appShell ? appShell.querySelectorAll('audio, video') : [];
+      for (var d = 0; d < domMedia.length; d++) {
+        var el = domMedia[d];
+        if (handled.indexOf(el) >= 0) continue;
+        if (forClose) {
+          try { el.pause(); } catch (e) {}
+          try { el.currentTime = 0; } catch (e) {}
+        } else if (!el.paused) {
+          try { el.pause(); } catch (e) {}
+        }
+      }
+    }
+
+    function safePlayMedia(mediaEl, onError) {
+      if (!mediaEl || typeof mediaEl.play !== 'function') {
+        if (typeof onError === 'function') {
+          try { onError(new Error('Invalid media element')); } catch (e) {}
+        }
+        return Promise.resolve(false);
+      }
+      try {
+        var ret = mediaEl.play();
+        if (ret && typeof ret.then === 'function') {
+          return ret.then(
+            function () { return true; },
+            function (err) {
+              // 可选音频播放被拒或解码失败仅局部降级，绝不误报 runtime_fatal（协议 §8.2 MEDIA-07）
+              if (typeof onError === 'function') {
+                try { onError(err); } catch (e) {}
+              }
+              return false;
+            }
+          );
+        }
+        return Promise.resolve(true);
+      } catch (err) {
+        if (typeof onError === 'function') {
+          try { onError(err); } catch (e) {}
+        }
+        return Promise.resolve(false);
+      }
+    }
+
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) {
         guideManager.cancel();
+        pauseAllManagedMedia(false);
       } else {
+        // 返回前台绝不自动恢复已暂停/停止的音频，避免误播或叠加音轨（协议 §8.2 MEDIA-03/06）
         guideManager.notifyActivity();
       }
     });
@@ -1206,9 +1290,13 @@
       });
     }
 
-    // 宿主关闭页面前同步交出一次 FT64773414（仅限实验进行中退出；结果报告页/已完成态及报错态绝不误报 414，也不伪造 413）
+    // 宿主关闭页面前：先同步清理自身媒体与舞台收尾钩子（协议 §8.2 MEDIA-04），再同步交出一次 FT64773414（结果报告页/已完成态及报错态绝不误报 414，也不伪造 413）
     if (bridge && typeof bridge.onWillClose === 'function') {
       bridge.onWillClose(function () {
+        pauseAllManagedMedia(true);
+        if (typeof stageHooks.onBeforeClose === 'function') {
+          try { stageHooks.onBeforeClose(); } catch (e) {}
+        }
         if (!stageMounted || allCompleted) return;
         if (typeof bridge.hasError === 'function' && bridge.hasError()) return;
         bridgeTrack('FT64773414', {
@@ -2191,6 +2279,8 @@
       },
 
       bridge: bridge,
+      registerMedia: registerMedia,
+      safePlayMedia: safePlayMedia,
       runBoundary: invokeStageBoundary,
       renderCanvas2d: renderCanvas2d,
       loadAssetImage: function (name, onReady, onError) {

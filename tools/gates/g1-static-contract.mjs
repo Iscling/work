@@ -160,6 +160,16 @@ export function runG1(htmlPath, opts = {}) {
     if (/\bfun-bridge\b|\bFunBridge\b/.test(cleanJs)) {
       issues.push(makeIssue('G1_LEGACY_BRIDGE', 'G1', sc.id, '禁止残留旧趣味 Bridge 引用或自动降级代码', '仅按 ExperimentHost v1.0 协议接入'));
     }
+    const unknownHostApi = cleanJs.match(/\bExperimentHost\s*(?:\?\.)?\s*\.\s*(?!apiVersion\b|getContext\b|trackEvent\b|notifyReady\b|notifyError\b|requestClose\b|onBeforeClose\b)([A-Za-z_$][\w$]*)/);
+    if (unknownHostApi) {
+      issues.push(makeIssue(
+        'G1_BRIDGE_UNKNOWN_API',
+        'G1',
+        sc.id,
+        `禁止调用 ExperimentHost v1 六项 API 之外的未定义属性/方法: ExperimentHost.${unknownHostApi[1]}（协议 §8 MEDIA-08 严禁私造音频/前后台桥方法）`,
+        '仅允许使用 apiVersion / getContext / trackEvent / notifyReady / notifyError / requestClose / onBeforeClose，音频走标准 H5 媒体 + api.registerMedia'
+      ));
+    }
     if (sc.id === 'tx-stage-script') {
       if (/\.getContext\s*\(\s*['"](?:2d|webgl|webgl2|bitmaprenderer)['"]/i.test(cleanJs)) {
         issues.push(makeIssue('G1_STAGE_RAW_CANVAS_CTX', 'G1', sc.id, '舞台脚本禁止裸调 canvas.getContext()（会绕过运行期故障边界导致漏报 runtime_fatal）', '统一使用 api.renderCanvas2d(canvasEl, drawFn)'));

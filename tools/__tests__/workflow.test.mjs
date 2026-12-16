@@ -1231,3 +1231,179 @@ writeFileSync(process.env.TX_AUDIT_JSON, JSON.stringify({
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('JSBridge v1.0 §8 音频与媒体生命周期回归（MEDIA-03/04/06/07/08）', async () => {
+  const pw = await loadPlaywright();
+  assert.ok(pw, '测试环境应已安装 Playwright');
+
+  const tmpDir = mkdtempSync(join(tmpdir(), 'tx-media-v1-'));
+  const browser = await pw.chromium.launch();
+  try {
+    const built = buildExperiment('woodlouse-light', { outDir: join(tmpDir, 'dist'), externalAssets: true });
+    const rawHtml = readFileSync(built.outHtmlPath, 'utf8');
+
+    // 1. MEDIA-08 负向：私造 ExperimentHost.pauseAudio() 必须同时被 G1 与 G9 拦截
+    const badAudioBridgePath = join(tmpDir, 'bad-audio.html');
+    const badAudioHtml = rawHtml.replace(
+      'global.ExperimentShell.mount({',
+      'function _illegalBridgeCall(){ if (window.ExperimentHost) window.ExperimentHost.pauseAudio(); } global.ExperimentShell.mount({'
+    );
+    writeFileSync(badAudioBridgePath, badAudioHtml, 'utf8');
+    const g1Bad = runG1(badAudioBridgePath);
+    assert.equal(g1Bad.status, 'FAIL', 'G1 必须拦截私造音频桥方法');
+    assert.ok(g1Bad.issues.some(i => i.code === 'G1_BRIDGE_UNKNOWN_API'), 'G1 应报 G1_BRIDGE_UNKNOWN_API');
+    const g9Bad = await runG9(badAudioBridgePath, browser, 'bad-audio');
+    assert.equal(g9Bad.status, 'FAIL', 'G9 必须拦截私造音频桥方法');
+    assert.ok(g9Bad.issues.some(i => i.code === 'G9_BRIDGE_UNKNOWN_API'), 'G9 应报 G9_BRIDGE_UNKNOWN_API');
+
+    // 2. MEDIA-03/04/06/07 运行期回归：挂载 api 捕获壳层 registerMedia / safePlayMedia 行为
+    const probeHtmlPath = join(tmpDir, 'dist', 'media-probe.html');
+    const probeHtml = rawHtml.replace(
+      'global.ExperimentShell.mount({',
+      'window.__MEDIA_API__ = null; var _origM = global.ExperimentShell.mount; global.ExperimentShell.mount = function(m){ window.__MEDIA_API__ = _origM(m); return window.__MEDIA_API__; }; global.ExperimentShell.mount({'
+    );
+    writeFileSync(probeHtmlPath, probeHtml, 'utf8');
+
+    const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+    await page.addInitScript(() => {
+      window.__MEDIA_HOST_CALLS__ = [];
+      window.__BEFORE_CLOSE_CBS__ = [];
+      window.ExperimentHost = {
+        apiVersion: 1,
+        getContext() {
+          window.__MEDIA_HOST_CALLS__.push({ api: 'getContext' });
+          return Promise.resolve({
+            ok: true,
+            data: {
+              user: { userId: 'u-m1', phaseCode: '04', gradeCode: '07', areaCode: '340000' },
+              experiment: { id: 'exp-m1', name: '媒体验收测试', subjectCode: '13' },
+              entry: { tabType: '1', chapterType: '1', chapterTab: 'ch-1' },
+              textbook: null
+            }
+          });
+        },
+        trackEvent(opCode, fields) {
+          window.__MEDIA_HOST_CALLS__.push({ api: 'trackEvent', opCode, fields });
+          return Promise.resolve({ ok: true, data: { accepted: true } });
+        },
+        notifyReady() {
+          window.__MEDIA_HOST_CALLS__.push({ api: 'notifyReady' });
+          return Promise.resolve({ ok: true, data: { accepted: true } });
+        },
+        notifyError(code) {
+          window.__MEDIA_HOST_CALLS__.push({ api: 'notifyError', code });
+          return Promise.resolve({ ok: true, data: { accepted: true } });
+        },
+        requestClose() {
+          window.__MEDIA_HOST_CALLS__.push({ api: 'requestClose' });
+          return Promise.resolve({ ok: true, data: { accepted: true } });
+        },
+        onBeforeClose(cb) {
+          window.__BEFORE_CLOSE_CBS__.push(cb);
+          return () => {};
+        }
+      };
+    });
+
+    try {
+      await page.goto(toFileUrl(probeHtmlPath), { waitUntil: 'load' });
+      await page.waitForTimeout(100);
+
+      const res = await page.evaluate(async () => {
+        const api = window.__MEDIA_API__;
+
+        // 模拟 HTMLMediaElement 与 WebAudio 控制器
+        const fakeAudio = {
+          paused: false,
+          currentTime: 3.5,
+          playCalls: 0,
+          pauseCalls: 0,
+          play() {
+            this.playCalls++;
+            return Promise.reject(new Error('NotAllowedError'));
+          },
+          pause() {
+            this.pauseCalls++;
+            this.paused = true;
+          }
+        };
+        const fakeWebAudio = {
+          paused: false,
+          cleaned: false,
+          pause() { this.paused = true; },
+          cleanup() { this.paused = true; this.cleaned = true; }
+        };
+
+        api.registerMedia(fakeAudio);
+        api.registerMedia(fakeWebAudio);
+
+        // MEDIA-07: play() 被拒仅局部降级，不触发 runtime_fatal
+        let localErrCaught = false;
+        const playOk = await api.safePlayMedia(fakeAudio, () => { localErrCaught = true; });
+
+        // MEDIA-04a: 点击返回键触发 requestClose ACK 时，绝不停播、不归零、不清理媒体现场
+        document.getElementById('btnBack').click();
+        await new Promise(r => setTimeout(r, 30));
+        const afterReqClose = {
+          audioPaused: fakeAudio.paused,
+          audioTime: fakeAudio.currentTime,
+          webAudioPaused: fakeWebAudio.paused,
+          webAudioCleaned: fakeWebAudio.cleaned,
+          reqCloseCnt: window.__MEDIA_HOST_CALLS__.filter(c => c.api === 'requestClose').length
+        };
+
+        // MEDIA-06 & MEDIA-03: 切后台隐藏时暂停，返回前台绝不自动误播
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        const afterHide = {
+          audioPaused: fakeAudio.paused,
+          audioTime: fakeAudio.currentTime,
+          webAudioPaused: fakeWebAudio.paused
+        };
+        const playCallsBeforeShow = fakeAudio.playCalls;
+        Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        const afterShow = {
+          audioPaused: fakeAudio.paused,
+          playCallsDelta: fakeAudio.playCalls - playCallsBeforeShow
+        };
+
+        // MEDIA-04b: 最终 onBeforeClose 同步停播、归零、清理 WebAudio 且不阻断 FT64773414
+        fakeAudio.paused = false;
+        fakeAudio.currentTime = 4.2;
+        window.__BEFORE_CLOSE_CBS__.slice().forEach(cb => cb());
+        const afterBeforeClose = {
+          audioPaused: fakeAudio.paused,
+          audioTime: fakeAudio.currentTime,
+          webAudioCleaned: fakeWebAudio.cleaned,
+          has414: window.__MEDIA_HOST_CALLS__.some(c => c.api === 'trackEvent' && c.opCode === 'FT64773414'),
+          errorCalls: window.__MEDIA_HOST_CALLS__.filter(c => c.api === 'notifyError')
+        };
+
+        return { playOk, localErrCaught, afterReqClose, afterHide, afterShow, afterBeforeClose };
+      });
+
+      assert.equal(res.playOk, false, 'play() 被拒应返回 false');
+      assert.equal(res.localErrCaught, true, 'play() 被拒应交由局部 onError 处理');
+      assert.equal(res.afterReqClose.reqCloseCnt, 1, '返回键应发起 requestClose');
+      assert.equal(res.afterReqClose.audioPaused, false, 'MEDIA-04: requestClose ACK 不得停播音频');
+      assert.equal(res.afterReqClose.audioTime, 3.5, 'MEDIA-04: requestClose ACK 不得归零音频进度');
+      assert.equal(res.afterReqClose.webAudioCleaned, false, 'MEDIA-04: requestClose ACK 不得提前清理 WebAudio');
+      assert.equal(res.afterHide.audioPaused, true, 'MEDIA-06: visibilitychange hidden 应暂停媒体');
+      assert.equal(res.afterHide.audioTime, 3.5, 'MEDIA-06: 隐藏暂停应保留进度');
+      assert.equal(res.afterHide.webAudioPaused, true, 'MEDIA-06: 隐藏应暂停 WebAudio 控制器');
+      assert.equal(res.afterShow.audioPaused, true, 'MEDIA-03/06: 返回前台不得误播已暂停音频');
+      assert.equal(res.afterShow.playCallsDelta, 0, 'MEDIA-03/06: 返回前台不得自动调用 play()');
+      assert.equal(res.afterBeforeClose.audioPaused, true, 'MEDIA-04: onBeforeClose 必须同步停播');
+      assert.equal(res.afterBeforeClose.audioTime, 0, 'MEDIA-04: onBeforeClose 必须归零媒体进度');
+      assert.equal(res.afterBeforeClose.webAudioCleaned, true, 'MEDIA-04: onBeforeClose 必须清理 WebAudio');
+      assert.equal(res.afterBeforeClose.has414, true, '媒体清理不得阻断 FT64773414 交出');
+      assert.equal(res.afterBeforeClose.errorCalls.length, 0, 'MEDIA-07: 可选音频失败绝不得误报 notifyError');
+    } finally {
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

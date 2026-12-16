@@ -55,6 +55,7 @@ export type PageErrorCode =
   | 'runtime_fatal'
   | 'unsupported_environment';
 
+/** 仅下列六项 API；音频由 H5 标准媒体能力/WebView 管理，媒体行为另行验收，不增加音频桥方法。 */
 export interface ExperimentHostApi {
   readonly apiVersion: 1;
   /** 每次重新读取信息。所有通信 API 都 resolve BridgeResult，不因通信失败 reject。 */

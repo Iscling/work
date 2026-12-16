@@ -397,6 +397,27 @@ const cases = [
         badCodes.has('G1_LEGACY_BRIDGE') &&
         rComment.status === 'PASS';
     }
+  },
+  {
+    name: '22. 私造非 v1 六项 API（如 ExperimentHost.pauseAudio / muteAudio）必须被 G1 拦截（MEDIA-08）',
+    run: () => {
+      const fAudioBridge = join(tmpDir, 'bad-audio-bridge.html');
+      writeFileSync(fAudioBridge, makeMinimalHtml({
+        stageJs: '(function(){ if (window.ExperimentHost) window.ExperimentHost.pauseAudio(); })();'
+      }));
+      const rBad = runG1(fAudioBridge);
+      const badCodes = new Set(rBad.issues.map(i => i.code));
+
+      const fValid = join(tmpDir, 'valid-v1-bridge.html');
+      writeFileSync(fValid, makeMinimalHtml({
+        stageJs: '(function(){ if (window.ExperimentHost && window.ExperimentHost.apiVersion === 1) { window.ExperimentHost.notifyReady(); } })();'
+      }));
+      const rValid = runG1(fValid);
+
+      return rBad.status === 'FAIL' &&
+        badCodes.has('G1_BRIDGE_UNKNOWN_API') &&
+        rValid.status === 'PASS';
+    }
   }
 ];
 
