@@ -62,8 +62,9 @@ description: 面向小学科学（3–6年级）与初高中生物/科学的学�
    - JS 允许完整 **Chromium 94 原生语法（ES2022 经典脚本）与标准 API**（可使用 `async/await`、`{...obj}`、`?.`、`??`、类字段、`Object.values/entries/fromEntries/hasOwn`、`ResizeObserver`、`AbortController`、`PointerEvent` 等）；**严禁 Cr97+ 高版本 API 与超前语法**（`structuredClone`、`.findLast/.toSorted/.toReversed/.toSpliced/.with`、`Object.groupBy`/`Map.groupBy`、`Promise.withResolvers`、`AbortSignal.timeout/any`、`.inert`、`.checkVisibility`、`showPopover`、Set 集合新方法、RegExp `/v`、顶层 `await`）。
    - CSS 允许 Grid / Flex `gap` / `clamp()` / `inset` / `aspect-ratio` / `backdrop-filter` / `:is/:where/:focus-visible`；**严禁 10 项 Cr99–123+ 高版本特性**（`:has()`、`dvh/svh/lvh`、`color-mix()`、`oklch/oklab/light-dark()`、`@container/cqw/cqh`、`@layer`、`subgrid`、原生 `&` 嵌套、`text-wrap: balance/pretty`、`@scope/:popover-open`）。
    - 离线与平板守卫强锁：禁止 `<script type="module">`（`file://` CORS）、禁止 HTML5 `draggable="true"`、禁止 `document.createElement("style")`、禁止 `@font-face` 随包嵌入字体、禁止文本输入 `<input type="text|number">`/`<textarea>`、禁止装饰性 emoji。
-8. **诚实交付原则（三栏式如实汇报）**：
-   - 必须跑通 `node tools/verify-all.mjs <id>` 且 `HARD=9/9 UNVERIFIED=0 SKIPPED=0`（含 G9 JSBridge 协议与异步故障边界门禁），用读图工具核对 `reports/<id>/shots/*.png` 与 `reports/<id>/assets-review-sheet.png`，审阅 `reports/<id>/pedagogy-review.md`；
+8. **制作完成强制自动复核与诚实交付原则（快编慢验 · 零未验外发）**：
+   - 开发调试期可用 `npm run build -- <id>` 快速构建预览（~0.1s）；**凡完成新实验制作或修改现有实验后，AI 必须自动执行 `npm run review -- <id>`**（改动 `template/` 或 `tools/` 时自动执行 `npm run review:all`），**无需等待用户提醒**；
+   - 必须跑通 `RESULT=PASS`（或审清线索的 `PASS_WITH_REVIEW`）、`HARD=9/9 UNVERIFIED=0 SKIPPED=0`、连续 UX 哨兵 0 违规（0px 抖动 / 0 重叠 / 0 裁切）且全流程 `ExperimentHost v1.0` 埋点 0 违规；并用读图工具核对 `reports/<id>/ux-review-sheet.png` 与 `reports/<id>/assets-review-sheet.png`，审阅 `reports/<id>/one-click-review.md` 与 `reports/<id>/pedagogy-review.md`；**未通过前必须自行修复重跑，严禁声称完成或输出交付 ZIP**；
    - 最终交付汇报必须按 **`已验证 / 未适用 / 未验证`** 三栏如实说明（禁止把未验证项说成已通过）。
 
 ---
@@ -251,18 +252,20 @@ node tools/validate.mjs <experiment-id>
 
 ### Stage 3：通关脚本、单文件构建、9 门全验收与三栏式诚实交付
 
-1. 编写 `resources/<experiment-id>/verify_<experiment-id>.mjs`（移除脚手架中的 `TX_VERIFY_STUB` 占位标记，否则 G8 拒绝假绿记 `INCOMPLETE`）：在 `960×600` 下走完**每一步正向操作 + 至少 1 次典型误操作纠偏/试错 + 重置流程（若适用） + 完成态全卡片折叠与标准实验报告单断言**，断言零 `pageerror` / `console.error`，并在关键中间态/试错态/报告单弹窗处通过 `process.env.TX_SHOTS_DIR` 落盘过程截图供读图复核。
-2. 构建与一键全验收：
+1. 编写 `resources/<experiment-id>/verify_<experiment-id>.mjs`（移除脚手架中的 `TX_VERIFY_STUB` 占位标记，否则 G8 拒绝假绿记 `INCOMPLETE`）：**统一使用 `tools/lib/verify-harness.mjs` 的 `createVerifySession(htmlPath)`**，在 `960×600` 下走完**每一步正向操作 + 至少 1 次典型误操作纠偏/试错 + 重置流程（若适用） + 完成态全卡片折叠与标准实验报告单断言**；在关键中间态/试错态/报告单弹窗处调用 `await session.snap('step*.png')`，在结果报告单打开态调用 `await session.auditReportClose()`（验证不误报 `FT64773414` / 不伪造 `FT64773413`），末尾调用 `await session.finish()`——自动注入**全流程连续 UX 规范哨兵（零抖动/零重叠/零裁切/热区≥44px/Toast单行避让/面板纯净）**与 **全流程 `ExperimentHost v1.0` 埋点审计**。
+2. 制作完成后**强制自动执行一键复核**（开发调试中途可用 `npm run build -- <id>` 毫秒级快编，最终交稿前必须自动跑通 `review`）：
    ```bash
-   node tools/build.mjs <experiment-id>
-   node tools/verify-all.mjs <experiment-id>
+   npm run review -- <experiment-id>
+   # 改动公共 template/ 或 tools/ 后必须自动全仓复核：
+   npm run review:all
    ```
+   （连续执行 `build.mjs` → `verify-all.mjs` → 自动拼装全流程 UX 复核拼图板 `reports/<id>/ux-review-sheet.png` → 生成一页复核总览报告 `reports/<id>/one-click-review.md`；未达 `HARD=9/9` 或连续哨兵检出违规时须自行修复后重跑，禁止未过交稿）
 3. 人工读图与教研复核：
-   - 核对末行机器锚点：`HARD=9/9 UNVERIFIED=0 SKIPPED=0`（覆盖 G1 离线结构、G2 Chromium 94、G3 多视口几何、G4 安全区对齐/Toast、G5 面板连续性、G6 拖拽与小手引导、G7 重置互斥与总结、G8 业务通关 + 响应 `<= 1s` + 单次推演 `<= 10s`、**G9 ExperimentHost v1.0 协议契约 + 慢上下文 FIFO + 异步素材/Canvas 故障边界 + 普通图片降级**）。
-   - 用读图工具逐张检查 `reports/<id>/shots/*.png`（4 视口截图）与 `reports/<id>/assets-review-sheet.png`（红线 10 素材核验板）。
+   - 核对 `reports/<id>/one-click-review.md` 与末行机器锚点：`HARD=9/9 UNVERIFIED=0 SKIPPED=0`（覆盖 G1–G9 硬门 + 连续 UX 哨兵 0 违规/0px 抖动 + 全流程 `ExperimentHost v1.0` 埋点 0 违规）。
+   - **一屏读图复核**：直接打开 `reports/<id>/ux-review-sheet.png`（一屏看全 4 视口 + 全部中间态/试错态/报告单截图）与 `reports/<id>/assets-review-sheet.png`（红线 10 素材核验板）。
    - 阅读 `reports/<id>/pedagogy-review.md`，逐条排查 P0/P1/P2 教研隐患（防答案前置、条件限定、模拟不冒充实测、语病与去重）。
 4. **最终交付必须按三栏如实汇报（对齐 `task-experiment-design §0.4`）**：
-   - **已验证项**：列出构建产物路径（`dist/<id>/index.html` 与根目录平铺交付包 `dist/<id>/<id>.zip`）、9 门硬检结果（含 G1 验包与 G9 JSBridge 协议门禁）、响应与推演耗时、已肉眼核对的截图与素材拼图板、教研自查单路径（`reports/<id>/pedagogy-review.md`）。
+   - **已验证项**：列出构建产物路径（`dist/<id>/index.html` 与根目录平铺交付包 `dist/<id>/<id>.zip`）、9 门硬检结果（含 G1 验包、G8 连续 UX/Bridge 哨兵帧数与抖动 px、G9 JSBridge 协议门禁）、响应与推演耗时、已肉眼核对的 `ux-review-sheet.png` 与 `assets-review-sheet.png`、一页复核报告（`reports/<id>/one-click-review.md`）与教研自查单路径（`reports/<id>/pedagogy-review.md`）。
    - **未适用项**：如实注明哪些条款不适用（如单层模式不适用 `multi-step-mode.md`、`resetMode=none` 不适用重置弹窗等）。
    - **未验证项（需实机与教研终审）**：明确列出本地 Chromium 无法替代的项——学习机实机 `HYZhengYuan` 字体宽度、真机触控拖拽手感与边缘手势防误触、学科科学性与 AI 素材教研签核。
 
@@ -278,10 +281,11 @@ node tools/validate.mjs <experiment-id>
 | `python3 tools/prepare-asset.py --in ... --out ... --mode <opaque\|glass\|rect>` | 棚拍原图去白底裁边并转透明 WebP | `resources/<id>/assets/*.webp` |
 | `npm run review-assets -- <id>` | 生成 AI 器材素材科学复核拼图板（红线 10） | `reports/<id>/assets-review-sheet.png` |
 | `npm run build -- <id> [--inline]` | 确定性构建离线产物并同步打包根目录平铺 ZIP（默认外置 `assets/` 适配平台 ZIP 上传、无 Base64 膨胀；传 `--inline` 产出单文件 HTML） | `dist/<id>/index.html` + `dist/<id>/assets/` + `dist/<id>/<id>.zip` |
-| `npm run verify -- <id> [--no-capture]` | 一键跑满 G1–G9（含 ZIP 验包、过程截图与 JSBridge 协议门禁）+ 4 视口截图 + 素材拼图板 + 教研自查单 | `reports/<id>/{acceptance-report.json,pedagogy-review.md,assets-review-sheet.png,shots/*.png}` |
+| `npm run verify -- <id> [--no-capture]` | 一键跑满 G1–G9（含 ZIP 验包、连续 UX/Bridge 哨兵、过程截图与 JSBridge 协议门禁）+ 4 视口截图 + 全流程 UX 拼图板 + 素材拼图板 + 教研自查单 | `reports/<id>/{acceptance-report.json,runtime-audit.json,ux-review-sheet.png,pedagogy-review.md,assets-review-sheet.png,shots/*.png}` |
+| `npm run review -- <id>` / `npm run review:all` | **制作完成后一键复核**：串联构建 + 9 门验收 + 连续 UX/Bridge 哨兵 + 全流程 UX 拼图板 + 一页复核总览报告 | `reports/<id>/{one-click-review.md,ux-review-sheet.png,runtime-audit.json}` |
 | `npm run verify:bridge -- <id>` | 单独执行 G9 `ExperimentHost v1.0` 协议与异步故障边界门禁 | `0`=通过，`1`=存在协议/边界违规 |
 | `npm run build:all` / `npm run verify:all` | 一键批量构建或全仓 9 门回归所有 `resources/*` 实验（改动 `template/` 或 `tools/` 后必跑） | 全仓汇总表与零回归退出码 |
-| `npm test` | 跑工作流自身单测（10 组）+ 负向门禁回归自测 | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |
+| `npm test` | 跑工作流自身单测（11 组）+ 负向门禁回归自测（22 项） | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |
 
 ### 典型阻断报错速查
 - `RESET_MODE_REQUIRED` → 先向老师询问 `experiment / step / none`，写入 `meta.resetMode`。
@@ -295,6 +299,7 @@ node tools/validate.mjs <experiment-id>
 - `G2_*` → 移除了 Cr97+ JS API 或 Cr99+ CSS 特性（如 `:has()`、`dvh`、`color-mix()`、`structuredClone`、`toSorted`）。
 - `G8_VERIFY_STUB` → `verify_<id>.mjs` 仍是脚手架占位脚本，须补全全步骤与误操作断言并删除 `TX_VERIFY_STUB` 标记。
 - `G8_DEDUCTION_WAIT_BUDGET` / `G8_INTERACTION_LATENCY` → 压缩单次推演延时至 `<= 10000 ms` 并显标时间尺度；优化交互主线程耗时至 `<= 1000 ms`。
+- `G8_CONTINUOUS_UX_AUDIT` / `G8_CONTINUOUS_BRIDGE_AUDIT` → 连续哨兵在中间态检出垂直抖动（`UX_SAFE_JITTER`）、标签/胶囊重叠（`UX_PILL_OVERLAP`）、安全区裁切（`UX_SAFE_CLIP`）、热区不足 44px 或全流程埋点异常，查阅 `reports/<id>/runtime-audit.json` 与 `ux-review-sheet.png` 按 [specs/task-experiment-design/SKILL.md](specs/task-experiment-design/SKILL.md) 修复。
 - `G9_*` → 违反 `ExperimentHost v1.0` 协议或异步渲染故障边界（如慢上下文乱序、未报 `runtime_fatal`、普通图片失败误报致命错误等），核对 [specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md](specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md)。
 
 ---

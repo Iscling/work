@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync } from 'fs';
-import { join } from 'path';
-import { loadPlaywright, toFileUrl } from '../../tools/lib/common.mjs';
+import { createVerifySession } from '../../tools/lib/verify-harness.mjs';
 
 const htmlPath = process.argv[2];
 if (!htmlPath) {
@@ -9,60 +7,38 @@ if (!htmlPath) {
   process.exit(2);
 }
 
-const shotsDir = process.env.TX_SHOTS_DIR || '';
-if (shotsDir) mkdirSync(shotsDir, { recursive: true });
-
-const pw = await loadPlaywright();
-if (!pw) {
-  console.error('缺少 Playwright');
-  process.exit(2);
-}
-
-const browser = await pw.chromium.launch();
-const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
-const errors = [];
-page.on('pageerror', e => errors.push(String(e)));
-page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-
-async function snap(filename) {
-  if (shotsDir) {
-    await page.screenshot({ path: join(shotsDir, filename) });
-  }
-}
-
-async function dragFromTo(fromSel, toSel, offsetRatioX = 0.5, offsetRatioY = 0.5) {
-  const f = await page.locator(fromSel).boundingBox();
-  const t = await page.locator(toSel).boundingBox();
-  if (!f || !t) throw new Error(`找不到拖拽元素: ${fromSel} -> ${toSel}`);
-  await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(t.x + t.width * offsetRatioX, t.y + t.height * offsetRatioY, { steps: 6 });
-  await page.mouse.up();
-  await page.waitForTimeout(380);
-}
+const session = await createVerifySession(htmlPath);
+const { page, snap, checkpoint, dragFromTo } = session;
+let finished = false;
 
 try {
-  await page.goto(toFileUrl(htmlPath), { waitUntil: 'load' });
+  await session.open();
 
   // 任务 1：误操作（未铺湿土直接点黑纸板 → 红 Toast 纠偏）→ 拖湿土 → 拖黑纸板至右半侧 → 点玻璃板 → 下一步
   await page.click('#wlBlackBoard');
+  await checkpoint('step1-wrong-soil');
   const soilWarn = await page.textContent('#toast');
   if (!soilWarn || !soilWarn.includes('湿土')) {
     throw new Error(`任务1 未铺湿土点黑纸板应触发红 Toast 纠偏，实测: ${soilWarn}`);
   }
-  await dragFromTo('#wlSoilBag', '#wlTray', 0.5, 0.5);
-  await dragFromTo('#wlBlackBoard', '#wlTray', 0.75, 0.5);
+  await dragFromTo('#wlSoilBag', '#wlTray', 0.5, 0.5, 380);
+  await dragFromTo('#wlBlackBoard', '#wlTray', 0.75, 0.5, 380);
   await page.click('#wlGlassPlate');
+  await checkpoint('step1-ready-next');
   await page.click('#btnFlow');
 
-  // 任务 2：拖 10 只鼠妇培养皿至盒中央 → 点静置适应 2 分钟 → 等待完成 → 下一步
-  await dragFromTo('#wlDish', '#wlTray', 0.5, 0.5);
+  // 任务 2：拖 10 只鼠妇培养皿至盒中央 → 点静置适应 2 分钟（抓拍关键中间态）→ 等待完成 → 下一步
+  await dragFromTo('#wlDish', '#wlTray', 0.5, 0.5, 380);
   await page.click('[data-action-id="btn-acclimate"]');
-  await page.waitForTimeout(850);
+  await page.waitForTimeout(120);
+  await snap('step2-acclimating.png');
+  await page.waitForTimeout(750);
+  await checkpoint('step2-acclimated');
   await page.click('#btnFlow');
 
   // 任务 3：未开“透视暗侧”直接点记录 → 红 Toast 纠偏 → 开启“透视暗侧” → 依次记录 3 次并核对左侧黄底表格数据 → 下一步
   await page.click('[data-action-id="btn-record"]');
+  await checkpoint('step3-wrong-xray');
   const xrayWarn = await page.textContent('#toast');
   if (!xrayWarn || !xrayWarn.includes('透视暗侧')) {
     throw new Error(`任务3 未开透视点击记录应触发纠偏 Toast，实测: ${xrayWarn}`);
@@ -82,13 +58,14 @@ try {
 
   // 任务 4：先误选 A 项触发纠偏 Toast → 选对 B 项 → 拖实验盒至潮湿花坛落叶堆放归自然 → 点完成 → 验证完成态与总结弹窗
   await page.click('[data-action-id="opt-a"]');
+  await checkpoint('step4-wrong-opt');
   const qaWarn = await page.textContent('#toast');
   if (!qaWarn || !qaWarn.includes('偶然误差')) {
     throw new Error(`任务4 误选 A 项未触发科学纠偏 Toast，实测: ${qaWarn}`);
   }
   await page.click('[data-action-id="opt-b"]');
   await page.waitForTimeout(150);
-  await dragFromTo('#wlTray', '#wlNatureBed', 0.5, 0.5);
+  await dragFromTo('#wlTray', '#wlNatureBed', 0.5, 0.5, 380);
   await page.click('#btnFlow');
   await page.waitForTimeout(100);
   await snap('step5-report-modal.png');
@@ -114,6 +91,9 @@ try {
     throw new Error('完成态折叠卡片或教研标准 3 卡实验报告单不符合契约: ' + JSON.stringify(doneCheck));
   }
 
+  // 全流程协议复核：结果报告页触发宿主 onBeforeClose 不得误报 FT64773414 或伪造 FT64773413
+  await session.auditReportClose();
+
   // 验证从总结弹窗触发全实验二次确认重做并彻底复位
   await page.click('#btnSummaryRestart');
   const activeId = await page.evaluate(() => document.activeElement && document.activeElement.id);
@@ -127,19 +107,18 @@ try {
     throw new Error('整实验重置后未回到任务 1 干净初始态');
   }
 
-  if (errors.length) {
-    throw new Error('运行期间出现控制台/页面错误: ' + errors.join('; '));
-  }
-
-  console.log('PASS verify_woodlouse-light: 4任务8子步+3处误操作纠偏+黄底实时表格+鼠妇迁移+放归自然+嵌套重做弹窗全通关');
-  await browser.close();
+  finished = true;
+  const audit = await session.finish();
+  console.log(`PASS verify_woodlouse-light: 4任务8子步+3处误操作纠偏+连续UX巡检(${audit.framesScanned}帧/抖动${audit.maxSafeJitterPx}px)+全流程埋点(${audit.bridge.trackTotal}条)全通关`);
   process.exit(0);
 } catch (err) {
   console.error('FAIL verify_woodlouse-light:', err.message);
   try {
-    const st = await page.evaluate(() => window.__EXPERIMENT_SHELL__ && window.__EXPERIMENT_SHELL__.getState());
-    console.error('STATE:', JSON.stringify(st));
+    if (!finished) {
+      const st = await page.evaluate(() => window.__EXPERIMENT_SHELL__ && window.__EXPERIMENT_SHELL__.getState());
+      console.error('STATE:', JSON.stringify(st));
+    }
   } catch (e) {}
-  await browser.close();
+  if (!finished) await session.browser.close();
   process.exit(1);
 }

@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync } from 'fs';
-import { join } from 'path';
-import { loadPlaywright, toFileUrl } from '../../tools/lib/common.mjs';
+import { createVerifySession } from '../../tools/lib/verify-harness.mjs';
 
 const htmlPath = process.argv[2];
 if (!htmlPath) {
@@ -9,37 +7,9 @@ if (!htmlPath) {
   process.exit(2);
 }
 
-const shotsDir = process.env.TX_SHOTS_DIR || '';
-if (shotsDir) mkdirSync(shotsDir, { recursive: true });
-
-const pw = await loadPlaywright();
-if (!pw) {
-  console.error('缺少 Playwright');
-  process.exit(2);
-}
-
-const browser = await pw.chromium.launch();
-const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
-const errors = [];
-page.on('pageerror', e => errors.push(String(e)));
-page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-
-async function snap(filename) {
-  if (shotsDir) {
-    await page.screenshot({ path: join(shotsDir, filename) });
-  }
-}
-
-async function dragFromTo(fromSel, toSel, offsetRatioX = 0.5, offsetRatioY = 0.5) {
-  const f = await page.locator(fromSel).boundingBox();
-  const t = await page.locator(toSel).boundingBox();
-  if (!f || !t) throw new Error(`找不到拖拽元素: ${fromSel} -> ${toSel}`);
-  await page.mouse.move(f.x + f.width / 2, f.y + f.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(t.x + t.width * offsetRatioX, t.y + t.height * offsetRatioY, { steps: 6 });
-  await page.mouse.up();
-  await page.waitForTimeout(340);
-}
+const session = await createVerifySession(htmlPath);
+const { page, snap, checkpoint, dragFromTo } = session;
+let finished = false;
 
 async function setCounts(counts) {
   for (const key of ['light', 'mid', 'dark']) {
@@ -52,19 +22,21 @@ async function setCounts(counts) {
 }
 
 try {
-  await page.goto(toFileUrl(htmlPath), { waitUntil: 'load' });
+  await session.open();
 
   // 步骤 1：误操作（未放蚯蚓先点黑纸盒盖 → 红色纠偏 Toast）→ 拖培养皿放蚯蚓 → 拖黑纸盖 → 拖透明盖 → 误开“右侧改干土”多变量纠偏 → 恢复湿土 → 下一步
   await page.click('#ewDarkCover');
+  await checkpoint('step1-wrong-cover');
   const earlyCoverWarn = await page.textContent('#toast');
   if (!earlyCoverWarn || !earlyCoverWarn.includes('蚯蚓')) {
     throw new Error(`步骤1 未放蚯蚓先点盒盖应触发纠偏 Toast，实测: ${earlyCoverWarn}`);
   }
-  await dragFromTo('#ewDish', '#ewBox', 0.5, 0.5);
-  await dragFromTo('#ewDarkCover', '#ewBox', 0.72, 0.5);
-  await dragFromTo('#ewClearCover', '#ewBox', 0.28, 0.5);
+  await dragFromTo('#ewDish', '#ewBox', 0.5, 0.5, 340);
+  await dragFromTo('#ewDarkCover', '#ewBox', 0.72, 0.5, 340);
+  await dragFromTo('#ewClearCover', '#ewBox', 0.28, 0.5, 340);
   await page.click('[data-toggle-id="sw-dry-soil"]');
   await page.waitForTimeout(120);
+  await checkpoint('step1-multi-var-warn');
   const multiVarWarn = await page.textContent('#toast');
   if (!multiVarWarn || !multiVarWarn.includes('多个条件')) {
     throw new Error(`步骤1 开启右侧改干土应触发单一变量纠偏 Toast，实测: ${multiVarWarn}`);
@@ -82,12 +54,15 @@ try {
 
   // 第 1 次（1 / 1 / 8）
   await page.click('[data-action-id="btn-timer"]');
-  await page.waitForTimeout(1280);
+  await page.waitForTimeout(160);
+  await checkpoint('step2-timer-running');
+  await page.waitForTimeout(1120);
   await page.click('[data-action-id="btn-uncover"]');
   await page.waitForTimeout(150);
 
   // 误操作：未数满 10 条直接点击记录
   await page.click('[data-action-id="btn-record-trial"]');
+  await checkpoint('step2-under-10-warn');
   const underTenWarn = await page.textContent('#toast');
   if (!underTenWarn || !underTenWarn.includes('10 条')) {
     throw new Error(`步骤2 未数清 10 条点击记录应触发纠偏 Toast，实测: ${underTenWarn}`);
@@ -108,6 +83,7 @@ try {
   // 第 2 次（对调明暗位置后 1 / 0 / 9）
   await page.click('[data-toggle-id="sw-swap-sides"]');
   await page.waitForTimeout(150);
+  await checkpoint('step2-swapped-sides');
   await page.click('[data-action-id="btn-timer"]');
   await page.waitForTimeout(1280);
   await page.click('[data-action-id="btn-uncover"]');
@@ -135,6 +111,7 @@ try {
 
   // 步骤 3：误选明亮结论触发纠偏 → 选对黑暗结论 → 下一步
   await page.click('[data-choice-id="opt-light"]');
+  await checkpoint('step3-wrong-conclusion');
   const wrongConclusion = await page.textContent('#toast');
   if (!wrongConclusion || !wrongConclusion.includes('黑暗')) {
     throw new Error(`步骤3 误选明亮端应触发纠偏 Toast，实测: ${wrongConclusion}`);
@@ -146,7 +123,7 @@ try {
   await page.waitForTimeout(150);
 
   // 步骤 4：拖实验盒至右侧湿润土壤放归 → 点击完成 → 核对 3 卡标准实验报告单
-  await dragFromTo('#ewBox', '#ewHabitat', 0.5, 0.5);
+  await dragFromTo('#ewBox', '#ewHabitat', 0.5, 0.5, 340);
   await snap('step-4-release.png');
   await page.click('#btnFlow');
   await page.waitForTimeout(120);
@@ -173,6 +150,9 @@ try {
     throw new Error('完成态或标准 3 卡实验报告单不符合契约: ' + JSON.stringify(doneCheck));
   }
 
+  // 全流程协议复核：结果报告页触发宿主 onBeforeClose 不得误报 FT64773414 或伪造 FT64773413
+  await session.auditReportClose();
+
   // 验证从总结弹窗触发全实验二次确认重做并彻底复位
   await page.click('#btnSummaryRestart');
   const activeId = await page.evaluate(() => document.activeElement && document.activeElement.id);
@@ -186,19 +166,18 @@ try {
     throw new Error('整实验重置后未回到步骤 1 干净初始态: ' + JSON.stringify(resetState));
   }
 
-  if (errors.length) {
-    throw new Error('运行期间出现控制台/页面错误: ' + errors.join('; '));
-  }
-
-  console.log('PASS verify_earthworm-light: 4任务+3次明暗对照计数+对调验证+4处误操作纠偏+放归自然+嵌套重做全通关');
-  await browser.close();
+  finished = true;
+  const audit = await session.finish();
+  console.log(`PASS verify_earthworm-light: 4任务+3次明暗对照计数+连续UX巡检(${audit.framesScanned}帧/抖动${audit.maxSafeJitterPx}px)+全流程埋点(${audit.bridge.trackTotal}条)全通关`);
   process.exit(0);
 } catch (err) {
   console.error('FAIL verify_earthworm-light:', err.message);
   try {
-    const st = await page.evaluate(() => window.__EXPERIMENT_SHELL__ && window.__EXPERIMENT_SHELL__.getState());
-    console.error('STATE:', JSON.stringify(st));
+    if (!finished) {
+      const st = await page.evaluate(() => window.__EXPERIMENT_SHELL__ && window.__EXPERIMENT_SHELL__.getState());
+      console.error('STATE:', JSON.stringify(st));
+    }
   } catch (e) {}
-  await browser.close();
+  if (!finished) await session.browser.close();
   process.exit(1);
 }

@@ -2057,6 +2057,10 @@
                   i_answer_result: passed ? 'true' : 'false'
                 });
 
+                if (passed && cfgEv.keepVisibleOnPass !== true) {
+                  // 遵循 controls-and-toast.md §1：阻断型证据辨析通过后立即隐藏底部选项组，再按需显示右下角“下一步”，杜绝碰撞与 56px 垂直抖动
+                  clearEl(centerControls);
+                }
                 updateFooter();
                 if (typeof cfgEv.onResult === 'function') {
                   invokeStageBoundary(function () {

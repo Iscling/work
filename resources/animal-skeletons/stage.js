@@ -781,46 +781,50 @@
     stageRoot.appendChild(wrap);
     syncCompareDisplay();
 
-    api.inquiry.renderEvidenceChoice({
-      prompt: '共同特征：',
-      options: [
-        {
-          id: 'opt-limbs',
-          label: '都有四条腿支撑',
-          correct: false,
-          feedback: '鱼没有腿、鸡有两条腿、兔有四条腿，再对比它们背部的骨骼！'
-        },
-        {
-          id: 'opt-spine',
-          label: '都有分节的脊柱',
-          correct: true,
-          feedback: '发现准确！鱼、鸡、兔体内都有分节脊柱，属于脊椎动物！'
-        },
-        {
-          id: 'opt-same',
-          label: '骨骼形状完全一样',
-          correct: false,
-          feedback: '鱼、鸡、兔骨骼形态不同，再仔细看背部高亮的长骨骼！'
-        }
-      ],
-      onResult: function (res) {
-        api.reportDirty(true);
-        if (res && res.passed) {
-          if (!state.compareSolved) {
-            api.trials.record({
-              label: '骨骼观察（鱼/鸡/兔）',
-              conditions: '透视+多角+描画+点选',
-              result: '三者背部均有由许多脊椎骨相连组成的脊柱'
-            });
+    if (state.compareSolved) {
+      api.setBottomActions([]);
+    } else {
+      api.inquiry.renderEvidenceChoice({
+        prompt: '共同特征：',
+        options: [
+          {
+            id: 'opt-limbs',
+            label: '都有四条腿支撑',
+            correct: false,
+            feedback: '鱼没有腿、鸡有两条腿、兔有四条腿，再对比它们背部的骨骼！'
+          },
+          {
+            id: 'opt-spine',
+            label: '都有分节的脊柱',
+            correct: true,
+            feedback: '发现准确！鱼、鸡、兔体内都有分节脊柱，属于脊椎动物！'
+          },
+          {
+            id: 'opt-same',
+            label: '骨骼形状完全一样',
+            correct: false,
+            feedback: '鱼、鸡、兔骨骼形态不同，再仔细看背部高亮的长骨骼！'
           }
-          state.compareSolved = true;
-          updateCompareTaskCard();
-          syncCompareDisplay();
-          api.completeSubstep();
-          api.setFlowButton({ visible: true, mode: 'next', disabled: false });
+        ],
+        onResult: function (res) {
+          api.reportDirty(true);
+          if (res && res.passed) {
+            if (!state.compareSolved) {
+              api.trials.record({
+                label: '骨骼观察（鱼/鸡/兔）',
+                conditions: '透视+多角+描画+点选',
+                result: '三者背部均有由许多脊椎骨相连组成的脊柱'
+              });
+            }
+            state.compareSolved = true;
+            updateCompareTaskCard();
+            syncCompareDisplay();
+            api.completeSubstep();
+            api.setFlowButton({ visible: true, mode: 'next', disabled: false });
+          }
         }
-      }
-    });
+      });
+    }
 
     if (state.compareSolved) {
       api.setFlowButton({ visible: true, mode: 'next', disabled: false });

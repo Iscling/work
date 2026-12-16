@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
@@ -1067,5 +1068,91 @@ test('runtime ExperimentHost v1.0 & 埋点全量回归(FT64773401-FT64773414): �
     rmSync(tmpWl, { recursive: true, force: true });
     rmSync(tmpEw, { recursive: true, force: true });
     rmSync(tmpProbe, { recursive: true, force: true });
+  }
+});
+
+test('一键复核：连续 UX 哨兵必须拦截任务 2 中间态标签重叠（UX_PILL_OVERLAP）并验证拼图板与复核报告生成', async () => {
+  const { writeOneClickReviewReport } = await import('../review.mjs');
+  const { detectPython3 } = await import('../lib/common.mjs');
+  const tmpDir = mkdtempSync(join(tmpdir(), 'tx-ux-audit-neg-'));
+  const shotsDir = join(tmpDir, 'shots');
+  const auditJsonPath = join(tmpDir, 'runtime-audit.json');
+  const uxSheetPath = join(tmpDir, 'ux-review-sheet.png');
+  const reviewMdPath = join(tmpDir, 'one-click-review.md');
+  try {
+    const built = buildExperiment('woodlouse-light', { outDir: tmpDir, externalAssets: true });
+    const rawHtml = readFileSync(built.outHtmlPath, 'utf8');
+    // 复现旧线上真实缺陷：仅在任务 2 点击「静置适应 2 分钟」后，于 #wlLightBeam 同一位置叠加一个可见胶囊
+    const anchor = "state.acclimating = true;";
+    assert.ok(rawHtml.includes(anchor), '应找到任务2静置状态切换锚点');
+    const injected = rawHtml.replace(
+      anchor,
+      anchor +
+        "var badPill=document.createElement('div');badPill.id='wlInjectedOverlapPill';badPill.className='wl-acclimate-pill';" +
+        "badPill.style.cssText='position:absolute;left:'+(lightBeamEl.style.left||'160px')+';top:'+(lightBeamEl.style.top||'12px')+';padding:6px 14px;background:#DBEAFE;color:#1D4ED8;z-index:20;';" +
+        "badPill.textContent='模拟中间态重叠胶囊';sceneEl.appendChild(badPill);"
+    );
+    const badHtmlPath = join(tmpDir, 'index.html');
+    writeFileSync(badHtmlPath, injected, 'utf8');
+
+    const verifyScript = resolve(ROOT_DIR, 'resources', 'woodlouse-light', 'verify_woodlouse-light.mjs');
+    const run = spawnSync(process.execPath, [verifyScript, badHtmlPath], {
+      encoding: 'utf8',
+      env: { ...process.env, TX_SHOTS_DIR: shotsDir, TX_AUDIT_JSON: auditJsonPath },
+      timeout: 60000
+    });
+
+    assert.notEqual(run.status, 0, '注入任务2中间态重叠胶囊后，verify_woodlouse-light 必须失败拦截');
+    assert.ok(existsSync(auditJsonPath), '即使失败也必须落盘 runtime-audit.json 供诊断');
+    const audit = JSON.parse(readFileSync(auditJsonPath, 'utf8'));
+    assert.ok(audit.framesScanned > 20, `应连续巡检多帧，实测 ${audit.framesScanned}`);
+    const overlapHit = (audit.uxViolations || []).find(
+      v => v.code === 'UX_PILL_OVERLAP' && v.taskId === 'place-woodlice'
+    );
+    assert.ok(overlapHit, `必须在任务2(place-woodlice)精准捕获 UX_PILL_OVERLAP，实测: ${JSON.stringify(audit.uxViolations)}`);
+
+    // 验证全流程 UX 拼图板生成器（AC-3）与一页复核报告生成器（AC-4）
+    const py = detectPython3();
+    if (py) {
+      const sheetRun = spawnSync(
+        py.bin,
+        [...py.prefixArgs, resolve(ROOT_DIR, 'tools', 'make-ux-review-sheet.py'), 'woodlouse-light', '--shots-dir', shotsDir, '--out', uxSheetPath, '--audit-json', auditJsonPath],
+        { encoding: 'utf8', timeout: 30000 }
+      );
+      if (sheetRun.status === 0) {
+        assert.ok(existsSync(uxSheetPath), '应输出 ux-review-sheet.png');
+        const pngBuf = readFileSync(uxSheetPath);
+        assert.ok(pngBuf.length > 5000, '拼图板 PNG 体积应有效');
+        assert.equal(pngBuf.subarray(0, 4).toString('hex'), '89504e47', '输出必须为合法 PNG 文件头');
+      }
+    }
+
+    const mdOut = writeOneClickReviewReport(
+      'woodlouse-light',
+      {
+        result: 'FAIL',
+        hardPassed: 8,
+        hardTotal: 9,
+        failed: 1,
+        skipped: 0,
+        unverified: 0,
+        reviewCount: 0,
+        pedagogyWarningCount: 0,
+        htmlPath: badHtmlPath,
+        zipPath: built.zipPath,
+        zipBytes: built.zipBytes,
+        uxReviewSheetPath: existsSync(uxSheetPath) ? uxSheetPath : null,
+        gates: [{ gate: 'G8-单实验通关与性能预算', status: 'FAIL', summary: '检出中间态重叠', issues: [] }],
+        shots: []
+      },
+      audit,
+      reviewMdPath
+    );
+    const mdText = readFileSync(mdOut, 'utf8');
+    assert.ok(mdText.includes('UX_PILL_OVERLAP'), '一页复核报告必须展示 UX_PILL_OVERLAP 违规详情');
+    assert.ok(mdText.includes('ExperimentHost v1.0'), '一页复核报告必须包含 ExperimentHost v1.0 埋点表');
+    assert.ok(mdText.includes('FT64773401'), '一页复核报告必须列出 FT64773401 埋点计数');
+  } finally {
+    rmSync(tmpDir, { recursive: true, force: true });
   }
 });

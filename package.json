@@ -1,6 +1,6 @@
 {
   "name": "science-lab-workflow",
-  "version": "1.3.2",
+  "version": "1.3.4",
   "private": true,
   "description": "面向小学科学(3-6年级)与初高中生物学习机WebView环境的任务式互动实验制作与教研验收工作流",
   "type": "module",
@@ -16,6 +16,8 @@
     "verify": "node tools/verify-all.mjs",
     "verify:bridge": "node tools/gates/g9-jsbridge-protocol.mjs",
     "verify:all": "node tools/run-all.mjs verify",
+    "review": "node tools/review.mjs",
+    "review:all": "node tools/review.mjs --all",
     "capture": "node tools/capture-review.mjs",
     "review-assets": "node tools/review-assets.mjs",
     "self-test": "node tools/self-test/run-self-test.mjs",

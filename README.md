@@ -45,14 +45,16 @@ science-lab-workflow/
 │   ├── validate.mjs                # 校验结构契约 + 教研语义告警扫描
 │   ├── prepare-asset.py            # 写实棚拍白底素材透明抠图与 WebP 压缩（opaque/glass/rect）
 │   ├── make-asset-review-sheet.py  # 自动生成 AI 器材素材科学复核拼图板（红线 10）
+│   ├── make-ux-review-sheet.py     # 自动拼装 4 视口 + 全流程中间态/纠偏态/报告单 UX 复核拼图板
 │   ├── build.mjs                   # 确定性构建（默认 ZIP 外置 assets/ 适配平台上传，--inline 切单文件 HTML）+ 死素材与边界检测
-│   ├── verify-all.mjs              # 一键跑满 G1–G9（含 ZIP 验包、过程截图与 JSBridge 协议门禁）+ 4 视口截图 + 素材拼图板 + 教研自查单
+│   ├── verify-all.mjs              # 一键跑满 G1–G9（含 ZIP 验包、连续 UX/Bridge 哨兵与 JSBridge 协议门禁）+ UX/素材拼图板 + 教研自查单
+│   ├── review.mjs                  # 制作完成后一键复核总入口（npm run review / review:all，产出 one-click-review.md + ux-review-sheet.png）
 │   ├── run-all.mjs                 # 全仓批量构建与 9 门回归脚本（npm run build:all / verify:all）
 │   ├── capture-review.mjs          # 4 视口截图与孤字换行扫查
-│   ├── lib/                        # content-validator.mjs / pedagogy-review.mjs / zip-pack.mjs / common.mjs
-│   ├── gates/                      # g1 ~ g9（含 g2-cr94-baseline、g8 推演时长预算、g9 ExperimentHost v1.0 协议与故障边界）
-│   ├── self-test/                  # 负向防放水回归测试
-│   └── __tests__/                  # Node 内置单元测试（10 组用例）
+│   ├── lib/                        # verify-harness.mjs（连续UX+Bridge哨兵）/ content-validator.mjs / pedagogy-review.mjs / zip-pack.mjs / common.mjs
+│   ├── gates/                      # g1 ~ g9（含 g2-cr94-baseline、g8 推演时长与连续哨兵、g9 ExperimentHost v1.0 协议与故障边界）
+│   ├── self-test/                  # 负向防放水回归测试（22 项）
+│   └── __tests__/                  # Node 内置单元测试（11 组用例）
 ├── resources/                      # 各实验源工程（仅编辑此处）
 │   ├── woodlouse-light/            # 多步骤对照标杆：8 件写实棚拍透明器材 + 多步骤 + 统计表 + 标准 3 卡报告单
 │   ├── earthworm-light/            # 单层对照标杆：7 件写实器材 + 猜想/计时/逐区标记/明暗对调 + 柱状图 + 标准 3 卡报告单
@@ -69,7 +71,7 @@ science-lab-workflow/
 # 0. 一键体检 7 项运行环境（缺项自动给出对应平台安装命令）
 npm run doctor
 
-# 1. 运行工作流自身单元测试（10 组）+ 负向门禁自测
+# 1. 运行工作流自身单元测试（11 组）+ 负向门禁自测（22 项）
 npm test
 
 # 2. 初始化新实验脚手架（resetMode 必填：experiment | step | none）
@@ -84,11 +86,14 @@ npm run review-assets -- <experiment-id>
 # 5. 确定性构建离线单文件 dist/<id>/index.html + 根目录平铺压缩包 dist/<id>/<id>.zip
 npm run build -- <experiment-id>
 
-# 6. 一键运行 9 道硬门（含 G9 JSBridge 协议与异步故障边界）+ 4 视口截图 + 关键步骤截图 + 素材核验板 + 教研自查单
-npm run verify -- <experiment-id>
+# 6. 制作完成后一键复核（推荐：构建 + 9 道硬门 + 全流程连续UX/Bridge哨兵 + 全流程UX拼图板 + 一页复核报告）
+npm run review -- <experiment-id>
 
-# 7. 改动公共 template/ 或 tools/ 后，一键回归全仓全部实验（9 门）
-npm run verify:all
+# 7. 全仓一键复核所有实验（改动公共 template/ 或 tools/ 后必跑）
+npm run review:all
+
+# 8. 仅运行 9 门验收（不重新构建）
+npm run verify -- <experiment-id>
 ```
 
 ---
@@ -104,8 +109,8 @@ npm run verify:all
 | **G5** | 任务卡三态、单行无状态胶囊头部、斜叶圆角、虚线连线、多步骤严格隔离、320ms 连续无跳位收起与折叠态子步骤补偿 |
 | **G6** | 器材直操入口、5 秒一次性小手引导（含 reduced-motion 兜底）、边缘接触吸附与异常防卡死 |
 | **G7** | `resetMode` 三态严格 DOM 互斥、二次确认弹窗焦点管理与标准实验报告单（`summary.report` / `conclusionCards`）契约 |
-| **G8** | 单实验专属业务通关脚本（含误操作纠偏，拒绝 `TX_VERIFY_STUB` 占位假绿，自动采集 `TX_SHOTS_DIR` 过程截图）+ HTML/ZIP 体积与 DOM 预算 + **交互响应 `<= 1s` + 单次推演等待 `<= 10s`**（ES2022 AST 审查，智慧教育平台标准） |
+| **G8** | 单实验专属业务通关脚本（基于 `verify-harness.mjs`，拒绝 `TX_VERIFY_STUB` 占位假绿）+ **全流程连续 UX 规范哨兵（每帧检测安全区零垂直抖动、标签/胶囊零重叠、零裁切、热区≥44px、Toast单行避让、面板纯净）** + **全流程 `ExperimentHost v1.0` 埋点与报告页防误报 414 审计** + HTML/ZIP/DOM/响应`<=1s`/推演`<=10s`预算 |
 | **G9** | **`ExperimentHost API v1.0` 协议与异步故障边界门禁**：直接验证交付 ZIP/产物，覆盖早/晚到宿主、Ready 不等 `getContext`、慢上下文 FIFO 与 15 字段完整、未回提前关闭、TIMEOUT/`apiVersion!==1`、跨学科教材过滤、256KiB/`__proto__`、`unsupported_environment`/`init_failed`、**延迟素材异步回调持续绘制失败零操作报 `runtime_fatal`** 与普通图片失败局部降级不误报 |
-| **R1 + R2** | 自动产出 4 张多视口人审截图 + 孤字换行扫查 + `assets-review-sheet.png` 素材核验板 + `pedagogy-review.md` 教研审核自查单 |
+| **R1–R3 + 一键复核** | 自动产出 4 视口截图 + 孤字扫查 + **`ux-review-sheet.png` 全流程 UX 复核拼图板** + `assets-review-sheet.png` 素材核验板 + `pedagogy-review.md` 教研自查单 + **`one-click-review.md` 一页复核总览报告** |
 
 > **实机与教研终核声明**：本地自动化验收无法替代学习机真机 `HYZhengYuan` 字体宽度、真机触控手感与教研 P0 科学/AI 素材复核，请按 [使用指南.md](使用指南.md) 完成上线前终审。

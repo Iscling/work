@@ -145,6 +145,7 @@ mkdirSync(reportDir, { recursive: true });
 const reviewItems = [];
 let cfgObj = null;
 let assetSheetPath = null;
+let uxReviewSheetPath = null;
 let pedagogyReviewPath = null;
 let pedagogyWarnings = [];
 
@@ -184,7 +185,33 @@ const zipPath = resolve(dirname(htmlPath), `${expId}.zip`);
 const zipBytes = existsSync(zipPath) ? statSync(zipPath).size : 0;
 const g8Result = results.find(r => r.gate.startsWith('G8'));
 const stepShots = (g8Result && g8Result.metrics && Array.isArray(g8Result.metrics.stepShots)) ? g8Result.metrics.stepShots : [];
+const runtimeAudit = (g8Result && g8Result.metrics && g8Result.metrics.audit) ? g8Result.metrics.audit : null;
 const allShots = Array.from(new Set([...(reviewNotes.shots || []), ...stepShots])).sort();
+
+// 自动拼装全流程 UX 与中间态视觉复核拼图板 reports/<expId>/ux-review-sheet.png（AC-3）
+const uxSheetScript = resolve(ROOT_DIR, 'tools', 'make-ux-review-sheet.py');
+const shotsDirPath = resolve(reportDir, 'shots');
+if (allShots.length > 0 && existsSync(uxSheetScript)) {
+  const candidateUxOut = resolve(reportDir, 'ux-review-sheet.png');
+  const auditJsonPath = resolve(reportDir, 'runtime-audit.json');
+  const py = detectPython3();
+  if (!py) {
+    const pipHint = platform() === 'win32' ? 'python -m pip install pillow' : 'python3 -m pip install pillow';
+    reviewItems.push(`未检测到 Python 3，已跳过全流程 UX 复核拼图板生成（请安装 Python 3 与 Pillow：${pipHint}）`);
+  } else {
+    const onlyList = allShots.map(s => basename(s)).join(',');
+    const uxArgs = [...py.prefixArgs, uxSheetScript, expId, '--shots-dir', shotsDirPath, '--out', candidateUxOut, '--only', onlyList];
+    if (existsSync(auditJsonPath)) uxArgs.push('--audit-json', auditJsonPath);
+    const uxRun = spawnSync(py.bin, uxArgs, { encoding: 'utf8', timeout: 30000 });
+    if (uxRun.status === 0 && existsSync(candidateUxOut)) {
+      uxReviewSheetPath = candidateUxOut;
+      console.log(`[R3-全流程UX复核拼图板] REPORT - reports/${expId}/ux-review-sheet.png（拼入 ${allShots.length} 张视口/中间态/报告单截图）`);
+    } else if (uxRun.status !== 0) {
+      const errText = (uxRun.stderr || uxRun.stdout || '').trim().replace(/\s+/g, ' ');
+      reviewItems.push(`全流程 UX 复核拼图板未生成（${errText || '退出码 ' + uxRun.status}）`);
+    }
+  }
+}
 if (cfgObj) {
   const pr = generatePedagogyReview({
     expId,
@@ -278,6 +305,8 @@ writeFileSync(
     pedagogyWarningCount: pedagogyWarnings.length,
     pedagogyReviewPath,
     assetSheetPath,
+    uxReviewSheetPath,
+    runtimeAudit,
     gates: results,
     reviewItems,
     pedagogyWarnings,

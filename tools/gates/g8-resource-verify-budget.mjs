@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'fs';
 import { resolve, join, basename, dirname } from 'path';
 import { spawnSync } from 'child_process';
 import { ROOT_DIR, toFileUrl, loadPlaywright, extractInlineBlocks, makeIssue, printGateResult, resolveDistHtml } from '../lib/common.mjs';
@@ -220,7 +220,8 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
     loadMs,
     interactionMs,
     maxTimerMs: timerAudit.maxTimerMs,
-    stepShots: []
+    stepShots: [],
+    audit: null
   };
 
   // 3. 执行单实验专属业务通关断言脚本 verify_<id>.mjs（严禁占位脚本假通关）
@@ -251,17 +252,72 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
     };
   }
 
-  // 注入标准关键步骤截图输出目录 TX_SHOTS_DIR，便于 verify_<id>.mjs 顺带落盘中间态/试错态/报告单截图
+  // 注入标准关键步骤截图输出目录 TX_SHOTS_DIR 与连续审计输出路径 TX_AUDIT_JSON
   const shotsDir = resolve(ROOT_DIR, 'reports', expId, 'shots');
   mkdirSync(shotsDir, { recursive: true });
+  const auditJsonPath = resolve(ROOT_DIR, 'reports', expId, 'runtime-audit.json');
+  if (existsSync(auditJsonPath)) {
+    try { rmSync(auditJsonPath, { force: true }); } catch (e) {}
+  }
   const beforePngs = new Set(readdirSync(shotsDir).filter(f => f.toLowerCase().endsWith('.png')));
   const runStartMs = Date.now() - 50;
 
   const run = spawnSync(process.execPath, [verifyScript, htmlPath], {
     encoding: 'utf8',
-    env: { ...process.env, TX_SHOTS_DIR: shotsDir },
+    env: { ...process.env, TX_SHOTS_DIR: shotsDir, TX_AUDIT_JSON: auditJsonPath },
     timeout: 120000
   });
+
+  if (existsSync(auditJsonPath)) {
+    try {
+      const parsedAudit = JSON.parse(readFileSync(auditJsonPath, 'utf8'));
+      const uxList = Array.isArray(parsedAudit.uxViolations) ? parsedAudit.uxViolations : [];
+      const br = parsedAudit.bridge || {};
+      const brList = Array.isArray(br.violations) ? br.violations : [];
+      metrics.audit = {
+        framesScanned: parsedAudit.framesScanned || 0,
+        maxSafeJitterPx: parsedAudit.maxSafeJitterPx || 0,
+        maxBotJitterPx: parsedAudit.maxBotJitterPx || 0,
+        checkpoints: Array.isArray(parsedAudit.checkpoints) ? parsedAudit.checkpoints : [],
+        uxViolationCount: uxList.length,
+        uxViolations: uxList,
+        bridgeTrackTotal: br.trackTotal || 0,
+        bridgeOpCounts: br.opCounts || {},
+        reportCloseTested: !!br.reportCloseTested,
+        reportClosePass: !!br.reportClosePass,
+        bridgeViolationCount: brList.length,
+        bridgeViolations: brList
+      };
+      for (const v of uxList) {
+        issues.push(makeIssue(
+          'G8_CONTINUOUS_UX_AUDIT',
+          'G8',
+          `${v.code}@${v.taskId}/${v.field}`,
+          v.message,
+          '严格按 specs/task-experiment-design/SKILL.md 修复中间态重叠、抖动、裁切或热区违规'
+        ));
+      }
+      for (const bv of brList) {
+        issues.push(makeIssue(
+          'G8_CONTINUOUS_BRIDGE_AUDIT',
+          'G8',
+          `${bv.code}@${bv.opCode}`,
+          bv.message,
+          '严格按 specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md 修复全流程埋点或生命周期违规'
+        ));
+      }
+    } catch (e) {
+      issues.push(makeIssue('G8_AUDIT_JSON_CORRUPT', 'G8', 'runtime-audit.json', `连续审计报告解析失败: ${e.message}`, '检查 verify-harness 输出'));
+    }
+  }
+
+  const afterPngs = readdirSync(shotsDir).filter(f => f.toLowerCase().endsWith('.png')).sort();
+  for (const f of afterPngs) {
+    const full = join(shotsDir, f);
+    if (!beforePngs.has(f) || statSync(full).mtimeMs >= runStartMs) {
+      metrics.stepShots.push(full);
+    }
+  }
 
   if (run.error || run.signal || run.status !== 0) {
     const detail = (run.stderr || run.stdout || '').trim().split('\n').slice(-4).join(' | ');
@@ -272,24 +328,19 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
       `业务通关断言失败 (exit=${run.status}): ${detail || '无输出'}`,
       '修复实验交互逻辑或核对 verify 脚本断言'
     ));
-  } else {
-    const afterPngs = readdirSync(shotsDir).filter(f => f.toLowerCase().endsWith('.png')).sort();
-    for (const f of afterPngs) {
-      const full = join(shotsDir, f);
-      if (!beforePngs.has(f) || statSync(full).mtimeMs >= runStartMs) {
-        metrics.stepShots.push(full);
-      }
-    }
   }
 
   const zipText = zipBytes > 0 ? ` / ZIP ${(zipBytes / 1024).toFixed(1)}KB` : '';
   const shotText = metrics.stepShots.length > 0 ? `，过程截图 ${metrics.stepShots.length} 张` : '';
+  const auditText = metrics.audit
+    ? `，连续巡检 ${metrics.audit.framesScanned} 帧/最大抖动 ${metrics.audit.maxSafeJitterPx}px/全流程埋点 ${metrics.audit.bridgeTrackTotal} 条`
+    : '';
   return {
     gate: 'G8-单实验通关与性能预算',
     status: issues.length === 0 ? 'PASS' : 'FAIL',
     summary: issues.length === 0
-      ? `业务全步骤+误操作通关通过（HTML ${(bytes / 1024).toFixed(1)}KB${zipText}，交互响应 ${interactionMs}ms≤1s，最大推演 ${timerAudit.maxTimerMs}ms≤10s${shotText}）`
-      : `发现 ${issues.length} 项业务通关/性能预算问题`,
+      ? `业务全步骤+误操作通关通过（HTML ${(bytes / 1024).toFixed(1)}KB${zipText}，交互响应 ${interactionMs}ms≤1s，最大推演 ${timerAudit.maxTimerMs}ms≤10s${shotText}${auditText}）`
+      : `发现 ${issues.length} 项业务通关/性能预算/连续哨兵问题`,
     issues,
     metrics
   };

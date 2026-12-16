@@ -268,6 +268,7 @@ if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith
     if (!res.externalAssets && res.bytes > 800 * 1024) {
       console.warn(`  ! 提示: 内联单文件 HTML 已达 ${(res.bytes / 1024).toFixed(1)} KB（> 800 KB）；平台上传 ZIP 建议去掉 --inline 改用默认外置资源模式`);
     }
+    console.log(`  ! 提醒: build 仅用于开发期快速预览（~0.1s），对外交付前请执行一键复核：npm run review -- ${args.id}`);
     process.exit(0);
   } catch (err) {
     console.error('构建失败:', err.message);

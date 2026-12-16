@@ -760,7 +760,12 @@
         getSnapPose: function () {
           var sr = sceneEl.getBoundingClientRect();
           var r = habitatEl.getBoundingClientRect();
-          return { x: r.left - sr.left - 70, y: r.top - sr.top - 6 };
+          var maxX = Math.max(8, sr.width - boxEl.offsetWidth - 8);
+          var maxY = Math.max(4, sr.height - boxEl.offsetHeight - 4);
+          return {
+            x: Math.min(maxX, Math.max(8, r.left - sr.left - 70)),
+            y: Math.min(maxY, Math.max(4, r.top - sr.top - 6))
+          };
         }
       });
     } else {
@@ -895,6 +900,7 @@
           api.reportDirty(true);
           if (res && res.passed) {
             state.concludeSolved = true;
+            api.setBottomActions([]);
             api.completeSubstep();
             api.setFlowButton({ visible: true, mode: 'next' });
           }

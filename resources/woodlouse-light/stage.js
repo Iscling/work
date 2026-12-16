@@ -555,7 +555,12 @@
         getSnapPose: function () {
           var sr = sceneEl.getBoundingClientRect();
           var r = natureBedEl.getBoundingClientRect();
-          return { x: r.left - sr.left - 62, y: r.top - sr.top - 8 };
+          var maxX = Math.max(8, sr.width - trayEl.offsetWidth - 8);
+          var maxY = Math.max(4, sr.height - trayEl.offsetHeight - 4);
+          return {
+            x: Math.min(maxX, Math.max(8, r.left - sr.left - 62)),
+            y: Math.min(maxY, Math.max(4, r.top - sr.top - 8))
+          };
         }
       });
     } else {

@@ -145,6 +145,13 @@
       var pose = target.getSnapPose(cfg.id);
       var toX = pose && typeof pose.x === 'number' ? pose.x : from.x;
       var toY = pose && typeof pose.y === 'number' ? pose.y : from.y;
+      if (!(pose && pose.allowOutside === true) && stageEl) {
+        var sr = stageEl.getBoundingClientRect();
+        var maxX = Math.max(0, sr.width - cfg.el.offsetWidth);
+        var maxY = Math.max(0, sr.height - cfg.el.offsetHeight);
+        toX = clamp(toX, 0, maxX);
+        toY = clamp(toY, 0, maxY);
+      }
       var targetId = target.id;
       animateEl(cfg.el, from.x, from.y, toX, toY, 220, function () {
         if (pose && typeof pose.rotateDeg === 'number') {

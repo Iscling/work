@@ -165,9 +165,7 @@ const stageJs = `(function (global) {
 
 const verifyJs = `#!/usr/bin/env node
 // TX_VERIFY_STUB: 请补全全步骤正向交互、误操作防呆/试错、重置恢复与实验报告单断言后删除本行标记
-import { mkdirSync } from 'fs';
-import { join } from 'path';
-import { loadPlaywright, toFileUrl } from '../../tools/lib/common.mjs';
+import { createVerifySession } from '../../tools/lib/verify-harness.mjs';
 
 const htmlPath = process.argv[2];
 if (!htmlPath) {
@@ -175,39 +173,23 @@ if (!htmlPath) {
   process.exit(2);
 }
 
-const shotsDir = process.env.TX_SHOTS_DIR || '';
-if (shotsDir) mkdirSync(shotsDir, { recursive: true });
-
-const pw = await loadPlaywright();
-if (!pw) {
-  console.error('缺少 Playwright');
-  process.exit(2);
-}
-
-const browser = await pw.chromium.launch();
-const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
-const errors = [];
-page.on('pageerror', e => errors.push(String(e)));
-page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-
-async function snap(filename) {
-  if (shotsDir) {
-    await page.screenshot({ path: join(shotsDir, filename) });
-  }
-}
+const session = await createVerifySession(htmlPath);
+const { page, snap, checkpoint, dragFromTo } = session;
+let finished = false;
 
 try {
-  await page.goto(toFileUrl(htmlPath), { waitUntil: 'load' });
+  await session.open();
   const state = await page.evaluate(() => window.__EXPERIMENT_SHELL__.getState());
   if (!state || state.taskCount < 1) throw new Error('壳未成功挂载');
 
-  // 示例：在关键交互态/试错态/实验报告弹窗处调用 await snap('step2-trial.png') 自动落盘供人工读图核查
+  // 示例：在关键中间态/试错态/实验报告弹窗处调用 await snap('step2-trial.png') 自动落盘并自动执行连续 UX + Bridge 规范哨兵
   await snap('step1-ready.png');
+  // 全步骤通关弹出报告单后，务必调用 await session.auditReportClose() 验证结果报告页不误报 FT64773414，再调用 await session.finish()
 
   throw new Error('TX_VERIFY_STUB: 尚未编写完整业务步骤、误操作纠偏、重置与报告单断言，请完善后删除占位抛错与顶部标记');
 } catch (err) {
   console.error('FAIL verify_${args.id}:', err.message);
-  await browser.close();
+  if (!finished) await session.browser.close();
   process.exit(1);
 }
 `;
