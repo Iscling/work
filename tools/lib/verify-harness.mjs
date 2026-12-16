@@ -221,10 +221,27 @@ function installAuditInitScript(cfg) {
       }
     }
 
-    // 主体对象与观察标签不得裁切超出安全区
-    const boundedNodes = Array.from(safeEl.querySelectorAll('[data-tx-subject], .observer-label'));
+    // 上方信息区（#contextChip × #topToggles）防碰撞与越界校验
+    const chipEl = document.getElementById('contextChip');
+    const togglesEl = document.getElementById('topToggles');
+    const chipBox = chipEl && !chipEl.classList.contains('is-hidden') ? isVisibleBox(chipEl) : null;
+    const togglesBox = togglesEl && togglesEl.children.length > 0 ? isVisibleBox(togglesEl) : null;
+    if (chipBox && togglesBox) {
+      const tix = Math.min(chipBox.right, togglesBox.right) - Math.max(chipBox.left, togglesBox.left);
+      const tiy = Math.min(chipBox.bottom, togglesBox.bottom) - Math.max(chipBox.top, togglesBox.top);
+      if (tix > 2 && tiy > 2) {
+        addViolation('UX_TOPBAR_OVERLAP', taskId, label, '#contextChip x #topToggles', `上方信息区左文案与右上角开关发生重叠 (${tix.toFixed(0)}x${tiy.toFixed(0)}px)`);
+      }
+    }
+    if (togglesBox && togglesBox.right > stageRect.right + 2) {
+      addViolation('UX_TOPBAR_OVERFLOW', taskId, label, '#topToggles', `右上角开关组溢出舞台右边界 (${Math.round(togglesBox.right)} > ${Math.round(stageRect.right)})`);
+    }
+
+    // 主体对象、实验器材与观察标签不得裁切超出安全区
+    const boundedNodes = Array.from(safeEl.querySelectorAll('[data-tx-subject], [data-tx-equip], .observer-label'));
     for (let i = 0; i < boundedNodes.length; i++) {
       const el = boundedNodes[i];
+      if (el.classList.contains('is-dragging')) continue;
       const r = isVisibleBox(el);
       if (!r) continue;
       if (r.top < safeRect.top - 2 || r.bottom > safeRect.bottom + 2 || r.left < safeRect.left - 2 || r.right > safeRect.right + 2) {

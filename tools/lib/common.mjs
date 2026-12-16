@@ -8,6 +8,15 @@ import { platform } from 'os';
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT_DIR = resolve(HERE, '..', '..');
 
+export const WORKFLOW_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(resolve(ROOT_DIR, 'package.json'), 'utf8'));
+    return String(pkg.version || '1.3.4');
+  } catch (e) {
+    return '1.3.4';
+  }
+})();
+
 export function toFileUrl(filePath) {
   return pathToFileURL(resolve(filePath)).href;
 }

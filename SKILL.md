@@ -285,7 +285,8 @@ node tools/validate.mjs <experiment-id>
 | `npm run review -- <id>` / `npm run review:all` | **制作完成后一键复核**：串联构建 + 9 门验收 + 连续 UX/Bridge 哨兵 + 全流程 UX 拼图板 + 一页复核总览报告 | `reports/<id>/{one-click-review.md,ux-review-sheet.png,runtime-audit.json}` |
 | `npm run verify:bridge -- <id>` | 单独执行 G9 `ExperimentHost v1.0` 协议与异步故障边界门禁 | `0`=通过，`1`=存在协议/边界违规 |
 | `npm run build:all` / `npm run verify:all` | 一键批量构建或全仓 9 门回归所有 `resources/*` 实验（改动 `template/` 或 `tools/` 后必跑） | 全仓汇总表与零回归退出码 |
-| `npm test` | 跑工作流自身单测（11 组）+ 负向门禁回归自测（22 项） | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |
+| `npm run pack:workflow` | 按白名单确定性打包对外发布的工作流压缩包（自动排除垃圾/缓存目录并输出 SHA-256） | `dist/science-lab-workflow-v<ver>-<YYYYMMDD>.zip` |
+| `npm test` | 跑工作流自身单测（12 组）+ 负向门禁回归自测（22 项） | `0`=全通过（改动 `template/` 或 `tools/` 后必跑） |
 
 ### 典型阻断报错速查
 - `RESET_MODE_REQUIRED` → 先向老师询问 `experiment / step / none`，写入 `meta.resetMode`。

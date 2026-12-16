@@ -8,11 +8,11 @@
  *  4) 自动生成 AI 素材科学复核拼图板 (assets-review-sheet.png) 与教研审核自查单 (pedagogy-review.md)
  *  5) 明细先打，最后一行永远是六态机器锚点（★仅限真通过，△表示缺件/未验完）
  */
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs';
 import { resolve, basename, dirname } from 'path';
 import { spawnSync } from 'child_process';
 import { platform } from 'os';
-import { ROOT_DIR, loadPlaywright, resolveDistHtml, detectPython3 } from './lib/common.mjs';
+import { ROOT_DIR, WORKFLOW_VERSION, loadPlaywright, resolveDistHtml, detectPython3 } from './lib/common.mjs';
 import { checkEnvironment } from './doctor.mjs';
 import { runG1 } from './gates/g1-static-contract.mjs';
 import { generatePedagogyReview } from './lib/pedagogy-review.mjs';
@@ -37,7 +37,7 @@ if (!htmlPath || !existsSync(htmlPath)) {
 const expId = basename(dirname(htmlPath));
 
 console.log('==================================================');
-console.log(`  任务式互动实验 · 一键验收（v1.3 · 教研融合） · ${expId}`);
+console.log(`  任务式互动实验 · 一键验收（v${WORKFLOW_VERSION} · 教研融合） · ${expId}`);
 console.log('==================================================');
 
 // ② 环境预检先行（检查 Node >= 18.17 / acorn / Playwright；Chromium 留到下方真实 launch 时一次性探测并兜底，避免双重启动）
@@ -103,6 +103,17 @@ try {
   results.push(await runG5(htmlPath, browser));
   results.push(await runG6(htmlPath, browser));
   results.push(await runG7(htmlPath, browser));
+
+  // 开跑 G8 与截图前清空历史残留 PNG，确保 reports/<expId>/shots/ 与本次复核严格 1:1
+  const shotsCleanDir = resolve(ROOT_DIR, 'reports', expId, 'shots');
+  if (existsSync(shotsCleanDir)) {
+    for (const f of readdirSync(shotsCleanDir)) {
+      if (f.toLowerCase().endsWith('.png')) {
+        try { rmSync(resolve(shotsCleanDir, f), { force: true }); } catch (e) {}
+      }
+    }
+  }
+
   results.push(await runG8(htmlPath, browser, expId));
   results.push(await runG9(htmlPath, browser, expId));
 

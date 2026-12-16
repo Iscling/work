@@ -94,6 +94,9 @@ npm run review:all
 
 # 8. 仅运行 9 门验收（不重新构建）
 npm run verify -- <experiment-id>
+
+# 9. 生成干净的对外发布工作流压缩包（自动剔除 .DS_Store / dist / reports / node_modules）
+npm run pack:workflow
 ```
 
 ---

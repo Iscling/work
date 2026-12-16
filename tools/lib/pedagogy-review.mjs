@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { basename, resolve } from 'path';
-import { ROOT_DIR } from './common.mjs';
+import { ROOT_DIR, WORKFLOW_VERSION } from './common.mjs';
 import { validateContent } from './content-validator.mjs';
 
 const GRADE_LABEL = {
@@ -64,7 +64,7 @@ export function generatePedagogyReview({ expId, content, stageJsPath, assetSheet
   const lines = [];
   lines.push(`# 教研审核自查单 · ${meta.title || expId}`);
   lines.push('');
-  lines.push(`> 自动生成自 \`science-lab-workflow\` 工作流（v1.3），对照 [specs/pedagogy-and-qa-standard.md](../../specs/pedagogy-and-qa-standard.md) 与 [specs/equipment-realism-standard.md](../../specs/equipment-realism-standard.md)。`);
+  lines.push(`> 自动生成自 \`science-lab-workflow\` 工作流（v${WORKFLOW_VERSION}），对照 [specs/pedagogy-and-qa-standard.md](../../specs/pedagogy-and-qa-standard.md) 与 [specs/equipment-realism-standard.md](../../specs/equipment-realism-standard.md)。`);
   lines.push('');
 
   // 1. 基础信息与变量控制

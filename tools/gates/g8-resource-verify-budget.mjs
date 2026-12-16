@@ -111,7 +111,7 @@ export function auditStageTimers(htmlPath) {
   return { maxTimerMs, violations, parseErrors };
 }
 
-export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
+export async function runG8(htmlPath, sharedBrowser, expIdOpt, opts = {}) {
   if (!htmlPath || !existsSync(htmlPath)) {
     return {
       gate: 'G8-单实验通关与性能预算',
@@ -225,7 +225,7 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
   };
 
   // 3. 执行单实验专属业务通关断言脚本 verify_<id>.mjs（严禁占位脚本假通关）
-  const verifyScript = resolve(ROOT_DIR, 'resources', expId, `verify_${expId}.mjs`);
+  const verifyScript = opts.verifyScriptPath || resolve(ROOT_DIR, 'resources', expId, `verify_${expId}.mjs`);
   if (!existsSync(verifyScript)) {
     return {
       gate: 'G8-单实验通关与性能预算',
@@ -253,9 +253,9 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
   }
 
   // 注入标准关键步骤截图输出目录 TX_SHOTS_DIR 与连续审计输出路径 TX_AUDIT_JSON
-  const shotsDir = resolve(ROOT_DIR, 'reports', expId, 'shots');
+  const shotsDir = opts.shotsDir || resolve(ROOT_DIR, 'reports', expId, 'shots');
   mkdirSync(shotsDir, { recursive: true });
-  const auditJsonPath = resolve(ROOT_DIR, 'reports', expId, 'runtime-audit.json');
+  const auditJsonPath = opts.auditJsonPath || resolve(ROOT_DIR, 'reports', expId, 'runtime-audit.json');
   if (existsSync(auditJsonPath)) {
     try { rmSync(auditJsonPath, { force: true }); } catch (e) {}
   }
@@ -306,9 +306,35 @@ export async function runG8(htmlPath, sharedBrowser, expIdOpt) {
           '严格按 specs/jsbridge/小学科学与生物实验-JSBridge协议设计稿.md 修复全流程埋点或生命周期违规'
         ));
       }
+      if (metrics.audit.framesScanned <= 0) {
+        issues.push(makeIssue(
+          'G8_CONTINUOUS_AUDIT_EMPTY',
+          'G8',
+          'runtime-audit.json',
+          '连续 UX 哨兵巡检帧数为 0，未实际采集运行期布局状态',
+          '确认 verify_<id>.mjs 调用了 session.open() 与 session.finish()'
+        ));
+      }
+      if (!metrics.audit.reportCloseTested) {
+        issues.push(makeIssue(
+          'G8_MISSING_REPORT_CLOSE_AUDIT',
+          'G8',
+          `verify_${expId}.mjs`,
+          '全流程通关脚本未在实验报告单打开态执行 session.auditReportClose() 防误报 FT64773414 审计',
+          '在打开 summaryModal 后、点击重做实验前调用 await session.auditReportClose()'
+        ));
+      }
     } catch (e) {
       issues.push(makeIssue('G8_AUDIT_JSON_CORRUPT', 'G8', 'runtime-audit.json', `连续审计报告解析失败: ${e.message}`, '检查 verify-harness 输出'));
     }
+  } else if (!run.error && !run.signal && run.status === 0) {
+    issues.push(makeIssue(
+      'G8_MISSING_CONTINUOUS_AUDIT',
+      'G8',
+      `verify_${expId}.mjs`,
+      `单实验通关脚本未接入 tools/lib/verify-harness.mjs（未生成 runtime-audit.json），禁止静默绕过全流程连续 UX 规范哨兵与埋点审计`,
+      `在 resources/${expId}/verify_${expId}.mjs 中使用 createVerifySession(htmlPath) 并在末尾调用 await session.finish()`
+    ));
   }
 
   const afterPngs = readdirSync(shotsDir).filter(f => f.toLowerCase().endsWith('.png')).sort();

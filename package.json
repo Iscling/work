@@ -20,6 +20,7 @@
     "review:all": "node tools/review.mjs --all",
     "capture": "node tools/capture-review.mjs",
     "review-assets": "node tools/review-assets.mjs",
+    "pack:workflow": "node tools/pack-workflow.mjs",
     "self-test": "node tools/self-test/run-self-test.mjs",
     "test": "node --test tools/__tests__/*.test.mjs && node tools/self-test/run-self-test.mjs"
   },

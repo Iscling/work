@@ -88,7 +88,7 @@ export function evaluateEnvironmentChecks(probes, osPlatform = platform()) {
   checks.push({
     id: 'playwright-pkg',
     name: 'npm 依赖 · playwright',
-    scope: 'G3–G8 真实浏览器验收与截图',
+    scope: 'G3–G9 真实浏览器验收、协议门禁与截图',
     ok: pwOk,
     detail: pwOk ? '已安装' : '未安装',
     fix: pwOk ? null : hints.playwrightPkg
@@ -99,7 +99,7 @@ export function evaluateEnvironmentChecks(probes, osPlatform = platform()) {
   checks.push({
     id: 'chromium-browser',
     name: 'Playwright Chromium 内核',
-    scope: 'G3–G8 真实浏览器渲染与交互通关',
+    scope: 'G3–G9 真实浏览器渲染、交互通关与协议门禁',
     ok: chromiumOk,
     detail: chromiumOk
       ? (probes.chromiumVersion ? `Chromium v${probes.chromiumVersion} (可正常启动)` : (probes.chromiumPath || '已就绪'))
@@ -123,7 +123,7 @@ export function evaluateEnvironmentChecks(probes, osPlatform = platform()) {
   checks.push({
     id: 'python-pillow',
     name: 'Python 库 · Pillow (PIL)',
-    scope: 'prepare-asset.py 抠图 / make-asset-review-sheet.py 拼图板',
+    scope: 'prepare-asset.py 抠图 / 素材与全流程 UX 复核拼图板',
     ok: pilOk,
     detail: pilOk
       ? (probes.pillowVersion ? `v${probes.pillowVersion}` : '已安装')

@@ -1156,3 +1156,78 @@ test('一键复核：连续 UX 哨兵必须拦截任务 2 中间态标签重叠�
     rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('P1+P2 守卫：G8 严禁静默绕过连续 UX 哨兵或漏测报告页 414 + pack-workflow 确定性干净发版', async () => {
+  const { runG8 } = await import('../gates/g8-resource-verify-budget.mjs');
+  const { packWorkflowRelease } = await import('../pack-workflow.mjs');
+  const pw = await loadPlaywright();
+  assert.ok(pw, '测试环境应已安装 Playwright');
+
+  const tmpDir = mkdtempSync(join(tmpdir(), 'tx-p1p2-guard-'));
+  const browser = await pw.chromium.launch();
+  try {
+    const built = buildExperiment('woodlouse-light', { outDir: join(tmpDir, 'dist'), externalAssets: true });
+
+    // 1. 仅返回 exit 0 但未接入 verify-harness 的脚本必须被 G8_MISSING_CONTINUOUS_AUDIT 拦下
+    const noopScript = join(tmpDir, 'verify_noop.mjs');
+    writeFileSync(noopScript, 'process.exit(0);\n', 'utf8');
+    const g8NoAudit = await runG8(built.outHtmlPath, browser, 'woodlouse-light', {
+      verifyScriptPath: noopScript,
+      shotsDir: join(tmpDir, 'shots1'),
+      auditJsonPath: join(tmpDir, 'audit1.json')
+    });
+    assert.equal(g8NoAudit.status, 'FAIL', '未产出 runtime-audit.json 的脚本必须失败');
+    assert.ok(
+      g8NoAudit.issues.some(i => i.code === 'G8_MISSING_CONTINUOUS_AUDIT'),
+      `应报 G8_MISSING_CONTINUOUS_AUDIT，实测: ${JSON.stringify(g8NoAudit.issues)}`
+    );
+
+    // 2. 产出 runtime-audit.json 但未测 auditReportClose() 必须被 G8_MISSING_REPORT_CLOSE_AUDIT 拦下
+    const partialScript = join(tmpDir, 'verify_partial.mjs');
+    writeFileSync(
+      partialScript,
+      `import { writeFileSync } from 'fs';
+writeFileSync(process.env.TX_AUDIT_JSON, JSON.stringify({
+  framesScanned: 12,
+  maxSafeJitterPx: 0,
+  maxBotJitterPx: 0,
+  checkpoints: ['initial'],
+  uxViolations: [],
+  bridge: { notifyReady: 1, notifyError: 0, trackTotal: 3, opCounts: { FT64773401: 1 }, reportCloseTested: false, reportClosePass: false, violations: [] },
+  errors: []
+}));
+`,
+      'utf8'
+    );
+    const g8NoClose = await runG8(built.outHtmlPath, browser, 'woodlouse-light', {
+      verifyScriptPath: partialScript,
+      shotsDir: join(tmpDir, 'shots2'),
+      auditJsonPath: join(tmpDir, 'audit2.json')
+    });
+    assert.equal(g8NoClose.status, 'FAIL', '未测 auditReportClose 必须失败');
+    assert.ok(
+      g8NoClose.issues.some(i => i.code === 'G8_MISSING_REPORT_CLOSE_AUDIT'),
+      `应报 G8_MISSING_REPORT_CLOSE_AUDIT，实测: ${JSON.stringify(g8NoClose.issues)}`
+    );
+
+    // 3. pack-workflow 确定性干净发版（二次打包 SHA-256 一致，零垃圾文件）
+    const zip1 = join(tmpDir, 'wf1.zip');
+    const zip2 = join(tmpDir, 'wf2.zip');
+    const r1 = packWorkflowRelease({ outPath: zip1, dateStamp: '20261216' });
+    const r2 = packWorkflowRelease({ outPath: zip2, dateStamp: '20261216' });
+    assert.equal(r1.sha256, r2.sha256, 'pack-workflow 二次打包必须字节级确定性一致');
+    assert.ok(r1.fileCount > 40, `工作流发布包应包含核心源码与标杆实验，实测 ${r1.fileCount} 文件`);
+
+    const entries = [...readZipBuffer(readFileSync(zip1)).keys()];
+    assert.ok(entries.some(e => e.endsWith('/SKILL.md')), '必须包含 SKILL.md');
+    assert.ok(entries.some(e => e.endsWith('/tools/review.mjs')), '必须包含 tools/review.mjs');
+    assert.ok(entries.some(e => e.endsWith('/tools/lib/verify-harness.mjs')), '必须包含 tools/lib/verify-harness.mjs');
+    assert.ok(entries.some(e => e.endsWith('/resources/woodlouse-light/content.json')), '必须包含标杆实验');
+    assert.equal(entries.some(e => e.includes('.DS_Store')), false, '严禁混入 .DS_Store');
+    assert.equal(entries.some(e => e.includes('/node_modules/')), false, '严禁混入 node_modules');
+    assert.equal(entries.some(e => e.includes('/dist/') || e.includes('/reports/')), false, '严禁混入 dist/ 或 reports/');
+  } finally {
+    await browser.close();
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
