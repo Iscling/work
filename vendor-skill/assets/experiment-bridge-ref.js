@@ -15,13 +15,16 @@
  *     subject: 'biology' // 'primary-science' -> '19' | 'biology' -> '13' | 或直接传 subjectCode
  *   });
  *   bridge.ready();
- *   bridge.track('FT64773401', { i_task_cnt: '4', i_achieve_task_cnt: '0', i_task_num: '1', i_task_name: '准备器材' });
+ *   bridge.track('YOUR_OP_CODE', { field_key: 'value' }); // 按对应实验类型 tracking.md 传入字符串字段
  */
 (function (root, factory) {
+  var win = typeof window !== 'undefined' ? window : root;
+  var api = factory(win);
   if (typeof module === 'object' && module.exports) {
-    module.exports = factory(typeof window !== 'undefined' ? window : root);
-  } else {
-    root.ExperimentBridgeRef = factory(root);
+    module.exports = api;
+  }
+  if (win && typeof win === 'object') {
+    win.ExperimentBridgeRef = api;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : this), function (global) {
   'use strict';
@@ -542,6 +545,10 @@
   return Object.freeze({
     init: function (options) {
       if (!singleton) {
+        if ((!options || (!options.subject && !options.subjectCode && !options.textbookSubjectCode)) &&
+            typeof console !== 'undefined' && typeof console.warn === 'function') {
+          console.warn('[ExperimentBridgeRef] 建议在首次 init() 时传入 subject 或 subjectCode，避免早到宿主调用 getContext 时缺少教材查询学科');
+        }
         singleton = createBridge(options);
       } else if (options) {
         singleton.configureMeta(options);

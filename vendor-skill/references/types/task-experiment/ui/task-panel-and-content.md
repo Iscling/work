@@ -23,7 +23,7 @@
 | **未开始** | `242 × 40 px`，白底无描边，仅标题行 | `rgba(225,235,248,0.50)` 填充，字 `rgba(11,18,36,0.40)` | `rgba(11,18,36,0.50)` | “未开始”；无底色，字 `rgba(11,18,36,0.30)` |
 
 - **状态标签规格**：`min-width: 42px; height: 16px; padding: 0 6px; font-size: 10px; line-height: 16px`，不对称斜叶圆角 `border-radius: 2px 8px 2px 8px`（左上/右下 `2 px`，右上/左下 `8 px`），三态同宽中轴齐平。
-- 必须使用 `assets/tokens.css` 的 `--task-state-*` 变量，且三态必须同时用文字、图形与颜色区分。
+- 必须使用 `../assets/tokens.css` 的 `--task-state-*` 变量，且三态必须同时用文字、图形与颜色区分。
 
 ## 3. 进行中卡片的内容组合与模块上限
 

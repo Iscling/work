@@ -1,6 +1,6 @@
 # 学习机场景与 WebView 环境限制
 
-本规范适用于**全部实验类型**，定义实验在学习机 Android WebView 离线运行必须满足的内核兼容、平板交互、打包结构与性能底线。
+本规范适用于**全部实验类型**，定义实验作为**在线 HTTPS 网页**在学习机 Android WebView 中运行必须满足的内核兼容、网络与部署安全、平板交互与性能底线。
 
 ---
 
@@ -10,9 +10,8 @@
 
 ### 1.1 JavaScript 规则
 
-- **允许**：ES2022 经典脚本及 Cr94 原生 API（如 `async/await`、`?.`、`??`、`{...obj}`、类字段、`Object.values/entries/fromEntries/hasOwn`、`ResizeObserver`、`AbortController`、`PointerEvent` 等）。
+- **允许**：ES2022 语法、Chromium 94 原生支持的 ES Modules（`<script type="module">`、`import`/`export`、模块内顶层 `await` 等）及 Cr94 原生 API（`async/await`、`?.`、`??`、`{...obj}`、类字段、`Object.values/entries/fromEntries/hasOwn`、`ResizeObserver`、`AbortController`、`PointerEvent` 等）。
 - **禁止（Cr97+ 高版本语法与 API，触发即可能白屏）**：
-  - `<script type="module">`、ESM `import`/`export`、顶层 `await`（离线 WebView 下存在 CORS 阻断风险，须产出经典脚本）。
   - RegExp `/v` 标志（Cr112+）。
   - 全局/静态方法：`structuredClone`（Cr98+）、`Object.groupBy` / `Map.groupBy`（Cr117+）、`Promise.withResolvers`（Cr119+）、`AbortSignal.timeout`（Cr103+）、`AbortSignal.any`（Cr116+）。
   - 原生实例方法与属性：数组 `.findLast` / `.findLastIndex`（Cr97+）、`.toSorted` / `.toReversed` / `.toSpliced` / `.with`（Cr110+）；DOM `element.inert`（Cr102+）、`.checkVisibility()`（Cr105+）、`.showPopover()` / `.hidePopover()` / `.togglePopover()`（Cr114+）；`Set` 集合运算 `.union` / `.intersection` / `.difference` / `.symmetricDifference` / `.isSubsetOf` / `.isSupersetOf` / `.isDisjointFrom`（Cr122+）。
@@ -29,22 +28,22 @@
   5. `@container` / `container-type` / `container-name` / `cqw` / `cqh` / `cqi` / `cqb`（Cr105+）
   6. `@layer`（Cr99+）
   7. `subgrid`（Cr117+）
-  8. CSS 原生 `&` 嵌套语法（Cr112+/120+，预处理展开后的产物除外）
+  8. CSS 原生 `&` 嵌套语法（Cr112+/120+，经预处理器展开后的产物除外）
   9. `text-wrap: balance` / `text-wrap: pretty`（Cr114+）
   10. `@scope` / `:popover-open`（Cr114+/118+）
-- **其他样式禁令**：
-  - 禁止随包通过 `@font-face` 嵌入字体文件（直接复用学习机预装的 `HYZhengYuan` 及系统回退字体栈，避免包体膨胀）。
+- **其他样式要求**：
+  - 优先直接复用学习机预装的 `HYZhengYuan` 及系统回退字体栈，避免引入大体积外链或随包 `@font-face` 字体文件拖慢首屏加载。
   - 禁止将设计稿标注色 `#FF00CC` 带入最终界面。
-  - 尽量避免在运行时通过 `document.createElement('style')` 动态拼接未校验的高版本 CSS。
 
 ---
 
-## 2. 离线运行与交付打包规范
+## 2. 在线 HTTPS 加载与部署规范
 
-- **零外部网络依赖**：最终产物内严禁存在任何 `http://` 或 `https://` 外链资源（CDN 脚本、外链字体、在线图片、接口请求），确保纯离线完整可玩。
-- **相对路径引用**：允许单文件或包含 `js/`、`css/`、`assets/`、`audio/` 等子目录的多文件离线包，所有资源均使用相对路径（如 `./assets/...`）。
-- **离线加载说明**：若学习机侧按 `file://` 加载离线包，浏览器可能会限制相对路径 `fetch()` 及跨源 Canvas `getImageData()`，编写纯本地数据或像素读取逻辑时需留意或提前与我方确认加载方式。
-- **ZIP 根目录平铺**：交付压缩包须为标准 PKZIP（UTF-8 编码），解压根目录**直接可见 `index.html`**；严禁在最外层多包一层目录、严禁包含 `..` 路径穿越、`.DS_Store`、`Thumbs.db` 或嵌套 `.zip`。
+- **HTTPS 顶层文档（防混合内容与子框架限制）**：
+  - 实验页面以 **HTTPS 顶层文档**运行（同时也是宿主提供 `window.ExperimentHost` 的前提）；**严禁将实验核心界面嵌套在子 `<iframe>` 中尝试直连宿主**（宿主拒绝子框架调用）。
+  - 严禁在 HTTPS 页面中混用任何明文 `http://` 资源或接口（避免触发 Android WebView Mixed Content 拦截导致加载失败）。
+- **核心静态资源同域可控**：脚本、样式、图片、音视频等核心资源建议使用相对路径随实验站点同域部署，**避免依赖外包不可控的第三方公网 CDN**（防止外网波动或学习机域名白名单策略导致白屏或超时）。
+- **静态构建包交付（若以 ZIP 交付部署）**：根目录直接可见 `index.html`，资源使用相对路径，清除 `.DS_Store`、`Thumbs.db` 等系统垃圾文件即可，无需为了兼容强行内联为单文件 HTML。
 
 ---
 
@@ -76,18 +75,17 @@
 
 ## 4. 体验性能与资源底线
 
-- **加载时效**：离线首屏目标 `< 3s`（硬上限 `≤ 180s`）。
+- **加载时效**：在线首屏目标 `< 3s`（硬上限 `≤ 180s`），避免首屏拉取未压缩大图或大体积字体。
 - **交互响应**：用户操作后的主线程响应 `≤ 1s`（1,000 ms）。
 - **推演等待**：单次实验模拟/静置等待动画时长 `≤ 10s`（10,000 ms）；若模拟真实长耗时过程（如静置 2 分钟、观察数天），须用快进压缩在 10 秒内并在界面明确标注时间尺度。
-- **包体与渲染控制**：图片资源优先使用压缩后的 `.webp` / `.png`，避免冗余未引用素材随包打包，保持 DOM 与动画轻量化流畅运行。
+- **资源与渲染控制**：图片资源优先使用压缩后的 `.webp` / `.png`，避免冗余未引用素材，保持 DOM 与动画轻量化流畅运行。
 
 ---
 
 ## 5. 环境验证核对清单
 
-- [ ] 最终产物零外部 `http(s)://` 链接，无 `<script type="module">` 与顶层 `await`。
-- [ ] JS 无 Cr97+ 高版本 API（`structuredClone`、`Object.groupBy`、`Promise.withResolvers`、`AbortSignal.timeout/any`、`.inert`、`showPopover` 等）；数组/Set 新方法已确认兼容或已转译。
-- [ ] CSS 无 10 项 Cr99+ 禁区特性，无随包 `@font-face`，无 `#FF00CC`。
+- [ ] 页面作为 HTTPS 顶层文档运行，无明文 `http://` 混合内容，未依赖不可控的第三方公网 CDN，未在子 `<iframe>` 中直连宿主。
+- [ ] JS 无 Cr97+ 高版本 API（`structuredClone`、`Object.groupBy`、`Promise.withResolvers`、`AbortSignal.timeout/any`、RegExp `/v`、`.inert`、`showPopover` 等）；数组/Set 新方法已确认兼容或已转译。
+- [ ] CSS 无 10 项 Cr99+ 禁区特性，无 `#FF00CC`，优先复用宿主预装字体。
 - [ ] Viewport 禁缩放、5 项 CSS 守卫、3 项 JS 拦截齐全；无 HTML5 DnD、无文本输入控件、无嵌套按钮、无非白名单 Emoji。
-- [ ] 交互响应 `≤ 1s`，单次推演等待 `≤ 10s`。
-- [ ] 交付 ZIP 为根目录平铺（直接见 `index.html`），无多余顶层文件夹与系统垃圾文件。
+- [ ] 首屏加载轻快，交互响应 `≤ 1s`，单次推演等待 `≤ 10s`。
